@@ -47,7 +47,7 @@
     background: var(--dot); margin-right: .55em; vertical-align: 8%;
   }
   .dot.ok { background: var(--ok); } .dot.err { background: var(--err); }
-  #next-order { margin: .35rem 0 0; color: var(--dim); font-size: .9rem; }
+  #current-order, #next-order { margin: .35rem 0 0; color: var(--dim); font-size: .9rem; }
   #lead { margin: .7rem 0 0; }
 
   form { margin-top: .9rem; }
@@ -124,6 +124,7 @@
       <div id="price" aria-live="polite">&hellip;</div>
       <div id="stock" aria-live="polite"><span class="dot"></span>Checking stock&hellip;</div>
     </div>
+    <p id="current-order" class="hidden"></p>
     <p id="next-order" class="hidden"></p>
     <p id="lead"></p>
 
@@ -215,8 +216,10 @@
       await sleep(300);
       if (MOCK === 'down') throw new Error('mock: endpoint down');
       return MOCK === 'soldout'
-        ? { price: 99, currency: 'EUR', stock: 0, next_order: null }
-        : { price: 99, currency: 'EUR', stock: 12, next_order: '2027-01-15', next_order_approx: true };
+        ? { price: 99, currency: 'EUR', stock: 0, next_order: null,
+            current_order: '2026-11-03', current_order_status: 'in_shipping' }
+        : { price: 99, currency: 'EUR', stock: 12, next_order: '2027-01-15', next_order_approx: true,
+            current_order: null, current_order_status: null };
     }
     if (!API) throw new Error('no API configured');
     const r = await fetch(API + '/status');
@@ -245,6 +248,23 @@
   // ---- price and stock -------------------------------------------------
   let available = false;   // /status answered, so the form may be used
 
+  const CURRENT_ORDER_STATUS = { in_production: 'In production', in_shipping: 'In shipping' };
+
+  /** "15 January 2027" for a YYYY-MM-DD date, or null for anything else. */
+  function dateText(iso) {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + 'T00:00:00Z') : null;
+    return d && !isNaN(d)
+      ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+      : null;
+  }
+
+  function nowrap(text) {
+    const span = document.createElement('span');
+    span.className = 'nw';
+    span.textContent = text;
+    return span;
+  }
+
   function showStatus(s) {
     if (!Number.isFinite(s.price) || !Number.isInteger(s.stock) || s.stock < 0) {
       throw new Error('bad status payload');
@@ -259,16 +279,24 @@
     note.textContent = 'per board, plus shipping';
     $('price').append(note);
 
+    // The order placed with the manufacturer that has not arrived yet. No
+    // date means none is underway, and the line stays hidden.
+    const placed = dateText(s.current_order);
+    if (placed) {
+      const line = ['Current order from manufacturer placed: ', nowrap(placed)];
+      const status = CURRENT_ORDER_STATUS[s.current_order_status];
+      if (status) line.push(', status: ', nowrap(status));
+      $('current-order').replaceChildren(...line);
+      $('current-order').classList.remove('hidden');
+    } else {
+      $('current-order').classList.add('hidden');
+    }
+
     // A date (YYYY-MM-DD), or anything else for "not decided yet".
-    const next = /^\d{4}-\d{2}-\d{2}$/.test(s.next_order) ? new Date(s.next_order + 'T00:00:00Z') : null;
-    const when = document.createElement('span');
-    when.className = 'nw';
+    const next = dateText(s.next_order);
     // "approx." only goes with a date, never with TBD.
-    when.textContent = next && !isNaN(next)
-      ? (s.next_order_approx === true ? 'approx. ' : '')
-        + next.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-      : 'TBD';
-    $('next-order').replaceChildren('Next order from manufacturer: ', when);
+    const when = next ? (s.next_order_approx === true ? 'approx. ' : '') + next : 'TBD';
+    $('next-order').replaceChildren('Next order from manufacturer: ', nowrap(when));
     $('next-order').classList.remove('hidden');
 
     const dot = document.createElement('span');
