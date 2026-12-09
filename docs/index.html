@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rollin' Llama Flasher</title>
+<title>Rollin' Llama Web Flasher</title>
 <style>
   :root {
     --bg: #14161a; --panel: #1d2026; --text: #e8e6e0; --dim: #9a978f;
@@ -25,9 +25,29 @@
     font: 14px/1.45 system-ui, sans-serif;
   }
   main { max-width: 780px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-  header { display: flex; align-items: center; gap: .8rem; margin-bottom: .8rem; }
-  header img { height: 74px; width: auto; display: block; margin-left: -8px; }
-  header .tag { margin-top: .15rem; }
+  header {
+    position: relative; text-align: center;
+    padding: 2.2rem 1rem 1.6rem; margin-bottom: .4rem;
+    border-bottom: 1px solid var(--line);
+  }
+  header .theme-switch { position: absolute; top: 0; right: 0; }
+  header .hero { display: inline-flex; flex-direction: column; align-items: center; }
+  header h1 { margin: 0; }
+  header img { width: min(440px, 82vw); height: auto; display: block; }
+  header .subtitle {
+    display: flex; align-items: center; gap: .9rem; width: 100%;
+    margin-top: .9rem; color: var(--accent);
+    font-size: 1.05rem; font-weight: 600; letter-spacing: .42em; text-transform: uppercase;
+  }
+  header .subtitle::before, header .subtitle::after {
+    content: ""; flex: 1; height: 1px; background: var(--line);
+  }
+  header .subtitle span { padding-left: .42em; /* balances the letter-spacing */ }
+  header .version {
+    margin-top: .7rem; padding: .1rem .6rem; border: 1px solid var(--line);
+    border-radius: 999px; color: var(--dim); font-size: .75rem;
+    font-family: ui-monospace, monospace; letter-spacing: .03em;
+  }
   main > p { margin: 1.4rem 0 2rem; }
   footer {
     display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
@@ -79,7 +99,7 @@
   #settings .opt input { margin-right: .5rem; vertical-align: -1px; }
   #settings p { margin: .9rem 0 0; }
   .theme-switch {
-    margin-left: auto; display: flex;
+    display: flex;
     border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
   }
   .theme-switch button {
@@ -175,9 +195,10 @@
 <body>
 <main>
   <header>
-    <div>
-      <img id="logo" src="logo.svg" alt="Rollin' Llama">
-      <div class="tag">Firmware &amp; ROM flasher</div>
+    <div class="hero">
+      <h1><img id="logo" src="logo.svg" alt="Rollin' Llama"></h1>
+      <div class="subtitle"><span>Web Flasher</span></div>
+      <div class="version" title="Firmware &amp; ROM flasher">Version 1.0</div>
     </div>
     <div class="theme-switch">
       <button type="button" data-set-theme="dark" title="Dark mode">☾</button>
@@ -326,7 +347,7 @@
   </section>
   <footer>
     <span id="build-info" class="mono"></span>
-    <span>Copyright &copy; 2026, Eivind B&oslash;hler</span>
+    <span>Copyright &copy; 2026 by <a href="https://github.com/eivindbohler" target="_blank" rel="noopener">Eivind B&oslash;hler</a></span>
   </footer>
 </main>
 <dialog id="rom-error">
