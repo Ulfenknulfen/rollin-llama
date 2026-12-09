@@ -40,6 +40,7 @@ the web flasher; they never leave your browser.
   - [Windows: one-time driver setup](#windows-one-time-driver-setup)
 - [Using the board](#using-the-board)
 - [DOS utility: ROLLIN.COM](#dos-utility-rollincom)
+- [MIDI mode files](#midi-mode-files)
 - [Releases](#releases)
 - [Board revisions](#board-revisions)
 - [What's in this repository](#whats-in-this-repository)
@@ -120,8 +121,9 @@ uploads and settings go through PICOBOOT.
 
 ## Using the board
 
-Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k)
-or from DOS with ROLLIN.COM. The board remembers the last persona and the
+Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k),
+from DOS with ROLLIN.COM, or from any MIDI player with the
+[MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
 
 ## DOS utility: ROLLIN.COM
@@ -138,6 +140,26 @@ base in hex as a second argument).
 Nothing is echoed back over MIDI, so success shows as the card's LED
 changing color (mode) or the level changing (volume). The volume is stored
 on the card a few seconds after the last change and comes back on power-up.
+
+## MIDI mode files
+
+[`Midi-Modes/`](Midi-Modes/) holds one tiny Standard MIDI File per persona.
+Each contains a single SysEx message (`F0 7D 52 4C 01 <mode> F7`), the same
+command ROLLIN.COM sends. Play one with any MIDI player through the port the
+board is on (sound card wavetable header, USB-MIDI or the 3.5 mm MIDI in), and
+the board switches persona; the LED changes color to confirm. Handy on older
+Windows versions (e.g. Windows 98/XP with Media Player or any sequencer),
+where neither the web flasher nor ROLLIN.COM is an option.
+
+| File | Persona | LED |
+|---|---|---|
+| `RollinLlama_mt32.mid` | `mt32` (MT-32) | blue |
+| `RollinLlama_cm32l.mid` | `cm32l` (CM-32L) | cyan |
+| `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
+| `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
+| `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
+
+The choice is remembered across power cycles, as with the button.
 
 ## Releases
 
@@ -187,6 +209,7 @@ The board design is not in this repository.
 | `design/` | Design notes on the analog output stage and the PSRAM. |
 | `docs/` | The web flasher, a static page that GitHub Pages serves. |
 | `dos/` | `ROLLIN.COM` and its source. |
+| `Midi-Modes/` | MIDI files that switch the persona from any MIDI player. |
 | `ext/` | The mt32-hdl and sc55-hdl submodules. |
 
 ### mt32-hdl and sc55-hdl
@@ -375,7 +398,8 @@ stage.
 
 **Can I switch persona from a game or a player?**
 
-From DOS, with ROLLIN.COM; otherwise the button. The last choice is
+From DOS, with ROLLIN.COM; from Windows or any other system with a MIDI
+player, with the [MIDI mode files](#midi-mode-files); otherwise the button. The last choice is
 remembered across power cycles.
 
 **Do firmware updates keep my ROMs?**
