@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Shared by the flasher's EXEC stubs: bootrom function lookup (RP2040 table
 // at 0x14, lookup routine at 0x18 — pico/bootrom.h), register addresses,
 // and the parameter/result slots the JavaScript side fills and reads.

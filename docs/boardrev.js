@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Board revision over PICOBOOT: the boot flash's JEDEC id (RDID, 9Fh), read
 // by a stub the flasher uploads to SRAM and runs with EXEC. The one part
 // that differs between board revisions and needs no provisioning:

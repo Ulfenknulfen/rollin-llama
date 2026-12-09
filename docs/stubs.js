@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // EXEC stubs the flasher runs on the board over PICOBOOT (BOOTSEL), beside
 // the board-revision one in boardrev.js. Sources + build: stub/ (make
 // prints the hex). Both expect the flash in the serial command state the
@@ -5,8 +7,9 @@
 //
 //   hashPersona  — the push hash the FPGA accumulates over a persona's
 //                  images (the RLPH value, the firmware's own boot check),
-//                  computed on the board through quad XIP (2.3 MB/s): 3.9 s
-//                  for all four personas against 17 s of USB read-back.
+//                  computed on the board through quad XIP (2.3 MB/s, about
+//                  4x a USB read-back). XIP reaches the lower 16 MB only;
+//                  app.js hashes upper-half images with flash4Hash.
 //   blockErase   — flash_range_erase with the 64 KB block command (153 ms
 //                  per block measured) instead of the bootrom ERASE's 4 KB
 //                  sector erases (559 ms per 64 KB), 3.7x.
@@ -99,8 +102,8 @@ export async function blockErase(pb, addr, count, progress = () => {}, chunk = 2
 
 // 1024 entries, one lap per second: a sin^2 breath with a gamma so the dark
 // end lingers, red at LED_PEAK and green scaled by LED_GREEN for amber (the
-// LED has no diffuser: two dies, judged by eye — first cut 1.0 / 0.45 was
-// too bright and too green for Eivind). Levels are 0..1023 against the
+// LED has no diffuser: two dies, judged by eye; higher levels read too
+// bright and too green). Levels are 0..1023 against the
 // PWM's TOP, packed {green << 16 | red} as PWM slice 6's CC register takes them.
 const LED_PEAK = 0.4;      // red at the top of the breath, of full scale
 const LED_GREEN = 0.14;    // green as a fraction of red

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // BOOTSEL LED stub: makes the RGB LED pulse without any running code.
 //
 // The LED is common-anode on GP27 (B) / GP28 (R) / GP29 (G), lit when the

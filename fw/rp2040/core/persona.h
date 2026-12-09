@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
+#ifndef PERSONA_H
+#define PERSONA_H
+#include "flash_layout.h"
+typedef enum {
+    PERSONA_OK = 0,
+    PERSONA_ERR_CONFIG,
+    PERSONA_ERR_BOOT_TIMEOUT,
+    PERSONA_ERR_PUSH_HASH,      /* the bytes that reached SDRAM are not the
+                                   bytes in flash: the link carries no CRC, so
+                                   this hash is the only thing that can say so */
+} persona_status_t;
+persona_status_t persona_boot(const rl_persona_t *p);
+/* Optional: called once per boot right after the persona's firmware is
+   ready (or that wait timed out), in place of the 50 ms post-ready margin
+   (the margin is topped up to 50 ms if the hook returns sooner). The MIDI
+   discard is still on. The firmware hangs its ~55 ms settings flash write
+   here: done after the unmute it would hold host MIDI ~75 ms and overflow
+   the jack UART FIFO. May block with IRQs off. */
+void persona_set_confirmed_hook(void (*fn)(const rl_persona_t *p));
+/* Resident map (flash_layout.h RLRM): a persona whose PSRAM data a fill
+ * has put in place (the full cold fill: all of them; a solo fill, RLSH:
+ * that one) pushes only its BRAM windows on later switches. Lives in RAM:
+ * an RP2040 reset (power-up, flasher reboot) forgets it and the next boot
+ * fills again. persona_resident() is nonzero while any persona is in place. */
+int  persona_resident(void);
+void persona_invalidate(void);        /* force the next boot to fill (full first) */
+/* 1 (and cleared) when the last persona_boot failed in a way one more try
+ * can fix: a WARM hash miss (the map was dropped), or a FULL cold fill that
+ * missed while the image has solo hashes (the retry fills this persona alone). */
+int  persona_take_retry(void);
+#endif

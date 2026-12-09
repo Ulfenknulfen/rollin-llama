@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Persona push-hash stub (BOOTSEL / PICOBOOT EXEC): computes, on the board,
 // the hash the FPGA accumulates over a persona's push — the same value the
 // image stores in the RLPH table and the firmware checks at every

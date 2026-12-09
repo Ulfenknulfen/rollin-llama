@@ -1,0 +1,34 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; Copyright (C) 2026 Eivind Bøhler
+; =============================================================================
+; cfg_ser.pio: Spartan-7 slave-serial config port (RP2040 -> FPGA).
+;
+; A CPU bit-bang with three gpio_put per bit manages ~9.5 cycles/bit,
+; 12.7 Mbit/s as measured, ~8x below the Spartan-7 ceiling (DS189: slave
+; F_SCCK <= 100 MHz) and the largest single cost in a persona switch. This
+; PIO program runs the port at 80 Mbit/s instead.
+;
+; Pins: OUT base GP3 (CFG_DIN), side-set GP2 (CFG_CCLK).
+;
+; Two cycles per bit: DIN is presented while CCLK is low, then CCLK rises and
+; the FPGA captures. One CCLK period per bit, so CCLK frequency EQUALS the bit
+; rate, both = PIO clock / 2:
+;     clkdiv 4 -> 20 Mbit/s   clkdiv 2 -> 40 Mbit/s   clkdiv 1 -> 80 Mbit/s
+; at the 160 MHz sysclk, against 12.7 Mbit/s for the bit-bang this replaces. Margins against DS189
+; Table 51 at the fastest of those (CCLK 80 MHz, 6.25 ns per PIO cycle):
+;   DIN setup >= 4.0 ns   — we give a full PIO cycle (6.25 ns at 160 MHz)
+;   DIN hold  >= 0.0 ns   — DIN changes one cycle AFTER the rising edge
+;   CCLK high/low >= 2.5 ns — 6.25 ns each
+;   F_SCCK <= 100 MHz     — 80 MHz
+;
+; TX FIFO word: four bytes, shift-left with autopull at 32 (hal_cfg_init).
+; The DMA byte-swaps each little-endian word so the bytes go out in flash
+; order, MSB first (hal_pico.c, CFG_STAGE).
+; =============================================================================
+.program cfg_ser
+.side_set 1
+
+.wrap_target
+    out pins, 1    side 0        ; present DIN, CCLK low
+    nop            side 1        ; CCLK rises: FPGA captures this bit
+.wrap

@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Manifest + push-hash-table parsing, the push-hash model itself, and where
-// the board keeps each persona's data: manifest v4 (maps v6 / v7, up to
-// four records) and manifest v5 (map v8, five records: mt32, cm32l,
-// sc55mk1, sc55mk2, gs2k). The record layout is the same in both; v8's
-// flash offsets are 32-bit and may lie in the W25Q256's upper 16 MB.
+// the board keeps each persona's data. The firmware accepts manifest
+// versions 4 and 5 with the same 80-byte record; rl_mkflash.py writes
+// version 5 with five records (mt32, cm32l, sc55mk1, sc55mk2, gs2k). Flash
+// offsets are 32-bit and may lie in the W25Q256's upper 16 MB.
 export const MANIFEST_OFF = 0x020000;
 export const PUSH_TBL_OFF = 0x020200;
 // "RLFT": per persona the CRC-32 (zlib) and length of its
@@ -14,7 +16,7 @@ const PUSH_TBL_MAGIC = 0x48504c52;   // "RLPH"
 const MANIFEST_VERSION_MAX = 5;      // 5: up to five records (gs2k); same 80-byte record
 export const MAX_PERSONAS = 5;       // firmware RL_MAX_PERSONAS
 const MAX_IMAGES = 4;                // firmware RL_MAX_IMAGES: more and it zeroes the manifest
-const RECORD = 80;                   // record stride, not the 76 bytes of fields
+const RECORD = 80;                   // record stride; the fields fill all 80 bytes (raw length at 0x4C)
 export const MANIFEST_LEN = 12 + MAX_PERSONAS * RECORD;
 export const PUSH_TBL_LEN = 8 + 8 * MAX_PERSONAS;
 
@@ -31,7 +33,8 @@ export const FW_TABLE_HW = 0xFF0000;
 
 // Parse the manifest from a DataView of the manifest sector. Returns
 // { version, personas: [{ name, bitOff, bitBytes, images }] } or null when
-// there is no manifest (or it is one the firmware would refuse as well).
+// there is no manifest, or its version or record count is past what this
+// code reads.
 export function parseManifest(dv) {
   if (dv.byteLength < 12 || dv.getUint32(0, true) !== MANIFEST_MAGIC) return null;
   const version = dv.getUint32(4, true);
@@ -63,8 +66,8 @@ export function parseManifest(dv) {
   return { version, personas };
 }
 
-// The RLPH table: one expected push hash per manifest record, same order.
-// -> [{ crc, bytes }] in manifest order, or null when the image has no table
+// The RLFT table -> [{ crc, bytes }] in manifest order, or null when the
+// image has no table.
 export function parseFwTables(dv) {
   if (dv.byteLength < 16 || dv.getUint32(0, true) !== FWTAB_MAGIC || dv.getUint32(4, true) !== 1) return null;
   const n = Math.min(dv.getUint32(8, true), MAX_PERSONAS), out = [];
@@ -73,6 +76,8 @@ export function parseFwTables(dv) {
   return out;
 }
 
+// The RLPH table: one expected push hash per manifest record, same order.
+// -> [BigInt] in manifest order, or null when the image has no table.
 export function parsePushTable(dv) {
   if (dv.byteLength < 8 || dv.getUint32(0, true) !== PUSH_TBL_MAGIC) return null;
   const n = dv.getUint32(4, true);

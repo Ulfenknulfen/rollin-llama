@@ -1,2 +1,92 @@
+# OS and editor files
 .DS_Store
 .claude/
+__pycache__/
+
+# ROM dumps and everything derived from them. Never commit these: you
+# supply the dumps from your own units (see BUILDING.md).
+roms/
+build/data/
+rom1.hex
+rom_sm.mem
+ctl.mem
+ctl_bytes.txt
+ctl_src.txt
+ctl_mt32.mem
+ctl_mt32_bytes.txt
+ctl_mt32_src.txt
+ctl_cm32l.mem
+ctl_cm32l_bytes.txt
+ctl_cm32l_src.txt
+sdram_init.mem
+sdram_init_pack.mem
+sdram_sc55mk1.mem
+sdram_mt32.mem
+sdram_mk2.mem
+sdram_mt32_init.mem
+sdram_cm32l_init.mem
+midi_*.mem
+!sim/sc55mk2/midi_mk2.mem
+sim/live/song.bin
+sim/gs2ktop/pack.mem
+sim/gs2ktop/regs.txt
+
+# Local staging areas (see BUILDING.md). The test pieces under
+# sim/synth/ref_data are tracked; other pieces put there stay local.
+sim/synth/*
+!sim/synth/ref_data/
+sim/synth/ref_data/*
+!sim/synth/ref_data/chord/
+!sim/synth/ref_data/multi/
+!sim/synth/ref_data/bend/
+!sim/synth/ref_data/filt/
+!sim/synth/ref_data/poly/
+!sim/synth/ref_data/suite/
+sim/mcs96/isa/ref/
+
+# Xilinx simulation cells, staged from a Vivado install by
+# sim/funcsim/stage_xilinx_cells.py. The other cell models in sim/funcsim are
+# this project's own and tracked.
+sim/funcsim/BUFG.v
+sim/funcsim/BUFH.v
+sim/funcsim/IBUF.v
+sim/funcsim/INV.v
+sim/funcsim/IOBUF.v
+sim/funcsim/LDCE.v
+sim/funcsim/OBUF.v
+sim/funcsim/OBUFT.v
+sim/funcsim/RAM256X1S.v
+sim/funcsim/RAMB18E1.v
+sim/funcsim/RAMB36E1.v
+sim/funcsim/SRL16E.v
+sim/funcsim/SRLC32E.v
+sim/funcsim/*funcsim*.v
+
+# Build products
+sim/**/obj_*/
+sim/rp2040/obj_unit_*
+sim/rp2040/obj_host_man
+sim/rp2040/obj_host_synth
+sim/analog_stage/golden/
+sim/gs2ktop/host_synth_ctl
+sim/gs2ktop/*.hex
+*.log
+*.wav
+*.bit
+*.dcp
+*.img
+*.uf2
+*.jou
+*.rpt
+.Xil/
+sweep.txt
+twice_*.txt
+midi_bytes.txt
+tmp/
+fw/rp2040/tierb/build/
+build/card/
+
+# Web flasher stub build products
+docs/stub/*.o
+docs/stub/*.bin
+docs/stub/hash_host

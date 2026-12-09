@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Host check of hash_stub's 32-bit-halves arithmetic against the reference
 // formula (the push hash the FPGA computes, one 64-bit step per halfword), on a
 // pseudo-random 1 MB buffer split into three images. Build: make check.

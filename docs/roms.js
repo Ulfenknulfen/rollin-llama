@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Reference ROM-dump table: name → { size, sha1, set }. The MU2000 dumps
 // (persona gs2k) come from the converter's own table in gs2kpack.js, so the
 // list the converter checks and the list the page shows are the same one.

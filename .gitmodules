@@ -1,0 +1,6 @@
+[submodule "ext/mt32-hdl"]
+	path = ext/mt32-hdl
+	url = https://github.com/eivindbohler/mt32-hdl.git
+[submodule "ext/sc55-hdl"]
+	path = ext/sc55-hdl
+	url = https://github.com/eivindbohler/sc55-hdl.git

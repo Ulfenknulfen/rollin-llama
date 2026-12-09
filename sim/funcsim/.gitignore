@@ -1,0 +1,10 @@
+# generated: netlists fetched from the build host, data links, run artifacts
+*funcsim*.v
+obj_*/
+*.log
+*.mem
+*.hex
+ctl*_bytes.txt
+ctl*_src.txt
+midi_bytes.txt
+out/

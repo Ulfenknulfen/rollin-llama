@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Block-erase stub (BOOTSEL / PICOBOOT EXEC): the bootrom's ERASE command
 // erases 4 KB sectors only (measured 45 ms each, 0.7 s per 64 KB); the ROM's
 // flash_range_erase with the 64 KB block command (D8h) does a block in

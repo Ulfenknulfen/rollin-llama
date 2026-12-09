@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // PICOBOOT over WebUSB — a port of picotool's picoboot_connection.c.
 //
 // Wire protocol (boot/picoboot.h): 32-byte command on the bulk OUT endpoint
@@ -229,8 +231,8 @@ export function parseUf2(buf) {
 // the flash is done, and a full-chip image merges into ONE 16 MB span —
 // ~40 s of block erases on a typical part, well past a per-command ack
 // budget on a slow one, with the progress bar parked at 0 % the whole
-// time (measured 2026-09-13: 45 ms per 4 KB sector, 185 s for 16 MB — the
-// bootrom does plain sector erases). 64 KB per command bounds the wait to
+// time (measured: 45 ms per 4 KB sector, 185 s for 16 MB; the bootrom does
+// plain sector erases). 64 KB per command bounds the wait to
 // under a second and gives the bar something to show.
 const ERASE_CHUNK = 64 * 1024;           // measured: 45 ms per 4K sector, no block speedup -> 0.7 s per command
 // `eraseFn(addr, size, progress)` replaces the bootrom's sector-erase ERASE
@@ -251,7 +253,7 @@ export async function flashUf2(pb, ranges, progress = () => {}, eraseFn = null) 
   const totalW = ranges.reduce((a, r) => a + r.data.length, 0);
   const totalE = spans.reduce((a, sp) => a + sp.size, 0);
   // phase weights: erase / write / verify, from measured PICOBOOT cost per
-  // 4 KB on the card (2026-09-13: erase 45.6 ms, write 14.6 ms, read-back
+  // 4 KB on the card (erase 45.6 ms, write 14.6 ms, read-back
   // 7.8 ms, i.e. 67 / 21 / 12 %), rounded to whole tens so the phase
   // boundaries land on 70 % and 90 %. Every touched sector is erased,
   // written and read once, so the ratio holds for any image size.

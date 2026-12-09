@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
+// =============================================================================
+// main.c: the production RP2040 firmware.
+//
+// Boot checks the firmware CRC and the flash manifest, configures the FPGA
+// with the selected persona and pushes its ROM data. The main loop merges
+// MIDI from USB, the DIN jack and the wavetable header and forwards it to
+// the FPGA over the uart1 link at 4.096 Mbaud, reads telemetry and the
+// audio capture stream back on the same link, and handles the persona
+// button and the status LED. The MIDI routing and persona logic live in
+// ../core and also run against the Verilated card in sim/rp2040;
+// hal_pico.c is the hardware HAL.
+// =============================================================================
+#include <string.h>
+#include "pico/stdlib.h"
+#include "hardware/uart.h"
+#include "tusb.h"
+#include "../core/midi_pump.h"
+#include "../core/rl_hal.h"
+#include "../core/midi_merge.h"
+#include "../core/flash_layout.h"
+#include "../core/board_rev.h"
+#include "../core/fw_check.h"
+#include "../core/persona.h"
+#include "../core/persona_select.h"
+#include "../core/synth_ctl.h"
+#include "../core/status.h"
+#include "../core/telemetry.h"
+#include "../core/link_rx.h"
+#include "../core/settings.h"
+#include "../core/volume.h"
+#include "usb_audio.h"
+#include "usb_core1.h"
+
+static telemetry_t telem;
+// SWD-readable snapshot: the last COMPLETE frame,
+// copied atomically per frame, plus a monotonic frame count. Reading the
+// live parse buffer `telem` mid-frame returns a half-assembled mix.
+telemetry_t       telem_last;
+volatile uint32_t telem_frames;
+static int running = -1;               // manifest idx of the live persona (-1 = none)
+static int usb_up = 0;                 // tusb_init has run
+static rl_settings_t settings;         // persistent: USB interfaces, last persona
+uint32_t rl_usb_flags;                 // read by usb_descriptors.c at enumeration
+volatile uint32_t loop_max[4];         // diag: worst us per main-loop section
+volatile uint32_t loop_hist[4], loop_passes;   // passes >1/>2/>4 ms apart, max period
+
+void hal_link_rx_init(void);
+
+// Firmware self-check (fw_check.h). The trailer (fw_trailer.c, its own
+// translation unit so the compiler cannot constant-fold the zero len/crc
+// the source carries) is patched by tools/rl_fwcrc.py
+// in the linked ELF before the SDK derives the .bin and .uf2, so an
+// unpatched build fails the check (len 0) rather than passing by accident.
+// The CRC runs over the whole flash image straight from XIP, boot2 included.
+extern uint8_t __flash_binary_start[], __flash_binary_end[];
+extern const rl_fw_trailer_t rl_fw_trailer;
+volatile uint32_t fw_check_diag[3];    // SWD: [0] RL_FW_* result, [1] computed CRC, [2] us spent
+
+// Audio capture: every CRC-good link packet (0xA6 audio / 0xA7 checkpoint)
+// goes out verbatim on the vendor bulk endpoint when a host is listening.
+// A full USB FIFO drops the packet whole (never a partial packet — the host
+// resyncs on packet boundaries) and counts it; the stream's own seq/hash
+// checkpoints make the loss visible host-side.
+volatile uint32_t cap_dropped, cap_sent;
+static void capture_sink(const uint8_t *pkt, unsigned len)
+{
+    if (!usb_up) return;
+    usb_audio_feed(pkt, len);              // UAC2 input, when a host streams
+    if (usb_vendor_push(pkt, len) < 0) { cap_dropped++; return; }
+    cap_sent++;
+}
+
+// Host-side context the FPGA packets lack: which persona is streaming and
+// at what frame rate (the mk2 runs 33,103.45 Hz natively, gs2k 48 kHz, the
+// others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
+// 9 bytes, same CRC as the FPGA packets — goes out once a second so a
+// capture joined at any point learns its rate within a second.
+static void capture_info(void)
+{
+    static uint32_t last_ms; static uint8_t seq;
+    if (!usb_up || running < 0) return;
+    if ((uint32_t)(hal_millis() - last_ms) < 1000) return;
+    last_ms = hal_millis();
+    uint8_t fmt = rl_manifest_persona(running)->telem_fmt;
+    uint32_t r100 = (fmt == 0x52 || fmt == 0x54) ? 3310345u : (fmt == 0x60 || fmt == 0x61) ? 4800000u : 3200000u;
+    uint8_t pk[9] = { 0xA8, seq++, fmt, (uint8_t)r100, (uint8_t)(r100 >> 8),
+                      (uint8_t)(r100 >> 16), (uint8_t)(r100 >> 24), 0, 0 };
+    uint16_t c = 0xFFFF;
+    for (int i = 0; i < 7; i++) c = link_crc16(c, pk[i]);
+    pk[7] = (uint8_t)c; pk[8] = (uint8_t)(c >> 8);
+    capture_sink(pk, sizeof pk);
+}
+
+int hal_midi_jack_recv(void);
+int hal_midi_wt_recv(void);
+
+// Drain every MIDI source into the merge layer (rl_hal.h contract). Safe to
+// call before tusb_init — the USB half is skipped until usb_up.
+void hal_midi_pump(void)
+{
+    int c;
+    if (usb_up)
+        while ((c = usb_midi_pop()) >= 0)
+            midi_merge_byte(MIDI_SRC_USB, (uint8_t)c);
+    while ((c = hal_midi_jack_recv()) >= 0)
+        midi_merge_byte(MIDI_SRC_JACK, (uint8_t)c);
+    while ((c = hal_midi_wt_recv()) >= 0)
+        midi_merge_byte(MIDI_SRC_WT, (uint8_t)c);
+}
+
+// Remember the persona for the next power-up, plus the DAC volume (which
+// also retires a pending idle auto-save). Runs from persona_boot the moment
+// the persona is confirmed up (push hash + boot_done), under its
+// firmware-ready wait, not after the unmute: the ~55 ms flash write (IRQs
+// masked, core 1 parked) would hold host MIDI and overflow the jack UART
+// FIFO. settings_save is a no-op when nothing changed, so a
+// same-persona reboot costs no flash wear.
+static void save_persona_confirmed(const rl_persona_t *p)
+{
+    int changed = strncmp(settings.last_persona, p->name, sizeof settings.last_persona) != 0;
+    if (changed) {
+        strncpy(settings.last_persona, p->name, sizeof settings.last_persona - 1);
+        settings.last_persona[sizeof settings.last_persona - 1] = 0;
+    }
+    if (changed || vol_dirty()) {
+        settings.volume = vol_get();
+        settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
+        if (settings_save(&settings) == 0) vol_saved();
+    }
+}
+
+// A persona's in-place table image (gs2k's control tables) against the RLFT
+// entry rl_mkflash wrote: CRC-32 over the flash bytes, once per power-up
+// (~25 ms for the 222 KB of gs2k tables), the result kept for later switches.
+// No RLFT entry: not checked. A mismatch keeps the tables unused (the persona
+// stays silent) and the LED red: the flasher shows the MU2000 ROMs as needing
+// an upload again.
+volatile uint32_t g_fwtab_diag[3];          // checks run, failures, last CRC computed
+static uint8_t fwtab_state[RL_MAX_PERSONAS];  // 0 unknown, 1 good, 2 bad
+static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
+{
+    if (!p->fwtab_valid) return 1;
+    if (!fwtab_state[idx]) {
+        uint32_t crc = im->bytes == p->fwtab_bytes ? rl_crc32(0, (const uint8_t *)(XIP_BASE + im->flash_off), im->bytes) : 0;
+        g_fwtab_diag[0]++; g_fwtab_diag[2] = crc;
+        int good = im->bytes == p->fwtab_bytes && crc == p->fwtab_crc;
+        if (!good) g_fwtab_diag[1]++;
+        fwtab_state[idx] = good ? 1 : 2;
+    }
+    return fwtab_state[idx] == 1;
+}
+
+// bring up the cycle's current persona; on failure the LED goes red and the
+// next button press / SysEx select retries from there
+static void boot_current(void)
+{
+    int idx = psel_current();
+    midi_merge_set_sink(0);                // a gs2k switching away: its slots die with the bitstream
+    status_persona_starting(psel_kind(idx));
+    psel_report(idx, PSEL_STATE_STARTING);
+    usb_audio_pause(1);                    // UAC2: zeros until the new persona is up
+    int ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
+    // A warm switch whose BRAM push did not hash (the resident map is gone),
+    // or a full cold fill that missed because another persona's ROMs are not
+    // on the board: one retry refills, the second case this persona alone.
+    if (!ok && persona_take_retry())
+        ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
+    link_rx_flush();                       // drop the boot-time link backlog
+    if (ok) {
+        // persona_boot returns at FIRMWARE-ready; the boot discard it ran
+        // under kept the queues empty, so the drain starts clean here.
+        status_persona_running(psel_kind(idx));
+        running = idx;
+        // gs2k: the synth control runs HERE (core/synth_ctl.c) on the merged
+        // MIDI stream and the card only takes register writes; the pack's
+        // control tables are the manifest image record at RL_FW_TABLE_HW,
+        // read in place from the XIP window.
+        midi_merge_set_sink(0);
+        int synth_ok = 1;                  // gs2k: only with its control tables checked and loaded
+        if (psel_kind(idx) == PSEL_KIND_GS2K) {
+            synth_ok = 0;
+            const rl_persona_t *p = rl_manifest_persona(idx);
+            for (int i = 0; i < p->n_images; i++) {
+                if (p->images[i].hw_addr != RL_FW_TABLE_HW) continue;
+                if (!fwtab_ok(idx, p, &p->images[i])) { status_error(); continue; }
+                if (synth_ctl_init((const uint8_t *)(XIP_BASE + p->images[i].flash_off), p->images[i].bytes) == 0) {
+                    midi_merge_set_sink(synth_ctl_byte);
+                    synth_ok = 1;
+                }
+            }
+        }
+        {
+            uint8_t fmt = rl_manifest_persona(idx)->telem_fmt;
+            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61) ? 48000 : 32000);
+            usb_audio_pause(0);            // new ratio in place, ring flushed
+        }
+        psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
+    } else {
+        status_error();
+        psel_report(idx, PSEL_STATE_FAILED);
+        running = -1;
+        usb_audio_pause(0);
+    }
+}
+
+void hal_sys_init(void);
+void hal_cfg_init(void);
+void hal_midi_src_init(void);
+int  hal_midi_jack_recv(void);
+int  hal_midi_wt_recv(void);
+void hal_status_init(void);
+int  hal_persona_sw(void);
+
+int main(void)
+{
+    hal_sys_init();
+    hal_cfg_init();
+    // Service link: 4.096 Mbaud both ways (MIDI out, telemetry + audio
+    // capture stream in) — rl_uart BAUD in every persona top.
+    uart_init(uart1, 4096000);
+    gpio_set_function(4, GPIO_FUNC_UART);   // GP4 = UART1 TX -> FPGA_UART_RX
+    gpio_set_function(5, GPIO_FUNC_UART);   // GP5 = UART1 RX <- FPGA_UART_TX
+    hal_link_rx_init();                     // DMA ring on UART1 RX
+    link_rx_init();
+    link_rx_set_sink(capture_sink);
+
+    void hal_bulk_init(void);
+    hal_bulk_init();
+    hal_midi_src_init();
+    hal_status_init();
+    midi_merge_init();
+    // Pace the FPGA-bound drain a hair slower than the FPGA pacing FIFO's own
+    // 322 us/byte, so a bulk SysEx (largest seen: 266 B) can never overflow
+    // its 64-byte depth. This is also the cadence a real MT-32's DIN jack sees.
+    midi_merge_set_pace_us(325);
+    status_init();
+
+    // Persona bring-up from the flash manifest (absent in the bare-firmware
+    // emulator smokes: skip straight to the USB loop). Boot restores
+    // settings.last_persona if the manifest still has it, else the first
+    // cycle entry. The button cycles in persona_select.c's order (mt32,
+    // cm32l, sc55mk1, sc55mk2, gs2k, then unknown names in manifest order),
+    // and the RL SysEx selects by name.
+    int have_card = 0;
+    settings_load(&settings);           // defaults if the sector is blank
+    rl_usb_flags = settings.flags;
+    vol_init(settings.volume, hal_millis());   // pushed to the card at persona boot
+    an_init((settings.flags & RL_SET_ANALOG_MASK) >> 3);  // vintage output stage, per family, same
+    // Board-revision gate: the image says which board it needs (RLVR fmt 2;
+    // rl_mkflash writes 1.1), and the boot flash's JEDEC id says which board
+    // this is (W25Q128 = 1.0, W25Q256 = 1.1). A PSRAM image on the SDRAM
+    // board would drive the wrong balls and boot mute. The firmware refuses
+    // it, keeps USB up so the flasher can write a matching image, and shows
+    // the error on the LED. An unknown flash id or an image without the
+    // field skips the gate, so images without the field still boot.
+    uint16_t hw_min = 0, hw_rev = board_rev_from_jedec(hal_flash_jedec_id());
+    // Firmware CRC first: a corrupt image boots no persona and shows SOS on
+    // the LED, USB stays up so the flasher can read the same verdict and
+    // reflash. (About 6 ms for a 64 KB image, XIP-read bound.)
+    uint64_t t_crc = hal_time_us();
+    uint32_t fw_len = (uint32_t)(__flash_binary_end - __flash_binary_start);
+    uint32_t crc_got;
+    int fw_rc = rl_fw_verify(__flash_binary_start, rl_fw_trailer.len, &rl_fw_trailer, fw_len, &crc_got);
+    fw_check_diag[0] = (uint32_t)fw_rc;
+    fw_check_diag[1] = crc_got;
+    fw_check_diag[2] = (uint32_t)(hal_time_us() - t_crc);
+    int manifest_ok = 0;
+    if (fw_rc != RL_FW_OK) {
+        printf("fw: image CRC check failed (rc %d: trailer len %lu crc %08lx, image %lu computed %08lx) -- refusing to boot personas\n",
+               fw_rc, (unsigned long)rl_fw_trailer.len, (unsigned long)rl_fw_trailer.crc,
+               (unsigned long)fw_len, (unsigned long)crc_got);
+        status_fw_corrupt();
+    } else
+        manifest_ok = (rl_manifest_load() == 0);
+    if (manifest_ok) {
+        hw_min = rl_manifest_min_hw();
+        if (hw_min && hw_rev && hw_rev < hw_min) {
+            printf("fw: image needs board rev %u.%u, this is rev %u.%u -- refusing to boot personas\n",
+                   hw_min >> 8, hw_min & 0xFF, hw_rev >> 8, hw_rev & 0xFF);
+            status_hw_mismatch();
+            manifest_ok = 0;
+        }
+    }
+    // The RL SysEx filter is installed whether or not a persona can boot:
+    // the flasher's BOOTSEL doorbell (0x02) must work from the firmware-
+    // corrupt and board-mismatch states, or the only way out is the button.
+    // With no manifest the select
+    // op finds no name and the volume ops have nothing to push: harmless.
+    midi_merge_set_sysex_filter(psel_sysex_filter);
+    if (manifest_ok && psel_init() > 0) {
+        have_card = 1;
+        persona_set_confirmed_hook(save_persona_confirmed);
+        // start where we left off, if that persona is still in the manifest
+        for (int i = 0; settings.last_persona[0] && i < rl_manifest_count(); i++)
+            if (strncmp(rl_manifest_persona(i)->name, settings.last_persona, 8) == 0) {
+                psel_set(i);
+                break;
+            }
+        boot_current();
+    }
+
+    usb_core1_start();                   // TinyUSB on core 1 from here on
+    usb_up = 1;
+    while (1) {
+        // worst-case section times (SWD diag): pump, merge, link, status
+        uint64_t t0 = hal_time_us();
+        hal_midi_pump();
+        uint64_t t1 = hal_time_us();
+        midi_merge_poll();
+        uint64_t t2 = hal_time_us();
+        int c;
+
+        if (have_card) {
+            // link service: drain the DMA ring through the demux every pass
+            // (audio packets go to USB from inside the feed), then
+            // telemetry supervision (nonblocking) + persona switching
+            link_rx_service();
+            while ((c = link_rx_get()) >= 0)
+                if (telemetry_feed(&telem, (uint8_t)c)) {
+                    telem_last = telem;
+                    telem_frames++;
+                    status_telemetry_frame(&telem);
+                }
+            uint64_t t3 = hal_time_us();
+            status_poll();
+            capture_info();
+            usb_audio_watch();
+            synth_ctl_tick(hal_millis());
+            {   // DAC volume idle auto-save (volume.h: never on the change itself)
+                static uint32_t midi_seen, last_midi_ms;
+                uint32_t n = midi_merge_bytes_in(), now = hal_millis();
+                if (n != midi_seen) { midi_seen = n; last_midi_ms = now; }
+                if (vol_save_due(now, last_midi_ms, usb_audio_streaming)) {
+                    settings.volume = vol_get();
+                    settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
+                    if (settings_save(&settings) == 0) vol_saved();
+                }
+            }
+            uint64_t t4 = hal_time_us();
+            // pass-period histogram (time since the previous pass began)
+            {
+                static uint64_t prev;
+                if (prev) {
+                    uint32_t per = (uint32_t)(t0 - prev);
+                    if (per > 1000) loop_hist[0]++;
+                    if (per > 2000) loop_hist[1]++;
+                    if (per > 4000) loop_hist[2]++;
+                    if (per > loop_hist[3]) loop_hist[3] = per;
+                }
+                prev = t0;
+                loop_passes++;
+            }
+            if (t1 - t0 > loop_max[0]) loop_max[0] = (uint32_t)(t1 - t0);
+            if (t2 - t1 > loop_max[1]) loop_max[1] = (uint32_t)(t2 - t1);
+            if (t3 - t2 > loop_max[2]) loop_max[2] = (uint32_t)(t3 - t2);
+            if (t4 - t3 > loop_max[3]) loop_max[3] = (uint32_t)(t4 - t3);
+
+            // button (active low on the pulled-up GP26) cycles; a SysEx
+            // direct-select in the same tick wins over the cycle step
+            int want = -1;
+            if (psel_button(!hal_persona_sw(), hal_millis()))
+                want = psel_advance();
+            int req = psel_take_pending();
+            if (req >= 0)
+                want = (req == running) ? -1 : psel_set(req);
+            if (want >= 0)
+                boot_current();
+        }
+    }
+}

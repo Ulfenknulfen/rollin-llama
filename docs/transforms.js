@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Inverse data transforms: reconstruct the ORIGINAL ROM-file bytes from the
 // derived images the board stores, so each file can be verified against its
 // reference SHA-1 (and, forward, so uploads can be derived in-browser).

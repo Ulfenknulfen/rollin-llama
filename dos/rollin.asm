@@ -1,0 +1,365 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; Copyright (C) 2026 Eivind Bøhler
+; rollin.asm — ROLLIN.COM: select the Rollin' Llama's mode
+; (persona, in the firmware's vocabulary) from DOS.
+;
+;   ROLLIN <mode> [port]
+;   ROLLIN /V<n>  [port]
+;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k   (as named in the manifest)
+;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
+;     port: MPU-401 base in hex, default 330
+;
+; Sends the card's vendor SysEx  F0 7D 'R' 'L' 01 <name> F7  (mode) or
+; F0 7D 'R' 'L' 03 <n> F7  (volume) out the MPU-401 UART. The card's RP2040
+; consumes the message in its merge layer (fw/rp2040/core/persona_select.c)
+; and reboots the FPGA into the named persona, or sets the volume live
+; (ramped, click-free; persisted by the firmware's idle auto-save). Nothing
+; is echoed back (the wavetable header has no return MIDI), so success is
+; the card's LED changing to the persona colour, or the level changing.
+;
+; MPU-401 handling: reset (0xFF) then enter UART mode (0x3F), each with a
+; bounded DSR wait for the 0xFE ACK — a controller already in UART mode
+; swallows the reset ACK, so a timeout there is NOT an error. We stay in
+; UART mode on exit (games expect to re-init anyway).
+;
+; Build:  nasm -f bin rollin.asm -o ROLLIN.COM
+;
+; Exit codes: 0 ok, 1 usage, 2 MPU-401 not responding.
+
+        cpu 8086                ; strict 8086/8088 — no 186/V20 encodings
+        org 0x100
+
+TIMEOUT equ 0x8000              ; DRR/DSR spin bound (~fast even on a 4.77 MHz XT)
+
+start:
+        ; ---- parse command line: skip blanks, copy persona name ----
+        mov     si, 0x81
+.skip1: lodsb
+        cmp     al, ' '
+        je      .skip1
+        cmp     al, 0x0D
+        je      usage
+        cmp     al, '/'         ; "/V<n>" = volume; any other switch -> help
+        je      .switch
+        ; copy name (lowercased) into namebuf until blank/CR
+        mov     di, namebuf
+        xor     cx, cx
+.copy:  call    lower
+        stosb
+        inc     cx
+        cmp     cx, 8
+        ja      usage
+        lodsb
+        cmp     al, 0x0D
+        je      .named
+        cmp     al, ' '
+        jne     .copy
+.named: mov     [namelen], cl
+
+        ; ---- optional port argument (hex) ----
+.portarg:
+        cmp     al, 0x0D
+        je      .validate
+.skip2: lodsb
+        cmp     al, ' '
+        je      .skip2
+        cmp     al, 0x0D
+        je      .validate
+        xor     bx, bx
+.hex:   call    hexval
+        jc      badport
+        mov     cl, 4           ; 8086 has no shift-by-imm8
+        shl     bx, cl
+        or      bl, al
+        lodsb
+        cmp     al, 0x0D
+        je      .gotport
+        cmp     al, ' '
+        jne     .hex
+.gotport:
+        mov     [port], bx
+
+.validate:
+        cmp     byte [vmode], 0
+        jne     .ok             ; volume: no name to validate
+        ; ---- validate the persona name against the known set ----
+        mov     si, names
+.vloop: lodsb                   ; entry length, 0 = end of table
+        or      al, al
+        jz      badname
+        mov     cl, al
+        xor     ch, ch
+        cmp     cl, [namelen]
+        jne     .vskip
+        push    si
+        mov     di, namebuf
+        repe    cmpsb
+        pop     si
+        je      .ok
+        mov     cl, [si-1]      ; restore full length for the skip
+        xor     ch, ch
+.vskip: add     si, cx
+        jmp     .vloop
+.ok:
+
+        ; ---- MPU-401: reset, then UART mode ----
+        mov     dx, [port]
+        inc     dx              ; command/status port = base+1
+        mov     al, 0xFF        ; reset
+        call    mpu_cmd         ; ACK timeout tolerated (already-UART case)
+        mov     al, 0x3F        ; enter UART mode
+        call    mpu_cmd
+        jc      mpu_fail        ; no ACK for 3F = nothing out there
+
+        ; ---- send the SysEx ----
+        mov     byte [in_syx], 1   ; from here on, a failure must try to
+                                   ; close the message (F7 abort guard)
+        mov     si, syx_head
+        mov     cx, 5              ; F0 7D 'R' 'L' <cmd> (cmd patched for /V)
+.hdr:   lodsb
+        call    midi_out
+        jc      mpu_fail
+        loop    .hdr
+        cmp     byte [vmode], 0
+        je      .nbody
+        mov     al, [volval]       ; volume: one data byte
+        call    midi_out
+        jc      mpu_fail
+        jmp     .tail
+.nbody: mov     si, namebuf
+        mov     cl, [namelen]
+        xor     ch, ch
+.body:  lodsb
+        call    midi_out
+        jc      mpu_fail
+        loop    .body
+.tail:  mov     al, 0xF7
+        call    midi_out
+        jc      mpu_fail
+
+        ; ---- report ("Mode <name> selected" / "Volume <n> set") and exit 0 ----
+        mov     bl, [namelen]      ; name chars, or the volume digits as typed
+        xor     bh, bh
+        mov     byte [namebuf+bx], '$'
+        mov     dx, msg_ok1
+        cmp     byte [vmode], 0
+        je      .rep1
+        mov     dx, msg_vol1
+.rep1:  mov     ah, 9
+        int     0x21
+        mov     dx, namebuf
+        mov     ah, 9
+        int     0x21
+        mov     dx, msg_ok2
+        cmp     byte [vmode], 0
+        je      .rep2
+        mov     dx, msg_vol2
+.rep2:  mov     ah, 9
+        int     0x21
+        mov     ax, 0x4C00
+        int     0x21
+
+        ; ---- "/V<n>" (or "/V n"): decimal 0..127 into volval, digits kept in
+        ; namebuf for the report; falls into the port parser with AL = the
+        ; terminating char ----
+.switch:
+        lodsb
+        call    lower
+        cmp     al, 'v'
+        jne     usage
+        mov     byte [vmode], 1
+        mov     byte [syx_head+4], 0x03
+        lodsb
+        cmp     al, ' '
+        jne     .vdig0
+.vblank: lodsb
+        cmp     al, ' '
+        je      .vblank
+.vdig0: xor     bx, bx          ; accumulated value
+        xor     cx, cx          ; digit count
+        mov     di, namebuf
+.vdig:  cmp     al, '0'
+        jb      .vend
+        cmp     al, '9'
+        ja      .vend
+        stosb
+        inc     cx
+        cmp     cx, 3
+        ja      badvol
+        sub     al, '0'
+        xor     ah, ah
+        push    ax
+        mov     ax, bx
+        mov     bx, 10
+        mul     bx              ; DX:AX = AX*10 (DX unused yet)
+        mov     bx, ax
+        pop     ax
+        add     bx, ax
+        lodsb
+        jmp     .vdig
+.vend:  jcxz    usage           ; "/V" with no digits
+        cmp     bx, 127
+        ja      badvol
+        mov     [volval], bl
+        mov     [namelen], cl
+        jmp     .portarg
+
+usage:
+        mov     dx, msg_usage
+        jmp     err1
+badname:
+        mov     dx, msg_badname
+        jmp     err1
+badport:
+        mov     dx, msg_badport
+        jmp     err1
+badvol:
+        mov     dx, msg_badvol
+err1:   mov     ah, 9
+        int     0x21
+        mov     ax, 0x4C01
+        int     0x21
+
+mpu_fail:
+        ; If we died mid-SysEx, best-effort a terminating F7 so the card's
+        ; parser is not left holding an open message. Bounded (one wait_drr)
+        ; and the outcome is ignored; an orphan F7 is ignored by receivers.
+        cmp     byte [in_syx], 0
+        je      .msg
+        mov     al, 0xF7
+        call    midi_out
+.msg:   mov     dx, msg_nompu
+        mov     ah, 9
+        int     0x21
+        mov     ax, 0x4C02
+        int     0x21
+
+; ---- helpers ----------------------------------------------------------------
+
+; AL = command for base+1 (DX must hold base+1). Waits DRR before sending,
+; then polls DSR for the 0xFE ACK. CF set on ACK timeout.
+; PRESERVES CX — the SysEx send loops count in CX across these calls, and
+; the first build clobbering it here spun the send loop forever (endless
+; garbage MIDI, machine needed a reboot: a real-hardware bench find).
+mpu_cmd:
+        push    cx
+        push    ax
+        call    wait_drr
+        pop     ax
+        jc      .done           ; CF=1 from wait_drr propagates
+        out     dx, al
+        mov     cx, TIMEOUT
+.ack:   in      al, dx          ; status: bit7 DSR=0 -> data ready
+        test    al, 0x80
+        jz      .rd
+        loop    .ack
+        jmp     .fail
+.rd:    push    dx
+        dec     dx              ; data port
+        in      al, dx
+        pop     dx
+        cmp     al, 0xFE
+        je      .gotack
+        jcxz    .fail           ; junk byte: keep draining until ACK/timeout
+        loop    .ack
+.fail:  stc
+        jmp     .done
+.gotack:
+        clc
+.done:  pop     cx              ; pop does not touch CF
+        ret
+
+; AL = MIDI byte to data port (DX holds base+1). CF set on DRR timeout.
+midi_out:
+        push    ax
+        call    wait_drr
+        pop     ax
+        jc      .out
+        push    dx
+        dec     dx
+        out     dx, al
+        pop     dx
+        clc
+.out:   ret
+
+; wait for DRR (status bit6 = 0). DX = base+1. CF on timeout. Preserves CX.
+wait_drr:
+        push    cx
+        mov     cx, TIMEOUT
+.w:     in      al, dx
+        test    al, 0x40
+        jz      .ok
+        loop    .w
+        stc
+        pop     cx
+        ret
+.ok:    clc
+        pop     cx
+        ret
+
+; lowercase AL if 'A'..'Z'
+lower:
+        cmp     al, 'A'
+        jb      .out
+        cmp     al, 'Z'
+        ja      .out
+        or      al, 0x20
+.out:   ret
+
+; AL hex digit -> value in AL, CF on non-hex
+hexval:
+        call    lower
+        cmp     al, '0'
+        jb      .bad
+        cmp     al, '9'
+        jbe     .num
+        cmp     al, 'a'
+        jb      .bad
+        cmp     al, 'f'
+        ja      .bad
+        sub     al, 'a' - 10
+        clc
+        ret
+.num:   sub     al, '0'
+        clc
+        ret
+.bad:   stc
+        ret
+
+; ---- data -------------------------------------------------------------------
+
+syx_head:   db 0xF0, 0x7D, 'R', 'L', 0x01
+port:       dw 0x330
+in_syx:     db 0                ; 1 = SysEx started; failure sends F7 guard
+vmode:      db 0                ; 1 = /V volume command (syx_head+4 patched to 03)
+volval:     db 0                ; volume 0..127
+namelen:    db 0
+namebuf:    times 9 db 0        ; 8 name chars + room for the '$' terminator
+
+; length-prefixed valid names, 0-terminated table (manifest names)
+names:      db 4, 'mt32'
+            db 5, 'cm32l'
+            db 7, 'sc55mk1'
+            db 7, 'sc55mk2'
+            db 4, 'gs2k'
+            db 0
+
+msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
+            db 0x0D, 0x0A
+            db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
+            db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
+            db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k', 0x0D, 0x0A
+            db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
+            db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
+            db 0x0D, 0x0A
+            db 'Example: ROLLIN cm32l', 0x0D, 0x0A
+            db '         ROLLIN sc55mk1 300', 0x0D, 0x0A
+            db '         ROLLIN /V100', 0x0D, 0x0A, '$'
+msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k)', 0x0D, 0x0A, '$'
+msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
+msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'
+msg_nompu:  db 'MPU-401 not responding on that port', 0x0D, 0x0A, '$'
+msg_ok1:    db 'Mode ', '$'
+msg_ok2:    db ' selected', 0x0D, 0x0A, '$'
+msg_vol1:   db 'Volume ', '$'
+msg_vol2:   db ' set', 0x0D, 0x0A, '$'

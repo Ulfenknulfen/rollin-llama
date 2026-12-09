@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // GS2K pack builder: converts the user's own Yamaha MU2000 ROM dumps into the
 // gs2k persona's data (samples.bin + ctl.bin), in the browser, so no Yamaha
 // byte ever ships with the flasher. This file holds only addresses and sizes

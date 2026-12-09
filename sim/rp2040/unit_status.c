@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
+// unit_status.c — host unit test for the status/LED state machine.
+//
+// The palette is calibrated to a badly unbalanced LED (see status.c), so these
+// expectations are deliberately written as literal triples rather than derived
+// from a single brightness constant: if someone "simplifies" the palette back
+// into one scale factor, that is exactly the regression this should catch.
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include "../../fw/rp2040/core/status.h"
+
+static uint32_t now;
+static int led[3], blinking, blink_hz, muted = -1, failures;
+
+uint32_t hal_millis(void) { return now; }
+void hal_led(int r, int g, int b)
+{
+    led[0] = r; led[1] = g; led[2] = b; blinking = 0; blink_hz = 0;
+}
+void hal_led_blink(int r, int g, int b, int hz)
+{
+    led[0] = r; led[1] = g; led[2] = b; blinking = 1; blink_hz = hz;
+}
+static uint64_t pat_bits; static int pat_nbits, pat_unit;
+void hal_led_pattern(int r, int g, int b, uint64_t bits, int nbits, int unit_ms)
+{
+    led[0] = r; led[1] = g; led[2] = b; blinking = 2; blink_hz = 0;
+    pat_bits = bits; pat_nbits = nbits; pat_unit = unit_ms;
+}
+void hal_mute(int m) { muted = m; }
+void hal_uart_send(uint8_t b) { (void)b; }
+
+static void expect(const char *name, int r, int g, int b, int blink, int hz,
+                   status_state_t st)
+{
+    if (led[0] != r || led[1] != g || led[2] != b ||
+        blinking != blink || blink_hz != hz || status_state() != st) {
+        printf("FAIL %s: led=%d,%d,%d blink=%d hz=%d state=%d\n",
+               name, led[0], led[1], led[2], blinking, blink_hz, status_state());
+        failures++;
+    } else printf("pass %s\n", name);
+}
+#define steady(n, r, g, b, st) expect(n, r, g, b, 0, 0, st)
+#define blink(n, r, g, b, hz, st) expect(n, r, g, b, 1, hz, st)
+
+static telemetry_t frame(uint8_t bulk_err)
+{
+    telemetry_t t;
+    memset(&t, 0, sizeof t);
+    TELEMETRY_PAYLOAD(&t)[33] = bulk_err;
+    TELEMETRY_PAYLOAD(&t)[37] = 1;
+    return t;
+}
+
+int main(void)
+{
+    now = 1000;
+    status_init();
+    blink("init-blinks-red", 20, 0, 0, 16, STATUS_INIT);
+
+    status_persona_starting(STATUS_PERSONA_SC55MK1);
+    blink("config-blinks-red", 20, 0, 0, 16, STATUS_CONFIG);
+
+    status_persona_running(STATUS_PERSONA_SC55MK1);
+    steady("sc55mk1-green", 0, 16, 0, STATUS_RUNNING);
+
+    // healthy frames keep it green across time
+    telemetry_t t = frame(0);
+    for (int i = 0; i < 5; i++) { now += 200; status_telemetry_frame(&t); status_poll(); }
+    steady("healthy-stays-green", 0, 16, 0, STATUS_RUNNING);
+
+    // telemetry silence -> error + failsafe mute. Error red is STEADY and
+    // BRIGHTER than the bring-up red: same hue, deliberately distinguishable.
+    now += 600;
+    status_poll();
+    steady("silence-red", 60, 0, 0, STATUS_ERROR);
+    if (muted != 1) { printf("FAIL silence-mutes\n"); failures++; } else printf("pass silence-mutes\n");
+
+    status_persona_starting(STATUS_PERSONA_MT32);
+    status_persona_running(STATUS_PERSONA_MT32);
+    steady("mt32-blue", 0, 0, 40, STATUS_RUNNING);
+
+    status_persona_running(STATUS_PERSONA_CM32L);
+    steady("cm32l-cyan", 0, 10, 5, STATUS_RUNNING);
+
+    status_persona_running(STATUS_PERSONA_MK2);
+    steady("mk2-purple", 40, 0, 16, STATUS_RUNNING);
+
+    status_persona_running(7);                         // unrecognized manifest name
+    steady("unknown-white", 60, 16, 40, STATUS_RUNNING);
+
+    status_persona_running(STATUS_PERSONA_MT32);       // restore for the error leg
+    t = frame(0); status_telemetry_frame(&t);          // baseline
+    t = frame(3); status_telemetry_frame(&t);          // errors rose
+    steady("bulkerr-red", 60, 0, 0, STATUS_ERROR);
+
+    // firmware CRC failure: full red, Morse SOS (35 steps of 150 ms), and
+    // no persona colour can be shown from it
+    status_fw_corrupt();
+    expect("fwcorrupt-sos", 60, 0, 0, 2, 0, STATUS_FW_CORRUPT);
+    if (pat_bits != 0x547771500ull || pat_nbits != 35 || pat_unit != 150) {
+        printf("FAIL fwcorrupt-pattern: %llx/%d/%d\n", (unsigned long long)pat_bits, pat_nbits, pat_unit);
+        failures++;
+    } else printf("pass fwcorrupt-pattern\n");
+
+    if (failures) { printf("*** STATUS-UNIT FAIL (%d) ***\n", failures); return 1; }
+    printf("*** STATUS-UNIT PASS ***\n");
+    return 0;
+}

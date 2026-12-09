@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Eivind Bøhler
+#
+# MIDI for the gs2k card-top gate, in the tools/mid2sched.py format: one
+# "<ms> <hex bytes>" line per message. sim/rp2040/host_synth_ctl.c turns it
+# into the register writes the firmware would send. The sim covers the first
+# NFR frames at 48 kHz, so everything happens in the first few tens of ms.
+#
+# ch 1: piano chord with reverb and chorus sends, pitch bend, release
+0 C0 00
+0 B0 5B 60
+0 B0 5D 40
+1 90 3C 64
+1 90 40 5A
+1 90 43 50
+# ch 2: strings, panned left
+2 C1 30
+2 B1 0A 20
+3 91 30 70
+# ch 10: drums
+4 99 24 7F
+4 99 2A 60
+12 99 26 70
+# ch 3: flute, panned right, with modulation
+6 C2 49
+6 B2 0A 60
+7 92 48 64
+14 B2 01 7F
+# pitch bend up on ch 1, then the chord released
+20 E0 00 50
+30 80 3C 00
+30 80 40 00
+30 80 43 00
+# ch 4: a second piano note after the release, sustain pedal down
+34 C3 00
+34 B3 40 7F
+35 93 37 64
+40 83 37 00

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Rollin' Llama web flasher — connection state machine.
 //
 // Normal mode: the board is a USB-MIDI device ("Rollin' Llama"). The live-mode
@@ -90,7 +92,9 @@ const RPI_VID = 0x2e8a, RPI_BOOT_PID = 0x0003;
 const DOORBELL = [0xF0, 0x7D, 0x52, 0x4C, 0x02, 0xF7];
 const VOLUME_SYX = v => [0xF0, 0x7D, 0x52, 0x4C, 0x03, v & 0x7F, 0xF7];
 const VOLUME_QUERY = [0xF0, 0x7D, 0x52, 0x4C, 0x04, 0xF7];   // reply: same, + vv before F7
-const STAGE_SYX = m => [0xF0, 0x7D, 0x52, 0x4C, 0x05, m & 0x07, 0xF7];   // vintage output stage: bit 0 MT-32 family, bit 1 SC-55 family
+// vintage output stage: bit 0 MT-32 family, bit 1 SC-55 family, bit 2 capture
+// tap after the stage (live only, the firmware does not save it)
+const STAGE_SYX = m => [0xF0, 0x7D, 0x52, 0x4C, 0x05, m & 0x07, 0xF7];
 const STAGE_QUERY = [0xF0, 0x7D, 0x52, 0x4C, 0x06, 0xF7];   // reply: same, + mode before F7
 const PERSONA_SYX = id => [0xF0, 0x7D, 0x52, 0x4C, 0x01, ...[...id].map(c => c.charCodeAt(0) & 0x7F), 0xF7];
 const PERSONA_QUERY = [0xF0, 0x7D, 0x52, 0x4C, 0x07, 0xF7];   // reply: 07 <state> <name> F7, also sent unasked on every switch
@@ -950,9 +954,9 @@ const SHARED_HALF = { 'CM32L_PCM.ROM': { part: 0, sameAs: 'MT32_PCM.ROM' } };
 // whole: the samples by the board's push hash against the RLPH entry, the
 // control tables by read-back against their expected CRC-32 and length from
 // the image's table-hash block (RLFT; on an older image without it: against
-// the bytes built here, or non-blank and the "GS2K" magic). Since 2026-11-05 the
-// converter also builds the effects section (MEG2, raw program-ROM slices),
-// so the control tables are complete, reverb and chorus included.
+// the bytes built here, or non-blank and the "GS2K" magic). The converter
+// also builds the effects section (MEG2, raw program-ROM slices), so the
+// control tables are complete, reverb and chorus included.
 const GS2K = 'gs2k';
 const GS2K_MAGIC = [0x47, 0x53, 0x32, 0x4b];   // 'GS2K', ctl.bin byte 0
 const gs2kFiles = new Map();     // reference name -> Uint8Array, accepted this session

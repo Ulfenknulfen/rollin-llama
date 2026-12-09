@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Upper-half flash stub (BOOTSEL / PICOBOOT EXEC) for the W25Q256's second
 // 16 MB, which nothing in the bootrom can reach: its READ/WRITE/ERASE and
 // XIP send a command + THREE address bytes. This stub drives the SSI itself

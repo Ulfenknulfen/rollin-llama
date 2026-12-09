@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Persistent card settings — the firmware's settings sector, one record at
 // the start of its own 4 KB sector.
 // Version 2 (24 bytes):

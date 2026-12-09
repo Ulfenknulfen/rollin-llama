@@ -1,0 +1,51 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; Copyright (C) 2026 Eivind Bøhler
+; =============================================================================
+; bulk_link.pio: quad bulk link sender (RP2040 -> FPGA rl_bulk_rx).
+;
+; Pins: OUT base GP8 (BL_D0..BL_D3, 4 bits), side-set GP12 (BL_CLK).
+; CS (GP13) is framed by plain GPIO in hal_pico.c.
+;
+; Wire protocol (tested against the Verilated card in sim/rp2040):
+;   - the PIO runs at 80 MHz (hal_bulk_init, integer divider from the
+;     160 MHz clk_sys); a nibble is out(1) + jmp(1) = 25 ns, a 40 MHz BL_CLK
+;   - data changes while BL_CLK is low and is captured on the rising edge
+;   - one halfword = 4 nibbles: byte A high nibble first, then byte B
+;   - there is NO WIRE FLOW CONTROL: the FPGA's rx fifo (rl_bulk_rx, 64 deep)
+;     drops and counts on overrun, so the sender must not outrun the drain.
+;     The board has no spare RP2040<->FPGA pin for a ready line, so the gap
+;     below is the whole mechanism.
+;
+; A halfword takes 9 + BL_GAP_DELAY PIO cycles of 12.5 ns. Gap sweep on
+; hardware, judged by the push hash over the full cold fill (8.65 MB, every
+; persona's PSRAM data). A clean drop counter only says the fifo never
+; overran, not that the right bytes arrived, and a warm fill passes at gaps
+; that fail cold:
+;   gap 0/2  drops and errors, link far above the drain
+;   gap 4/5  787 ms, every fill PUSH HASH FAIL (4/4 each)
+;   gap 6    834 ms 10.4 MB/s, 4/4 OK     (15 cycles = 187.5 ns/halfword)
+;   gap 7    887 ms  9.8 MB/s, 7/7 OK     (16 cycles = 200 ns)
+;   gap 8    942 ms  9.2 MB/s, 4/4 OK
+; The cliff sits between 175 and 187.5 ns per halfword = 7.2..7.7 clk_sys
+; at the SC-55s' 40.96 MHz: rl_bulk_rx's drain handshake (D_IDLE/D_POP/
+; D_REQ + ack) runs at a fixed clock ratio, hence the all-or-nothing results.
+; Gap 7 leaves one step of margin above the cliff. Below gap 6 the fill is
+; flash-bound anyway (787 ms of which the XIP read is ~765), so a faster
+; drain would buy ~50 ms at most.
+;
+; TX FIFO word: normally the halfword in the TOP 16 bits with autopull at 16.
+; hal_bulk_block retunes the threshold to 32 for DMA blocks (four bytes per
+; word, byte-swapped by the DMA) and restores 16 for short CPU writes.
+; =============================================================================
+.program bulk_link
+.side_set 1
+; BL_GAP_DELAY: the delay slot of the set instruction, the "gap" of the sweep
+; above. 7 = 16 cycles = 200 ns per halfword.
+.define PUBLIC BL_GAP_DELAY 7
+
+.wrap_target
+    set x, 3            side 0 [BL_GAP_DELAY]
+bitloop:
+    out pins, 4         side 0
+    jmp x-- bitloop     side 1
+.wrap

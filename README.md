@@ -1,3 +1,6 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Copyright (C) 2026 Eivind Bøhler -->
+
 <!-- Two logos, one per GitHub theme. The #gh-*-mode-only fragments are
      matched by GitHub's own stylesheet against the theme chosen in
      Settings > Appearance (a <picture> with prefers-color-scheme follows
@@ -22,9 +25,9 @@ Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
 MIDI jack, so it works with anything that speaks MIDI, sound card or not.
 On board are five selectable *personas*. Four are Roland's MT-32, CM-32L,
-SC-55 mk1 and SC-55 mk2: each runs the original machine's control firmware
-on a clean-room HDL model of its hardware inside the FPGA, so what you hear
-is the original synth's behavior, not a sample set or an approximation.
+SC-55 mk1 and SC-55 mk2. Each of them runs the original machine's control
+firmware on an HDL model of its hardware inside the FPGA, so what you hear is
+the original firmware driving the synth, not a sample set.
 The fifth, GS2K, is this project's own GM/GS synth, playing the sample set
 of a Yamaha MU2000.
 
@@ -41,6 +44,7 @@ the web flasher; they never leave your browser.
 - [Board revisions](#board-revisions)
 - [What's in this repository](#whats-in-this-repository)
 - [FAQ](#faq)
+- [License](#license)
 - [Legal](#legal)
 
 ## Hardware
@@ -168,10 +172,47 @@ checks the same thing at boot (LED pulses red if it finds a mismatch).
 
 ## What's in this repository
 
-- `docs/`: the web flasher (a static page, served by GitHub Pages)
-- `dos/ROLLIN.COM`: the DOS utility
+This repository holds the FPGA design for all five personas, the RP2040
+firmware, the simulations, the build scripts, the web flasher and the DOS
+utility. [BUILDING.md](BUILDING.md) explains how to build and test each part.
+The board design is not in this repository.
 
-The HDL, firmware and board design live in a separate repository.
+| Path | Content |
+|---|---|
+| `hdl/` | The FPGA design in SystemVerilog: the card tops, the 8095 CPU, the board logic of each Roland persona and the GS2K engine. |
+| `fw/rp2040/` | The RP2040 firmware. |
+| `sim/` | The Verilator test benches. |
+| `build/`, `board/` | The Vivado build scripts and the pin and timing constraints. |
+| `tools/` | The table generators, the ROM staging, the flash image builder and the GS2K pack builder. |
+| `design/` | Design notes on the analog output stage and the PSRAM. |
+| `docs/` | The web flasher, a static page that GitHub Pages serves. |
+| `dos/` | `ROLLIN.COM` and its source. |
+| `ext/` | The mt32-hdl and sc55-hdl submodules. |
+
+### mt32-hdl and sc55-hdl
+
+The models of Roland's custom chips live in two separate repositories. This
+one includes them as git submodules under `ext/`.
+
+- [mt32-hdl](https://github.com/eivindbohler/mt32-hdl) has the LA32 synthesis
+  chip and the Boss reverb chip of the MT-32 and CM-32L. They were written
+  from specifications, and the specifications were written from the source
+  code of [Munt](https://github.com/munt/munt). The register interface
+  between the CPU and the LA32 comes from an analysis of the control ROM,
+  because Munt does not model it.
+- [sc55-hdl](https://github.com/eivindbohler/sc55-hdl) has the SC-55's
+  H8/532 CPU, its PCM chip in both generations, and the mk2's M37450 sub-MCU.
+  Everything in it derives from
+  [Nuked-SC55](https://github.com/nukeykt/Nuked-SC55).
+
+Both repositories hold the test vectors the chip models must pass, generated
+from the emulators. Each README says where each part came from and lists the
+behavior that follows the emulator rather than the chip.
+
+The Roland personas in this repository add the rest of each machine around
+those chips: the MT-32's Intel 8095 CPU, the memory maps, the gate arrays,
+the MIDI and display paths, and the connection to the card's PSRAM, DAC and
+RP2040.
 
 ## FAQ
 
@@ -262,48 +303,53 @@ not meant to match an MU2000 bit for bit.
 
 **Is this based on an existing emulator, or on Roland's designs?**
 
-Neither, but it owes a lot to the emulators. The CPUs (the MT-32's Intel
-8095 and the SC-55's Hitachi H8/532) are implemented from their public
-documentation. The proprietary Roland chips have no documentation, and
-what is known about them comes from the reverse-engineering work behind
-[Munt](https://github.com/munt/munt) and
-[Nuked-SC55](https://github.com/nukeykt/Nuked-SC55). Those were used the
-clean-room way: one party studied their observable behavior and wrote
-specifications; a separate party, with no access to that source code or to
-Roland's, implemented the HDL from the specifications alone. No Roland
-schematics, HDL or firmware source were used anywhere. The only Roland
-material in the system is the ROM set you upload, which is why the ROMs
-are not included.
+The Roland chip models are based on emulators. Roland's custom chips have no
+public documentation. What is known about them comes from the
+reverse-engineering work behind [Munt](https://github.com/munt/munt) and
+[Nuked-SC55](https://github.com/nukeykt/Nuked-SC55). The LA32 and reverb
+models in mt32-hdl derive from Munt. The H8/532 CPU, the PCM chip and the
+sub-MCU in sc55-hdl derive from Nuked-SC55.
+
+The MT-32's CPU, an Intel 8095, was written from Intel's documentation.
+MAME's implementation was used later, as a cross-check.
+
+No Roland HDL or firmware source was used. The vintage output stage uses
+component values from Roland's service manuals. The only Roland code or
+data in the system is the ROM set you upload, which is why the ROMs are not
+included.
 
 **How was GS2K made?**
 
 Differently from the Roland personas. No original firmware runs, so there
-is no clean-room hardware model either. The synth engine and its voice
+is no model of the MU2000's hardware either. The synth engine and its voice
 control are the project's own, written to behave like the MU2000. That
 behavior was worked out by studying the unit's program ROM and measuring
 what it does. The samples, voice data and conversion tables come from your
-own ROM dumps, converted in your browser. The firmware does carry the
-project's model of the MU2000's reverb and chorus, including parameter
-values measured from the MU2000.
+own ROM dumps, converted in your browser.
+
+The firmware carries a reverb and chorus program for the GS2K effects DSP,
+and MU2000 effect parameters measured on hardware. Both, and some of the
+voice-control rules, come by way of
+[S-MU2000](https://github.com/tarboh/S-MU2000), a software MU2000 by tarboh.
 
 **Was AI used in this project?**
 
-Yes. The HDL, firmware and tools were primarily written using Claude Fable
-and Opus. The clean-room split described above was implemented using LLMs
-too: the specifications were written in one set of sessions, and the HDL
-was written in separate sessions that had no access to those sessions, to
-the emulator sources, or to anything but the specifications. What the LLMs
+Yes. Claude Fable and Opus wrote most of the HDL, the firmware and the
+tools, including the chip models in mt32-hdl and sc55-hdl. The READMEs of
+those two repositories describe how each model was written. What the LLMs
 wrote was held to the same tests as anything else: simulation against
 recorded reference output, bit-exact checks of the audio stream, and
-listening and bench measurements on real hardware.
+listening tests and measurements on real hardware.
 
 The board design is 100% human work.
 
 **Does it sound exactly like the real hardware?**
 
-Digitally, yes: the synth is the original control firmware running on
-models of the original chips, so the sample stream that reaches the DAC is
-the one the real unit computes.
+Digitally, it matches Munt and Nuked-SC55 bit for bit. The card runs the
+original control firmware on models of the original chips, and the sample
+stream that reaches the DAC is the one those emulators compute. Where an
+emulator differs from the real chip, the card differs the same way. The
+mt32-hdl and sc55-hdl READMEs list the known cases.
 
 What differs is everything after the digital stage. The originals have
 output paths from the late 1980s and early 1990s: their DACs roll off
@@ -354,6 +400,42 @@ address there, and I'll get in touch when it's your turn. Requests are handled
 first come, first served. If the boards are sold out, the same form puts you on
 the waitlist for the next batch.
 
+## License
+
+Rollin' Llama is free software. You can redistribute it and modify it under
+the terms of the GNU General Public License, version 2 or any later version.
+See [LICENSE](LICENSE). The license covers the HDL, the firmware, the tools,
+the web flasher and the DOS utility.
+
+    Copyright (C) 2026 Eivind Bøhler
+
+The Roland personas include the chip models in mt32-hdl and sc55-hdl, which
+are also GPL-2.0-or-later.
+
+mt32-hdl derives from Munt, which is under the GNU Lesser General Public
+License, version 2.1 or later. Section 3 of that license permits
+distribution under the GNU General Public License, version 2 or later.
+
+    Copyright (C) 2003, 2004, 2005, 2006, 2008, 2009 Dean Beeler, Jerome Fisher
+    Copyright (C) 2011-2026 Dean Beeler, Jerome Fisher, Sergey V. Mikayev
+
+sc55-hdl derives from Nuked-SC55, in the fork by J.C. Moyer, which is
+GPL-2.0-or-later.
+
+    Copyright (C) 2021, 2024 nukeykt
+    Copyright (C) 2024-2026 J.C. Moyer
+
+The GS2K effects data and some of its voice-control rules derive from
+S-MU2000, which is under the BSD 3-Clause License.
+[LICENSE-S-MU2000](LICENSE-S-MU2000) has its notice and names the files it
+covers.
+
+    Copyright (c) 2026, tarboh
+    Portions Copyright (c) MAME contributors
+
+`sim/rp2040js/bootrom.mjs` is the Raspberry Pi RP2040 bootrom, under the
+BSD 3-Clause License. It is only used in simulation.
+
 ## Legal
 
 Roland, Sound Canvas and GS are trademarks or registered trademarks of
@@ -365,4 +447,5 @@ own.
 Yamaha, XG and MU2000 are trademarks or product names of Yamaha
 Corporation. Yamaha Corporation has no connection with this project. No
 Yamaha ROM data ships with the project; the GS2K's samples and voice data
-come from MU2000 ROMs you own.
+come from MU2000 ROMs you own. The firmware does carry a reverb and chorus
+program and effect parameters derived from the MU2000, by way of S-MU2000.

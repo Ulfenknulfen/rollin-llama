@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Eivind Bøhler
 # Builds the flasher's EXEC stubs and prints the hex to paste into the
 # JavaScript (jedec -> ../boardrev.js, hash/erase/led/flash4 -> ../stubs.js). Needs an
 # arm-none-eabi toolchain on PATH (xpack GCC 14 was used). `make check`

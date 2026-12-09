@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // The push-hash core, shared by hash_stub.c (board) and hash_host_test.c
 // (host check): h = rotl64(h,1) ^ (((addr << 16) | halfword) + seq) per
 // halfword, addr 24-bit, seq 16-bit, both wrapping.

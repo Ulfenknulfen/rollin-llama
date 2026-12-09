@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
+// RAM32X1D: behavioral model for the gate-level sims (2-state).
+`timescale 1ps/1ps
+module RAM32X1D #(parameter [31:0] INIT = 32'h0,
+                  parameter [0:0] IS_WCLK_INVERTED = 1'b0)
+   (output DPO, SPO, input A0, A1, A2, A3, A4,
+    input D, DPRA0, DPRA1, DPRA2, DPRA3, DPRA4, WCLK, WE);
+    wire clk = WCLK ^ IS_WCLK_INVERTED;
+    reg [31:0] mem = INIT;
+    wire [4:0] a    = {A4, A3, A2, A1, A0};
+    wire [4:0] dpra = {DPRA4, DPRA3, DPRA2, DPRA1, DPRA0};
+    assign SPO = mem[a];
+    assign DPO = mem[dpra];
+    always @(posedge clk) if (WE) mem[a] <= D;
+endmodule

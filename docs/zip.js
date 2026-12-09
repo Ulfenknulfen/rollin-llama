@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // Minimal zip reader for the ROM-pack upload: central directory walk,
 // stored or deflated entries, nested .zip files one level down. Inflation
 // is the browser's own DecompressionStream('deflate-raw'); nothing third-

@@ -1,0 +1,17 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
+; Copyright (C) 2026 Eivind Bøhler
+; =============================================================================
+; uart_rx.pio — 8N1 UART receiver for the wavetable-header MIDI input
+; (GP23 is not a hardware-UART pin). Classic 8-cycles-per-bit design from
+; pico-examples: clkdiv = clk_sys / (baud * 8); 160 MHz / (31250*8) = 640
+; (computed from clk_sys at init, so it follows the sysclk).
+; Data arrives LSB first -> shift right, byte lands in bits 31:24 of the ISR.
+; =============================================================================
+.program uart_rx
+start:
+    wait 0 pin 0        ; start bit edge
+    set x, 7  [10]      ; skip start bit + land mid-bit-0 (1.5 bits - 1 cyc)
+bitloop:
+    in pins, 1
+    jmp x-- bitloop [6] ; 8 cycles per bit
+    push                ; framing tolerance: stop bit not checked (MIDI cable)

@@ -1,0 +1,5 @@
+# --- reference PDFs (third-party; staged locally, never committed) ---------
+isa/ref/
+
+# generator cache
+__pycache__/

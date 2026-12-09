@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Eivind Bøhler
+cmake_minimum_required(VERSION 3.13)
+include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+project(rl_tierb C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+pico_sdk_init()
+
+add_executable(rl_tierb
+    main.c
+    hal_pico.c
+    usb_descriptors.c
+    usb_audio.c
+    usb_core1.c
+    ../core/midi_pump.c
+    ../core/midi_merge.c
+    ../core/bulk_push.c
+    ../core/fpga_config.c
+    ../core/persona.c
+    ../core/persona_select.c
+    ../core/telemetry.c
+    ../core/link_rx.c
+    ../core/settings.c
+    ../core/volume.c
+    ../core/resample.c
+    ../core/status.c
+    ../core/flash_layout.c
+    ../core/board_rev.c
+    ../core/fw_check.c
+    ../core/synth_ctl.c
+    fw_trailer.c
+)
+pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/bulk_link.pio)
+pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/cfg_ser.pio)
+pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
+target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
+# Firmware self-check trailer (core/fw_check.h): patch length + CRC-32 into
+# the linked ELF. Must precede pico_add_extra_outputs so the .bin/.uf2 the
+# SDK derives from the ELF carry the patched trailer (POST_BUILD commands
+# run in the order they are added).
+add_custom_command(TARGET rl_tierb POST_BUILD
+    COMMAND python3 ${CMAKE_CURRENT_LIST_DIR}/../../../tools/rl_fwcrc.py
+            --objcopy ${CMAKE_OBJCOPY} $<TARGET_FILE:rl_tierb>
+    COMMENT "Patching firmware CRC trailer")
+pico_add_extra_outputs(rl_tierb)
+
+# bulk-link waveform smoke: pushes one known frame at boot, then idles
+add_executable(rl_bulk_test
+    bulk_test_main.c
+    hal_pico.c
+    ../core/bulk_push.c
+)
+pico_generate_pio_header(rl_bulk_test ${CMAKE_CURRENT_LIST_DIR}/bulk_link.pio)
+pico_generate_pio_header(rl_bulk_test ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
+target_include_directories(rl_bulk_test PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(rl_bulk_test pico_stdlib hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg)
+pico_add_extra_outputs(rl_bulk_test)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Eivind Bøhler
 // JEDEC-id stub for the web flasher (BOOTSEL / PICOBOOT EXEC).
 //
 // Runs on the RP2040 from SRAM after the flasher's EXIT_XIP has left the SSI
