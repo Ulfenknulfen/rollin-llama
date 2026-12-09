@@ -38,6 +38,7 @@ the web flasher; they never leave your browser.
 - [Personas](#personas)
 - [Getting started](#getting-started)
   - [Windows: one-time driver setup](#windows-one-time-driver-setup)
+  - [Windows: offline flasher](#windows-offline-flasher)
 - [Using the board](#using-the-board)
 - [DOS utility: ROLLIN.COM](#dos-utility-rollincom)
 - [Releases](#releases)
@@ -118,6 +119,21 @@ Then replug the board in BOOTSEL mode and connect again. Flashing firmware by
 dragging a `.uf2` onto the RPI-RP2 drive works without any of this; only ROM
 uploads and settings go through PICOBOOT.
 
+### Windows: offline flasher
+
+Each release also carries `RollinLlamaFlasher.exe`: the same web flasher as
+a single Windows program (64-bit), for flashing without an internet
+connection. Start it and it serves the flasher on `http://localhost:8000/`
+(reachable only from your own PC; the next free port is used if 8000 is
+taken) and opens it in Chrome or Edge. There is no console window: a llama
+icon in the notification area shows that it is running. Click it to open the
+flasher again, right-click it to quit. Starting the EXE a second time just
+reopens the running flasher.
+
+You still need the firmware `.uf2` from the Releases page, and the driver
+setup above still applies. The EXE is not code-signed, so Windows SmartScreen
+may warn the first time: *More info → Run anyway*.
+
 ## Using the board
 
 Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k)
@@ -186,6 +202,7 @@ The board design is not in this repository.
 | `tools/` | The table generators, the ROM staging, the flash image builder and the GS2K pack builder. |
 | `design/` | Design notes on the analog output stage and the PSRAM. |
 | `docs/` | The web flasher, a static page that GitHub Pages serves. |
+| `windows/` | The offline Windows flasher: a small Go launcher that embeds `docs/`. `windows/build.sh` builds it, and a workflow attaches it to each release. |
 | `dos/` | `ROLLIN.COM` and its source. |
 | `ext/` | The mt32-hdl and sc55-hdl submodules. |
 
