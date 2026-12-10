@@ -26,6 +26,7 @@
 #include "../core/resample.h"
 #include "../core/rl_hal.h"
 #include "../core/link_rx.h"
+#include "../core/telemetry.h"
 
 #define ENT_IN_TERM 1
 #define ENT_CLOCK   4
@@ -163,7 +164,10 @@ bool tud_audio_tx_done_pre_load_cb(uint8_t rhport, uint8_t func_id, uint8_t ep_i
     // of each packet with the delivery state at this load: [0] ring level,
     // [1] feed packets, [2] link CRC errors, [3] link junk bytes, [4] ring
     // overruns, [5] missed USB frames, [6] main-loop passes > 1 ms apart,
-    // [7] worst main-loop period (us) (all low 16 bits).
+    // [7] worst main-loop period (us) (all low 16 bits); and from the last FPGA
+    // telemetry frame (gs2k layout, fmt 0x60/0x61; other personas: whatever
+    // those bytes hold): [8] engine starvations, [9] fetch starvations,
+    // [10] PSRAM bursts, [11] peak active slots, [12] telemetry frames seen.
     { static uint16_t seq, pkt;
       for (int i = 0; i < n; i++) {
           buf[2*i] = (int16_t)seq++;
@@ -175,11 +179,17 @@ bool tud_audio_tx_done_pre_load_cb(uint8_t rhport, uint8_t func_id, uint8_t ep_i
       }
 #ifdef RL_UAC2_TEST_STATS
       { extern volatile uint32_t loop_hist[4];
+        extern telemetry_t telem_last; extern volatile uint32_t telem_frames;
         const link_rx_stats_t *ls = link_rx_stats();
-        uint32_t st[8] = { level, usb_audio_pkts, ls->bad_crc, ls->junk,
-                           usb_audio_overrun, usb_audio_missed_frames,
-                           loop_hist[0], loop_hist[3] };
-        for (int i = 0; i < 8 && i < n; i++) buf[2*i] = (int16_t)st[i]; }
+        const uint8_t *tp = TELEMETRY_PAYLOAD(&telem_last);
+        uint32_t st[13] = { level, usb_audio_pkts, ls->bad_crc, ls->junk,
+                            usb_audio_overrun, usb_audio_missed_frames,
+                            loop_hist[0], loop_hist[3],
+                            (uint32_t)tp[25] | ((uint32_t)tp[26] << 8),
+                            (uint32_t)tp[17] | ((uint32_t)tp[18] << 8),
+                            (uint32_t)tp[19] | ((uint32_t)tp[20] << 8),
+                            tp[27], telem_frames };
+        for (int i = 0; i < 13 && i < n; i++) buf[2*i] = (int16_t)st[i]; }
 #endif
       pkt++; }
 #endif
