@@ -235,7 +235,7 @@ change.
 | `make -C sim/live data run` | the SC-55 mk1 card top in live mode: a tune over the MIDI pin, 10 s of WAV off the I2S pins, about 35 min | `roms/sc55-mk1` |
 | `make -C sim/wav data run` | the SC-55 mk1 card top in demo mode: the first 10 s of the suite piece as a WAV, about 90 min | `roms/sc55-mk1` |
 | `make -C sim/rp2040 run` | the firmware against the Verilated card tops, through the real pins | `roms/sc55-mk1` |
-| `make -C sim/gs2ktop run run-base` | the GS2K card top, playing `song.sched` | `roms/mu2000`, then `make gs2k-pack` |
+| `make -C sim/gs2ktop run run-base` | the GS2K card top, playing `song.sched`. `run` then keys one note twice on the same slot and checks that the second voice starts like the first; `retrigger` runs that check alone | `roms/mu2000`, then `make gs2k-pack` |
 
 The `mt32top` and `cm32ltop` Makefiles have three more gates. `sweep` shifts
 the boot push against the CPU's tick divider and checks that the output hash

@@ -30,6 +30,7 @@ midi_*.mem
 sim/live/song.bin
 sim/gs2ktop/pack.mem
 sim/gs2ktop/regs.txt
+sim/gs2ktop/retrig_regs.txt
 
 # Local staging areas (see BUILDING.md). The test pieces under
 # sim/synth/ref_data are tracked; other pieces put there stay local.

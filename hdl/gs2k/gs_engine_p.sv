@@ -107,7 +107,9 @@ module gs_engine_p #(parameter NS = 128, parameter SW = 7,
     (* srl_style = "register" *) reg v2, tick2, start2, ko2, starved2, on2, armed2, ended2; reg [SW-1:0] s2; reg [27:0] aeg2, peg2, feg2; reg [31:0] lfo2; reg [77:0] pos2; reg [63:0] svf2; reg [4:0] fctr2; reg [1023:0] R2; reg [63:0] wnd2; reg [31:0] pan2; reg [3:0] mute2;
     always_ff @(posedge clk) begin
         v2 <= active1; s2 <= s1; tick2 <= tick1; start2 <= start1; ko2 <= ko; starved2 <= starved1; on2 <= on1 && !ko; armed2 <= armed1 || ko; ended2 <= (ended1 || os_end) && !ko;
-        aeg2 <= aeg_k; peg2 <= peg_k; feg2 <= feg_k; lfo2 <= lfo_k; pos2 <= pos_k; svf2 <= ko ? 64'd0 : svf1; fctr2 <= ko ? 5'd0 : pos1[4:0];
+        // a voice's filter state starts at zero. svf_st is written back only on ticking passes, and the key-on
+        // pass does not tick, so the start pass clears the state again. make -C sim/gs2ktop retrigger checks this.
+        aeg2 <= aeg_k; peg2 <= peg_k; feg2 <= feg_k; lfo2 <= lfo_k; pos2 <= pos_k; svf2 <= (ko || start1) ? 64'd0 : svf1; fctr2 <= ko ? 5'd0 : pos1[4:0];
         R2 <= R1; wnd2 <= wnd_q[63:0]; pan2 <= {h09, h15}; mute2 <= {h18[15:8] == 8'hff, h18[7:0] == 8'hff, h0a[15:8] == 8'hff, h0a[7:0] == 8'hff};
         // fetch ld / key consume
         f_ld <= ko; f_ld_slot <= s1; f_fmt <= h01[15:14]; f_scale <= h01[13:11]; f_mode <= h01[10:9]; f_base <= {h01[8:0], hw(R1, 6'h00)}; f_pre <= r1_pre; f_loop <= r1_loop; f_os <= h03[15]; f_bk <= h03[14];
