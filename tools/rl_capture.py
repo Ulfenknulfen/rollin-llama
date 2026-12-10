@@ -187,7 +187,15 @@ class Verifier:
 
 
 def open_card():
-    dev = usb.core.find(idVendor=VID, idProduct=PID)
+    # Windows has no system libusb: the libusb-package wheel (pip install
+    # libusb-package) bundles the DLL; use it when present.
+    backend = None
+    try:
+        import libusb_package
+        backend = libusb_package.get_libusb1_backend()
+    except ImportError:
+        pass
+    dev = usb.core.find(idVendor=VID, idProduct=PID, backend=backend)
     if dev is None:
         sys.exit("no Rollin' Llama on USB (is it in normal mode, not BOOTSEL?)")
     cfg = dev.get_active_configuration()
@@ -220,6 +228,7 @@ def main():
     # host never falls behind the stream (per-frame hashing in Python cannot
     # keep up with 32 kHz in real time and would overflow the card's USB FIFO).
     chunks = []
+    stamps = []                 # (arrival time, bytes so far): real-time rate check
     t0 = time.time()
     last_report = t0
     name = dev.product or "Rollin' Llama"
@@ -231,6 +240,7 @@ def main():
                 d = ep_in.read(16384, timeout=200)
                 if len(d):
                     chunks.append(bytes(d)); total += len(d)
+                    stamps.append((time.time(), total))
             except usb.core.USBTimeoutError:
                 pass
             now = time.time()
@@ -289,6 +299,19 @@ def main():
     # seq counts every FPGA packet; sidx only audio frames. A seq gap with no
     # sidx gap is a dropped checkpoint/info packet at the USB FIFO — no audio
     # lost, one window merely goes unverifiable.
+    # Real-time check: frames the card delivered per second of wall clock,
+    # measured after the first 5 s so the FIFO backlog at the join doesn't
+    # count. A persona that keeps up delivers its nominal rate (32000, or
+    # 33103.45 for the mk2); a markedly lower figure means the card itself
+    # produced fewer frames than real time needs (the DAC FIFO and every
+    # downstream consumer, USB audio included, then run short).
+    late = [(t, b) for t, b in stamps if t - t0 >= 5.0]
+    if len(late) >= 2 and total and v.frames:
+        (ta, ba), (tb, bb) = late[0], late[-1]
+        fr = len(v.frames) * (bb - ba) / total
+        eff = fr / (tb - ta)
+        print(f"  real time : {eff:,.0f} frames/s delivered over {tb - ta:.1f} s of wall clock "
+              f"= {eff / rate * 100:.1f} % of the nominal {rate:g} Hz")
     lost_ck = v.seq_gaps if v.sidx_gaps == 0 else '?'
     print(f"  transport : crc errors {v.bad_crc}, USB packet gaps {v.seq_gaps}"
           f"{f' (non-audio packets only, no frames lost)' if v.seq_gaps and v.sidx_gaps == 0 else ''}")
