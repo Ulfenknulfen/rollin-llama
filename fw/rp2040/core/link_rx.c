@@ -7,12 +7,28 @@
 #include "link_rx.h"
 #include "rl_hal.h"
 
-uint16_t link_crc16(uint16_t crc, uint8_t b)
+// CRC-16/CCITT-FALSE, table-driven: every byte of the ~141 KB/s audio
+// capture stream passes through here on core 0, and the bitwise form cost
+// eight shift/xor rounds per byte. The table is built on first use and lives
+// in RAM (not XIP), like the rest of this hot path.
+static uint16_t crc_tab[256];
+static int crc_tab_ok;
+
+static void crc_tab_init(void)
 {
-    crc ^= (uint16_t)b << 8;
-    for (int i = 0; i < 8; i++)
-        crc = (crc & 0x8000) ? (uint16_t)((crc << 1) ^ 0x1021) : (uint16_t)(crc << 1);
-    return crc;
+    for (int b = 0; b < 256; b++) {
+        uint16_t c = (uint16_t)(b << 8);
+        for (int i = 0; i < 8; i++)
+            c = (c & 0x8000) ? (uint16_t)((c << 1) ^ 0x1021) : (uint16_t)(c << 1);
+        crc_tab[b] = c;
+    }
+    crc_tab_ok = 1;
+}
+
+uint16_t RL_RAMFUNC(link_crc16)(uint16_t crc, uint8_t b)
+{
+    if (!crc_tab_ok) crc_tab_init();
+    return (uint16_t)((crc << 8) ^ crc_tab[(uint8_t)((crc >> 8) ^ b)]);
 }
 
 enum { ST_HUNT, ST_COLLECT };
@@ -36,6 +52,7 @@ static struct {
 
 void link_rx_init(void)
 {
+    if (!crc_tab_ok) crc_tab_init();
     L.st = ST_HUNT; L.n = 0; L.len = 0;
     L.tq_w = L.tq_r = 0;
     L.rs_i = L.rs_n = 0;
@@ -72,7 +89,7 @@ static unsigned unit_len(uint8_t sync)
 // A complete unit sits in L.buf: validate and deliver. Returns 0 when the
 // unit is bad — a false sync inside junk, or a corrupted unit — and the
 // bytes after its first must be rescanned.
-static int unit_done(void)
+static int RL_RAMFUNC(unit_done)(void)
 {
     if (L.buf[0] == 0xA5) {
         uint8_t sum = 0;
@@ -83,7 +100,8 @@ static int unit_done(void)
         return 1;
     }
     uint16_t c = 0xFFFF;
-    for (unsigned i = 0; i < L.len - 2; i++) c = link_crc16(c, L.buf[i]);
+    for (unsigned i = 0; i < L.len - 2; i++)
+        c = (uint16_t)((c << 8) ^ crc_tab[(uint8_t)((c >> 8) ^ L.buf[i])]);
     if (c != (uint16_t)(L.buf[L.len - 2] | (L.buf[L.len - 1] << 8))) {
         L.stats.bad_crc++;
         return 0;
@@ -116,7 +134,7 @@ static void rescan_push(void)
     L.rs_i = 0; L.rs_n = head + tail;
 }
 
-static void step(uint8_t b)
+static void RL_RAMFUNC(step)(uint8_t b)
 {
     if (L.st == ST_HUNT) {
         unsigned len = unit_len(b);
@@ -131,26 +149,42 @@ static void step(uint8_t b)
     }
 }
 
-void link_rx_feed(uint8_t b)
+void RL_RAMFUNC(link_rx_feed)(uint8_t b)
 {
     L.rs_i = L.rs_n = 0;
     step(b);
     while (L.rs_i < L.rs_n) step(L.rs[L.rs_i++]);
 }
 
-// Main-loop service: drain every raw byte the HAL holds right now through
+// Main-loop service: drain the raw bytes the HAL holds right now through
 // the demux (non-blocking). The DMA ring is lapped — a ring's worth of
 // stream silently lost — if the loop consumes slower than the link
-// delivers, so this must run every pass and must not be rate-limited.
-// Bounded per call (~2 audio packets of raw bytes) so one pass of the main
-// loop never runs longer than a USB frame: the UAC2 iso endpoint is
-// re-armed only from that loop, and a late re-arm is an empty USB frame.
-// The ring holds 32 KB, so a backlog just spreads over more passes.
-void link_rx_service(void)
+// delivers, so this must run every pass and must keep up on average.
+//
+// Bounded by TIME, not by bytes. It used to stop after ~2 audio packets per
+// call, which capped the drain at 2 packets per main-loop pass: with the
+// UAC2 converter running inside the feed, passes slowed to ~2.7 ms and the
+// drain to ~750 packets/s, below the stream's 1000 (32 kHz personas) /
+// 1034 (sc55mk2) / 1500 (gs2k) packets/s. The ring lapped about once a
+// second, and the lost stretches reached USB audio as one empty 1 ms packet
+// every 20 ms or so (the vendor capture endpoint, fed from the same drain,
+// would lose the same stretches while UAC2 streams). That byte cap dated from when the UAC2 endpoint was re-armed
+// from this loop; TinyUSB now runs on core 1, so a longer pass costs the
+// iso endpoint nothing. The time bound keeps one pass short enough for the
+// paced MIDI drain (midi_merge, 325 us/byte) while letting a backlog drain
+// as fast as core 0 can take it. The clock is read once per packet's worth.
+#define LINK_SERVICE_BUDGET_US 600
+void RL_RAMFUNC(link_rx_service)(void)
 {
-    int r, n = 0;
-    while (n++ < 2 * LINK_AUDIO_LEN && (r = hal_uart_recv(0)) >= 0)
-        link_rx_feed((uint8_t)r);
+    uint64_t t0 = hal_time_us();
+    for (;;) {
+        for (int n = 0; n < LINK_AUDIO_LEN; n++) {
+            int r = hal_uart_recv(0);
+            if (r < 0) return;
+            link_rx_feed((uint8_t)r);
+        }
+        if (hal_time_us() - t0 >= LINK_SERVICE_BUDGET_US) return;
+    }
 }
 
 // Discard everything received so far — the demux queue and the raw bytes
