@@ -80,7 +80,7 @@ bool tud_audio_tx_done_post_load_cb(uint8_t rhport, uint16_t n, uint8_t func_id,
     return true;
 }
 
-static void ring_push(const int16_t *fr, int n)
+static void RL_RAMFUNC(ring_push)(const int16_t *fr, int n)
 {
     for (int i = 0; i < n; i++) {
         if (RING_LEVEL() >= RING_FRAMES) { usb_audio_overrun++; return; }
@@ -102,7 +102,7 @@ void usb_audio_pause(int paused)
     feed_paused = 0;
 }
 
-void usb_audio_feed(const uint8_t *pkt, unsigned len)
+void RL_RAMFUNC(usb_audio_feed)(const uint8_t *pkt, unsigned len)
 {
     if (len != 137 || pkt[0] != 0xA6 || !usb_audio_streaming || feed_paused) return;
     // 32 frames of {l lo, l hi, r lo, r hi} — already the UAC2 wire format
