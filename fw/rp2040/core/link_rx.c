@@ -11,9 +11,10 @@
 // ~141 KB/s audio capture stream passes through here on core 0, and the
 // bitwise form cost eight shift/xor rounds per byte. The table is a
 // compile-time initializer, so there is nothing to build first (the sim's
-// fw tests never call link_rx_init); not const, so it sits in .data (SRAM)
-// next to the RAM hot path instead of in XIP flash.
-static uint16_t crc_tab[256] = {
+// fw tests never call link_rx_init). RL_RAMDATA puts it in SRAM next to the
+// RAM hot path; a const table would otherwise land in .rodata in XIP flash
+// (and the compiler may move a never-written non-const one there too).
+static const uint16_t RL_RAMDATA("link_crc") crc_tab[256] = {
     0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50A5, 0x60C6, 0x70E7,
     0x8108, 0x9129, 0xA14A, 0xB16B, 0xC18C, 0xD1AD, 0xE1CE, 0xF1EF,
     0x1231, 0x0210, 0x3273, 0x2252, 0x52B5, 0x4294, 0x72F7, 0x62D6,
