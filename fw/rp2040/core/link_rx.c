@@ -190,10 +190,18 @@ void RL_RAMFUNC(link_rx_feed)(uint8_t b)
 // packets/s: the ring lapped, stretches of the stream were lost without a
 // CRC error, and the UAC2 ring ran short. That byte cap dated from when the
 // UAC2 endpoint was re-armed from this loop; TinyUSB now runs on core 1, so
-// a longer pass costs the iso endpoint nothing. The time bound keeps one
-// pass short enough for the paced MIDI drain (midi_merge, 325 us/byte)
-// while letting a backlog drain as fast as core 0 can take it. The clock is
-// read once per packet's worth.
+// a longer pass costs the iso endpoint nothing.
+//
+// One call runs until the ring is empty or LINK_SERVICE_BUDGET_US has
+// passed; the clock is read once per packet's worth of bytes, so a call can
+// overrun the budget by up to one packet's processing. In steady state a
+// call finds about one packet and returns well inside the budget. While a
+// backlog drains (after a persona switch or a stall), calls run the full
+// budget, so the paced MIDI drain (midi_merge_poll, one byte per call, 325 us
+// apart) gets a byte only about every 600 us instead of every 325 us; its
+// queue holds the difference, and the pacing deadline catches up once the
+// backlog is gone. A larger backlog spreads over more passes: the 32 KB ring
+// holds ~230 ms of the sc55mk2 stream.
 #define LINK_SERVICE_BUDGET_US 600
 void RL_RAMFUNC(link_rx_service)(void)
 {
