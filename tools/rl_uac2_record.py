@@ -56,11 +56,21 @@ def check_counters(rec):
     # continues the frame before it or starts a packet; audio does not.
     cont = np.r_[False, (idx[1:] == idx[:-1] + 1) & (pkt[1:] == pkt[:-1])]
     start = (idx == 0) & np.r_[cont[1:], False]
-    if (cont | start).mean() < 0.98:
+    # All-zero frames (silence the host inserted, or a recording that starts
+    # before the stream) say nothing either way; leave them out of the ratio
+    # so silence is reported below instead of hiding the pattern.
+    # (A counter frame can itself read 0/0; it fits the pattern, so only
+    # zero frames that do not are counted.)
+    silent = (left == 0) & (right == 0) & ~(cont | start)
+    if silent.all() or (cont | start)[~silent].mean() < 0.98:
         return False, ['no counter pattern: not a diagnostic build, or the '
                        'recording is not bit-exact']
 
     lines, ok = [], True
+    n_silent = int(silent.sum())
+    if n_silent:
+        lines.append(f'all-zero frames (silence, e.g. inserted by the host): '
+                     f'{n_silent} ({n_silent / 48000:.3f} s)')
     starts = np.flatnonzero(start)
     sizes = np.diff(starts)
     u, c = np.unique(sizes, return_counts=True)
