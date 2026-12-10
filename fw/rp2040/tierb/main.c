@@ -45,6 +45,7 @@ static rl_settings_t settings;         // persistent: USB interfaces, last perso
 uint32_t rl_usb_flags;                 // read by usb_descriptors.c at enumeration
 volatile uint32_t loop_max[4];         // diag: worst us per main-loop section
 volatile uint32_t loop_hist[4], loop_passes;   // passes >1/>2/>4 ms apart, max period
+static int loop_hist_rearm;                    // boot_current: restart the max, skip the boot pass (2 = this pass and the next)
 
 void hal_link_rx_init(void);
 
@@ -168,6 +169,7 @@ static void boot_current(void)
     if (!ok && persona_take_retry())
         ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
     link_rx_flush();                       // drop the boot-time link backlog
+    loop_hist_rearm = 2;                   // worst pass period: per persona, boot pass excluded
     if (ok) {
         // persona_boot returns at FIRMWARE-ready; the boot discard it ran
         // under kept the queues empty, so the drain starts clean here.
@@ -342,6 +344,9 @@ int main(void)
             // pass-period histogram (time since the previous pass began)
             {
                 static uint64_t prev;
+                // after a persona switch: drop the max, and measure neither the
+                // pass that ran the boot nor the one after it (its period spans the boot)
+                if (loop_hist_rearm) { loop_hist_rearm--; loop_hist[3] = 0; prev = 0; }
                 if (prev) {
                     uint32_t per = (uint32_t)(t0 - prev);
                     if (per > 1000) loop_hist[0]++;
