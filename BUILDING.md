@@ -366,6 +366,16 @@ and a CRC-32 into the image, which the firmware checks at every power-up.
 A firmware UF2 alone does not make a working board. The image builder below
 combines the firmware with the bitstreams and the flash layout records.
 
+Two diagnostic options replace the audio on the USB audio input, so never
+release them. `-DRL_UAC2_TEST_COUNTER=ON` sends a sample counter (left) and
+packet and index numbers (right), which shows frames the host drops.
+`-DRL_UAC2_TEST_STATS=ON` implies it and also marks zero-padded frames and
+puts the delivery state into the first frames of each packet: ring level,
+feed packets, link CRC errors and junk bytes, ring overruns, missed USB
+frames, main-loop timing and the GS2K starvation counters. Record them
+bit-exact with `tools/rl_uac2_record.py --diag` (below); its docstring lists
+the slots.
+
 ## Images and releases
 
 `make help` in the repository root lists the targets.
@@ -419,6 +429,14 @@ with a known value, and `--disp` also writes the front-panel writes as a
 log:
 
     python3 tools/rl_capture.py out.wav --seconds 30 --disp disp.log
+
+`tools/rl_uac2_record.py` records the card's USB audio input bit-exact on
+Windows: WASAPI exclusive mode, past the Windows mixer, level control and
+effects, which can change samples and insert silence of their own. It needs
+sounddevice and soundfile. `--diag` checks the counters of a diagnostic
+build (above) and reports lost, repeated and zero-padded packets:
+
+    python tools/rl_uac2_record.py out.flac --seconds 60 --diag
 
 `tools/rl_displog.py` summarises a front-panel write log: the write rate,
 the gaps, the bursts and the refresh period. `--text` replays the SC-55's
