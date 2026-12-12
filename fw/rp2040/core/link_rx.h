@@ -56,9 +56,12 @@ uint16_t link_crc16(uint16_t crc, uint8_t b); // CCITT-FALSE step (init 0xFFFF)
 // the boot/supervision loops use in place of the raw HAL call.
 int link_recv(uint32_t timeout_us);
 
-// Main-loop service: drain every raw byte available right now through the
-// demux, non-blocking and unthrottled (a throttled drain gets lapped by the
-// DMA ring). Then read telemetry with link_rx_get().
+// Main-loop service: drain the raw bytes available right now through the
+// demux, non-blocking. Call it every pass. One call stops when the ring is
+// empty or after LINK_SERVICE_BUDGET_US (600 us, plus at most one packet's
+// processing); a backlog drains over several passes, and the drain must keep
+// up on average or the DMA ring laps (see link_rx.c). Then read telemetry
+// with link_rx_get().
 void link_rx_service(void);
 
 // Discard everything received so far (demux queue + raw bytes behind it):

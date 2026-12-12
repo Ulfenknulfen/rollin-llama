@@ -9,8 +9,12 @@
 # frames (100 ms) and compares the hash with the one recorded below.
 #
 #   make data      pack.mem from samples.bin, regs.txt from ctl.bin + song.sched
-#   make run       the gate, gs2k at PSRAM base 0
-#   make run-base  the same with gs2k at its resident-map base (0x3E = 62)
+#   make run       the gate, gs2k at PSRAM base 0, then the retrigger check
+#   make run-base  song.sched with gs2k at its resident-map base (0x3E = 62)
+#   make retrigger the retrigger check alone: one note keyed twice on the
+#                  same slot (retrigger.sched); the second voice must start
+#                  like the first, with nothing left over from the voice that
+#                  played the slot before
 #   make record    run without the hash check and print the hash
 #   make clean
 #
@@ -39,7 +43,7 @@ SRCS := $(GS2K)/gs_blocks_f.sv $(GS2K)/gs_pitch.sv $(GS2K)/gs_exp2.sv $(GS2K)/gs
         tb_rl_top_gs2k.sv
 VFLAGS := --binary -j 0 --timing --top-module tb_rl_top_gs2k -Wno-fatal -Wno-WIDTH -Wno-UNUSED
 
-.PHONY: data tables run run-base record listen clean
+.PHONY: data tables run run-base retrigger record listen clean
 # pipefail: the sim's exit status survives `| tail`
 SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -c
@@ -55,6 +59,9 @@ host_synth_ctl: ../rp2040/host_synth_ctl.c $(CORE)/synth_ctl.c $(CORE)/synth_ctl
 regs.txt: host_synth_ctl $(PACK)/ctl.bin song.sched
 	./host_synth_ctl $(PACK)/ctl.bin song.sched $@
 
+retrig_regs.txt: host_synth_ctl $(PACK)/ctl.bin retrigger.sched
+	./host_synth_ctl $(PACK)/ctl.bin retrigger.sched $@
+
 $(PACK)/samples.bin $(PACK)/ctl.bin:
 	@echo "no GS2K pack in $(PACK): run make -C ../.. gs2k-pack (needs roms/mu2000)"; false
 
@@ -67,13 +74,22 @@ obj_top/Vtb: $(SRCS)
 obj_top_base/Vtb: $(SRCS)
 	verilator $(VFLAGS) -GPS_BASE=62 -Mdir obj_top_base $(SRCS) -o Vtb > build_base.log 2>&1 || (grep -i "%error" build_base.log | head -20; false)
 
-run: obj_top/Vtb data tables
+define RETRIGGER
+	./obj_top/Vtb +regs=retrig_regs.txt +nfr=7200 +retrig=0 | grep -vE "^- |Verilog .finish" | tail -12 | tee retrigger.log
+	grep -q "GS2K-CARDTOP-PASS" retrigger.log
+endef
+
+run: obj_top/Vtb data retrig_regs.txt tables
 	./obj_top/Vtb +expect=$(GS2K_HASH) | tail -8 | tee run.log
 	grep -q "GS2K-CARDTOP-PASS" run.log
+	$(RETRIGGER)
 
 run-base: obj_top_base/Vtb data tables
 	./obj_top_base/Vtb +expect=$(GS2K_HASH) | tail -9 | tee run_base.log
 	grep -q "GS2K-CARDTOP-PASS" run_base.log
+
+retrigger: obj_top/Vtb pack.mem retrig_regs.txt tables
+	$(RETRIGGER)
 
 record: obj_top/Vtb data tables
 	./obj_top/Vtb | tail -9
@@ -86,4 +102,4 @@ listen: obj_top/Vtb data tables
 	@echo "gs2k.wav"
 
 clean:
-	rm -rf obj_top obj_top_base build.log build_base.log run.log run_base.log *.hex pack.mem regs.txt host_synth_ctl gs2k.raw gs2k.wav
+	rm -rf obj_top obj_top_base build.log build_base.log run.log run_base.log *.hex pack.mem regs.txt retrig_regs.txt host_synth_ctl gs2k.raw gs2k.wav

@@ -249,7 +249,7 @@ change.
 | `make -C sim/live data run` | the SC-55 mk1 card top in live mode: a tune over the MIDI pin, 10 s of WAV off the I2S pins, about 35 min | `roms/sc55-mk1` |
 | `make -C sim/wav data run` | the SC-55 mk1 card top in demo mode: the first 10 s of the suite piece as a WAV, about 90 min | `roms/sc55-mk1` |
 | `make -C sim/rp2040 -j4 run` | the firmware against the Verilated card tops, through the real pins, about 47 min. The `solo` scenario alone takes 45 min | `roms/sc55-mk1` |
-| `make -C sim/gs2ktop run run-base` | the GS2K card top, playing `song.sched` | `roms/mu2000`, then `make gs2k-pack` |
+| `make -C sim/gs2ktop run run-base` | the GS2K card top, playing `song.sched`. `run` then keys one note twice on the same slot and checks that the second voice starts like the first; `retrigger` runs that check alone | `roms/mu2000`, then `make gs2k-pack` |
 
 The `mt32top` and `cm32ltop` Makefiles have three more gates. `sweep` shifts
 the boot push against the CPU's tick divider and checks that the output hash
@@ -380,6 +380,16 @@ and a CRC-32 into the image, which the firmware checks at every power-up.
 A firmware UF2 alone does not make a working board. The image builder below
 combines the firmware with the bitstreams and the flash layout records.
 
+Two diagnostic options replace the audio on the USB audio input, so never
+release them. `-DRL_UAC2_TEST_COUNTER=ON` sends a sample counter (left) and
+packet and index numbers (right), which shows frames the host drops.
+`-DRL_UAC2_TEST_STATS=ON` implies it and also marks zero-padded frames and
+puts the delivery state into the first frames of each packet: ring level,
+feed packets, link CRC errors and junk bytes, ring overruns, missed USB
+frames, main-loop timing and the GS2K starvation counters. Record them
+bit-exact with `tools/rl_uac2_record.py --diag` (below); its docstring lists
+the slots.
+
 ## Images and releases
 
 `make help` in the repository root lists the targets.
@@ -433,6 +443,14 @@ with a known value, and `--disp` also writes the front-panel writes as a
 log:
 
     python3 tools/rl_capture.py out.wav --seconds 30 --disp disp.log
+
+`tools/rl_uac2_record.py` records the card's USB audio input bit-exact on
+Windows: WASAPI exclusive mode, past the Windows mixer, level control and
+effects, which can change samples and insert silence of their own. It needs
+sounddevice and soundfile. `--diag` checks the counters of a diagnostic
+build (above) and reports lost, repeated and zero-padded packets:
+
+    python tools/rl_uac2_record.py out.flac --seconds 60 --diag
 
 `tools/rl_displog.py` summarises a front-panel write log: the write rate,
 the gaps, the bursts and the refresh period. `--text` replays the SC-55's

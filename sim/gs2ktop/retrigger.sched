@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Eivind Bøhler
+#
+# MIDI for the gs2k retrigger check (make retrigger), in the
+# tools/mid2sched.py format. Fingered bass E2 at velocity 100, keyed twice.
+# The first voice gets slot 0. synth_ctl retires it at about 46 ms, and the
+# second key-on reuses slot 0, because alloc_slot takes the lowest free slot.
+# The second key-on comes 60 ms after the first, a multiple of the 10 ms FEG
+# grid, so both voices should play the same samples. 150 ms in all.
+0 C0 21
+1 90 28 64
+11 80 28 00
+61 90 28 64
+71 80 28 00
