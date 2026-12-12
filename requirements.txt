@@ -1,0 +1,6 @@
+# The Python packages the tools and the tests use beyond the standard
+# library. `make venv` installs them into .venv, and tools/test.sh uses .venv
+# when it exists. BUILDING.md describes the setup.
+numpy   # sim/analog_stage and tools/rl_mkanalog.py
+scipy   # tools/rl_mkanalog.py, to refit the output stage filters
+pyusb   # tools/rl_capture.py, to capture audio from a board

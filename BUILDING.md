@@ -14,7 +14,7 @@ the web flasher instead (see the README).
 |---|---|---|
 | Verilator | 5.048 | all simulations |
 | Python 3 | 3.15 | the generators, the ROM staging and the image builder |
-| numpy and scipy | see "The output stage fit" below | `tools/rl_mkanalog.py`; `sim/analog_stage` needs numpy only |
+| numpy, scipy, pyusb | see below | `sim/analog_stage`, `tools/rl_mkanalog.py` and `tools/rl_capture.py` |
 | Node.js | 22 | `make gs2k-pack` and `sim/rp2040js` |
 | A host C compiler | any | the firmware unit tests in `sim/rp2040` |
 | pico-sdk | 2.1.1 | the RP2040 firmware |
@@ -22,6 +22,13 @@ the web flasher instead (see the README).
 | CMake | 3.13 or later | the RP2040 firmware |
 | nasm | 3.01 | `dos/ROLLIN.COM` |
 | Vivado | 2025.2 | the bitstreams, the gate-level netlists, and the Xilinx cell models for the gate-level sims |
+
+The Python packages go in a virtual environment, because Homebrew's Python
+and the Python of Debian and Ubuntu refuse `pip install` outside one.
+`make venv` creates `.venv` and installs `requirements.txt` into it.
+`tools/test.sh` puts `.venv/bin` first on the PATH when `.venv` exists. To
+run the tools by hand, activate it first with `. .venv/bin/activate`. pyusb
+also needs libusb, from Homebrew or the distribution.
 
 Use the xPack toolchain for the firmware. The Homebrew `arm-none-eabi-gcc`
 has no newlib, and the pico-sdk link fails with a missing `nosys.specs`.
@@ -89,7 +96,7 @@ the output by hand:
 |---|---|
 | `hdl/mcs96/mcs96_decode_pkg.sv` | `sim/mcs96/hdlgen/gen_decode.py`, from `sim/mcs96/isa/mcs96_isa.tsv` |
 | `hdl/card/rl_vol_rom.sv` | `tools/rl_mkvol.py` |
-| `hdl/card/rl_analog_coef.sv` | `tools/rl_mkanalog.py` |
+| `hdl/card/rl_analog_coef.sv` | `tools/rl_mkanalog.py --write` |
 | `hdl/gs2k/tables/*.hex` | `tools/gs2k_mktables.py` |
 | `fw/rp2040/core/resample_coef.h` | `tools/rl_mkresample.py` |
 | `fw/rp2040/core/gs2k_tables.h` | `tools/gs2k_mkctltables.py` |
@@ -180,6 +187,12 @@ out of git.
 
 ## Simulations
 
+`tools/test.sh` runs the tests below in tiers, several at a time, and skips
+a test whose tools or ROMs are missing. `make test` runs the same script.
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the tiers and which tests a
+change needs, and `tools/test.sh --list` names every test. This section
+gives the commands behind the tests, to run one by hand.
+
 Each directory under `sim/` has a Makefile. `make -C sim/<dir> run` builds
 and runs it, unless the table below says otherwise. A run prints PASS or
 FAIL and exits non-zero on a failure.
@@ -209,7 +222,8 @@ These need no ROMs and no local inputs:
 ### The output stage fit
 
 `tools/rl_mkanalog.py` fits the vintage output stage filters with numpy and
-scipy, and writes `hdl/card/rl_analog_coef.sv`. The fit depends on the
+scipy, and prints a report. With `--write` it also rewrites
+`hdl/card/rl_analog_coef.sv`. The fit depends on the
 numpy and scipy versions. Python 3.15 with numpy 2.5.5 and scipy 1.18.1
 gives different coefficients from the committed ones. The committed file is
 the reference, and the bitstreams are built from it.
@@ -229,12 +243,12 @@ change.
 | `make -C sim/mt32top data build gate` | the MT-32 card top, running the control ROM | `roms/mt32` |
 | `make -C sim/cm32ltop data build gate` | the CM-32L card top | `roms/cm32l` |
 | `make -C sim/sc55mk2 data run` | the SC-55 mk2 core with the multi piece, about 2 min | `roms/sc55-mk2` |
-| `make -C sim/sc55mk2 data run_card` | the SC-55 mk2 card top | `roms/sc55-mk2` |
+| `make -C sim/sc55mk2 data run_card` | the SC-55 mk2 card top, about 1 hour | `roms/sc55-mk2` |
 | `make -C sim/sc55mk1 -j5 run` | the SC-55 mk1 core with the five short pieces; `run-suite` plays the suite piece, about 8 min | `roms/sc55-mk1` |
-| `make -C sim/sc55mk1top data run` | the SC-55 mk1 card top | `roms/sc55-mk1` |
+| `make -C sim/sc55mk1top data run` | the SC-55 mk1 card top, about 37 min | `roms/sc55-mk1` |
 | `make -C sim/live data run` | the SC-55 mk1 card top in live mode: a tune over the MIDI pin, 10 s of WAV off the I2S pins, about 35 min | `roms/sc55-mk1` |
 | `make -C sim/wav data run` | the SC-55 mk1 card top in demo mode: the first 10 s of the suite piece as a WAV, about 90 min | `roms/sc55-mk1` |
-| `make -C sim/rp2040 run` | the firmware against the Verilated card tops, through the real pins | `roms/sc55-mk1` |
+| `make -C sim/rp2040 -j4 run` | the firmware against the Verilated card tops, through the real pins, about 47 min. The `solo` scenario alone takes 45 min | `roms/sc55-mk1` |
 | `make -C sim/gs2ktop run run-base` | the GS2K card top, playing `song.sched` | `roms/mu2000`, then `make gs2k-pack` |
 
 The `mt32top` and `cm32ltop` Makefiles have three more gates. `sweep` shifts
