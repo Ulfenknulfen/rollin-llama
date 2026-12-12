@@ -28,7 +28,9 @@ and the Python of Debian and Ubuntu refuse `pip install` outside one.
 `make venv` creates `.venv` and installs `requirements.txt` into it.
 `tools/test.sh` puts `.venv/bin` first on the PATH when `.venv` exists. To
 run the tools by hand, activate it first with `. .venv/bin/activate`. pyusb
-also needs libusb, from Homebrew or the distribution.
+also needs libusb, from Homebrew or the distribution. On Windows,
+`requirements.txt` also installs libusb-package, which bundles the libusb
+DLL, and sounddevice and soundfile for `tools/rl_uac2_record.py`.
 
 Use the xPack toolchain for the firmware. The Homebrew `arm-none-eabi-gcc`
 has no newlib, and the pico-sdk link fails with a missing `nosys.specs`.

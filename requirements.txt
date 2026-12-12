@@ -4,3 +4,6 @@
 numpy   # sim/analog_stage and tools/rl_mkanalog.py
 scipy   # tools/rl_mkanalog.py, to refit the output stage filters
 pyusb   # tools/rl_capture.py, to capture audio from a board
+libusb-package; sys_platform == "win32"  # tools/rl_capture.py, the libusb DLL on Windows
+sounddevice; sys_platform == "win32"     # tools/rl_uac2_record.py, Windows only
+soundfile; sys_platform == "win32"       # tools/rl_uac2_record.py

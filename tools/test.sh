@@ -215,7 +215,7 @@ T sc55mk2 roms "$VL cmd:python3 roms:sc55mk2" "make -C sim/sc55mk2 data" \
 T fw-sim roms "$VL cmd:cc cmd:python3 roms:sc55mk1" "make -C sim/sc55mk1top data && make -C sim/rp2040 data" \
     "make -C sim/rp2040 -j4 run" "the firmware against the Verilated SC-55 mk1 card top"
 T gs2ktop roms "$VL cmd:python3 cmd:node cmd:cc roms:mu2000" "make gs2k-pack && make -C sim/gs2ktop data" \
-    "make -C sim/gs2ktop run run-base" "the GS2K card top playing song.sched, at both pack bases"
+    "make -C sim/gs2ktop run run-base" "the GS2K card top playing song.sched at both pack bases, and the retrigger check"
 T mt32-hdl-roms roms "$VL cmd:python3 roms:mt32 roms:cm32l" "" \
     "MT32_PCM='$REPO/roms/mt32/MT32_PCM.ROM' CM32L_PCM='$REPO/roms/cm32l/CM32L_PCM.ROM' sh '$MT32_ROOT/tools/test.sh' la32" \
     "the LA32 vectors with the PCM ROMs, the 26 session cases included"
