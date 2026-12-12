@@ -400,6 +400,12 @@ address there, and I'll get in touch when it's your turn. Requests are handled
 first come, first served. If the boards are sold out, the same form puts you on
 the waitlist for the next batch.
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the test script, which tests
+to run for a change and what to put in a pull request. The chip HDL lives in
+the mt32-hdl and sc55-hdl submodules, which have their own CONTRIBUTING.md.
+
 ## License
 
 Rollin' Llama is free software. You can redistribute it and modify it under

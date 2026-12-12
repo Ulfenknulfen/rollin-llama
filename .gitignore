@@ -86,6 +86,8 @@ midi_bytes.txt
 tmp/
 fw/rp2040/tierb/build/
 build/card/
+build/test/
+.venv/
 
 # Web flasher stub build products
 docs/stub/*.o
