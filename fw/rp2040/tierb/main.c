@@ -114,10 +114,12 @@ void hal_midi_pump(void)
 // Remember the persona for the next power-up, plus the DAC volume (which
 // also retires a pending idle auto-save). Runs from persona_boot the moment
 // the persona is confirmed up (push hash + boot_done), under its
-// firmware-ready wait, not after the unmute: the ~55 ms flash write (IRQs
-// masked, core 1 parked) would hold host MIDI and overflow the jack UART
-// FIFO. settings_save is a no-op when nothing changed, so a
-// same-persona reboot costs no flash wear.
+// firmware-ready wait, not after the unmute, where even a short stall with
+// IRQs masked holds host MIDI. settings_save appends one page to the
+// settings log (about 1 ms with core 1 parked; no erase, so the UAC2 stream
+// keeps going), or leaves the record pending for settings_service when the
+// log is full. It is a no-op when nothing changed, so a same-persona reboot
+// costs no flash wear.
 static void save_persona_confirmed(const rl_persona_t *p)
 {
     int changed = strncmp(settings.last_persona, p->name, sizeof settings.last_persona) != 0;
@@ -247,6 +249,8 @@ int main(void)
     // and the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank
+    settings_compact();                  // log back to one slot: the erase runs here,
+                                         // before core 1 (USB) starts
     rl_usb_flags = settings.flags;
     vol_init(settings.volume, hal_millis());   // pushed to the card at persona boot
     an_init((settings.flags & RL_SET_ANALOG_MASK) >> 3);  // vintage output stage, per family, same
@@ -339,6 +343,9 @@ int main(void)
                     settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
                     if (settings_save(&settings) == 0) vol_saved();
                 }
+                // A full settings log: erase and rewrite only while neither
+                // USB audio nor MIDI would notice the ~50 ms stall.
+                settings_service(usb_audio_streaming || now - last_midi_ms < VOL_SAVE_MIDI_QUIET_MS);
             }
             uint64_t t4 = hal_time_us();
             // pass-period histogram (time since the previous pass began)

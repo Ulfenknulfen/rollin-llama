@@ -8,13 +8,14 @@
 // firmware owns the value, pushes it to the card as a halfword write to
 // RL_VOL_HW on the bulk link (consumed by rl_bulk_rx, never forwarded to a
 // persona core; works after the DONE token), and persists it in the settings
-// record by IDLE AUTO-SAVE: a flash sector erase locks core 1 (USB) out and
-// stalls the MIDI drain, so the record is written only once the volume has
-// been untouched for VOL_SAVE_IDLE_MS, no MIDI byte has passed for
+// record by IDLE AUTO-SAVE: a flash write locks core 1 (USB) out and stalls
+// the MIDI drain, so the record is written only once the volume has been
+// untouched for VOL_SAVE_IDLE_MS, no MIDI byte has passed for
 // VOL_SAVE_MIDI_QUIET_MS and the UAC2 input is not streaming — or after
-// VOL_SAVE_DEADLINE_MS regardless (one stall, so a host that streams forever
-// still gets its volume persisted). The persona-boot settings write (audio
-// already paused there) also carries the current value.
+// VOL_SAVE_DEADLINE_MS regardless (one page of the settings log, about 1 ms,
+// so a host that streams forever still gets its volume persisted; a full
+// log waits for settings_service, settings.h). The persona-boot settings
+// write (audio already paused there) also carries the current value.
 //
 // Set from the card-manager SysEx  F0 7D 'R' 'L' 03 <vv> F7  (persona_select.c)
 // and cold from the web flasher's settings record.

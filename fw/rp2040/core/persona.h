@@ -15,9 +15,9 @@ persona_status_t persona_boot(const rl_persona_t *p);
 /* Optional: called once per boot right after the persona's firmware is
    ready (or that wait timed out), in place of the 50 ms post-ready margin
    (the margin is topped up to 50 ms if the hook returns sooner). The MIDI
-   discard is still on. The firmware hangs its ~55 ms settings flash write
-   here: done after the unmute it would hold host MIDI ~75 ms and overflow
-   the jack UART FIFO. May block with IRQs off. */
+   discard is still on. The firmware hangs its settings write here (one
+   page of the settings log, about 1 ms): done after the unmute it would
+   hold host MIDI. May block with IRQs off. */
 void persona_set_confirmed_hook(void (*fn)(const rl_persona_t *p));
 /* Resident map (flash_layout.h RLRM): a persona whose PSRAM data a fill
  * has put in place (the full cold fill: all of them; a solo fill, RLSH:
