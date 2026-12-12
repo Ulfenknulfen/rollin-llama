@@ -1,10 +1,10 @@
 # The fpga tier of tools/test.sh compares each build with these numbers.
 # FPGA_RECORD=1 tools/test.sh fpga rewrites this file.
-# Recorded 2026-12-12 from cdc2355, Vivado v2025.2.
+# Recorded 2026-12-12 from a085903, Vivado v2025.2.
 # Slack in ns; LUT, FF and BRAM are the totals of <persona>_util.rpt.
 # persona   setup    hold   pulse    LUT     FF  BRAM
 mt32        1.477   0.062   4.586  20922  22186    35
 cm32l       1.477   0.009   4.586  21013  22283  35.5
 sc55mk1     0.501   0.055   3.569  27697  25707  47.5
 sc55mk2     0.501   0.057   3.569  27876  26963    51
-gs2k        0.501   0.028   3.569  14157  15212    56
+gs2k        0.501   0.011   3.569  14028  15197    56
