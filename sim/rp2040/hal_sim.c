@@ -129,6 +129,21 @@ int hal_flash_write_sector(uint32_t off, const uint8_t *buf)
     for (int i = 0; i < 4096; i++) ovl[i] = buf[i];
     return 0;
 }
+// A page program only clears bits. The first write to a sector copies the
+// image under it into the overlay.
+int hal_flash_program_page(uint32_t off, const uint8_t *buf)
+{
+    if (off & 0xFF) return -1;
+    uint32_t sec = off & ~0xFFFu;
+    if (ovl_off != sec) {
+        uint8_t cur[4096];
+        hal_flash_read(sec, cur, 4096);
+        for (int i = 0; i < 4096; i++) ovl[i] = cur[i];
+        ovl_off = sec;
+    }
+    for (int i = 0; i < 256; i++) ovl[off - sec + i] &= buf[i];
+    return 0;
+}
 
 // ---- firmware entry (scenarios live in fw_tests.c) --------------------------
 extern int fw_main(int test_id);
