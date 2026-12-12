@@ -15,8 +15,8 @@ import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
 import { filePlan, applyXform, applyXformFwd } from './transforms.js';
 import { openPicoboot, parseUf2, flashUf2, ClaimBlockedError,
          FLASH_BASE, SECTOR, PAGE } from './picoboot.js';
-import { SETTINGS_OFF, RECORD_LEN, FLAG_USB_VENDOR, FLAG_USB_AUDIO, FLAG_ANALOG_MASK,
-         VOLUME_MAX, decodeSettings, encodeSettings } from './settings.js';
+import { SETTINGS_OFF, RECORD_LEN, SECTOR_LEN, FLAG_USB_VENDOR, FLAG_USB_AUDIO, FLAG_ANALOG_MASK,
+         VOLUME_MAX, decodeSettingsSector, encodeSettings } from './settings.js';
 import { readBoardRev, minHwFromVerBlk, revText } from './boardrev.js';
 import { hashPersona, blockErase, ledPulse, forgetStubs,
          flash4Reset, flash4Erase, flash4Write, flash4Read, flash4Hash } from './stubs.js';
@@ -420,13 +420,19 @@ async function showVersion() {
 
 // ---- settings (own 4K sector, read-modify-write over PICOBOOT) -------------
 // The persona name is the firmware's to write; the flasher only edits the
-// interface flags and carries the name through unchanged.
+// interface flags and carries the name through unchanged. The firmware keeps
+// a log in the sector (settings.js): read the whole sector, take the newest
+// valid record; saving erases and writes slot 0, which compacts the log.
 let settings = null;
+
+async function readSettingsSector() {
+  const dv = await picoboot.read(FLASH_BASE + SETTINGS_OFF, SECTOR_LEN);
+  return decodeSettingsSector(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+}
 
 async function showSettings() {
   try {
-    const dv = await picoboot.read(FLASH_BASE + SETTINGS_OFF, RECORD_LEN);
-    settings = decodeSettings(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+    settings = await readSettingsSector();
     $('set-vendor').checked = !!(settings.flags & FLAG_USB_VENDOR);
     $('set-audio').checked = !!(settings.flags & FLAG_USB_AUDIO);
     $('set-volume-note').textContent =
@@ -456,8 +462,7 @@ $('btn-save-settings').addEventListener('click', async () => {
   try {
     // Re-read first: the record may have changed since connect (it never
     // does while in BOOTSEL, but the name must be the board's, not ours).
-    const dv = await picoboot.read(FLASH_BASE + SETTINGS_OFF, RECORD_LEN);
-    const cur = decodeSettings(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+    const cur = await readSettingsSector();
     const rec = encodeSettings({ flags, lastPersona: cur.lastPersona, volume: cur.volume });
     const page = new Uint8Array(PAGE).fill(0xff);
     page.set(rec);

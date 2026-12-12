@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Eivind Bøhler
-// Persistent card settings — the firmware's settings sector, one record at
-// the start of its own 4 KB sector.
+// Persistent card settings — the firmware's settings sector, its own 4 KB
+// sector. The sector is a log of 16 slots of 256 bytes (one flash page
+// each): the firmware appends a record to the next empty slot and erases
+// only at power-up or when the log is full (fw/rp2040/core/settings.h).
+// The newest slot holding a valid record wins; a slot whose first 24 bytes
+// are 0xFF is empty, any other invalid slot was torn by power loss and is
+// skipped. The flasher saves by erasing the sector and writing slot 0,
+// which compacts the log.
 // Version 2 (24 bytes):
 //   u32 magic "RLST" | u32 version (2) | u32 flags | char last_persona[8] |
 //   u8 volume (0..127) | u8 pad | u16 CRC-16/CCITT-FALSE over bytes 0..21
@@ -22,6 +28,9 @@ export const DEFAULT_FLAGS = 0;          // blank sector: MIDI only
 export const VOLUME_MAX = 127;           // 0 dB; 0.5 dB per step; 0 = mute
 export const DEFAULT_VOLUME = VOLUME_MAX;
 export const RECORD_LEN = 24;            // v2; a v1 record is 22 and fits
+export const SLOT_LEN = 256;             // one flash page per log slot
+export const SLOTS = 16;
+export const SECTOR_LEN = SLOT_LEN * SLOTS;
 
 function crc16(bytes, n) {
   let c = 0xffff;
@@ -55,6 +64,19 @@ export function decodeSettings(bytes) {
     volume,
     valid: true,
   };
+}
+
+// The newest valid record in a settings sector image (SECTOR_LEN bytes), or
+// the defaults with valid: false.
+export function decodeSettingsSector(bytes) {
+  let best = decodeSettings(new Uint8Array(0));
+  for (let i = 0; i < SLOTS && (i + 1) * SLOT_LEN <= bytes.length; i++) {
+    const rec = bytes.subarray(i * SLOT_LEN, i * SLOT_LEN + RECORD_LEN);
+    if (rec.every((b) => b === 0xff)) continue;         // empty slot
+    const d = decodeSettings(rec);
+    if (d.valid) best = d;                               // a torn slot is skipped
+  }
+  return best;
 }
 
 export function encodeSettings(s) {
