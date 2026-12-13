@@ -412,12 +412,10 @@ persona_status_t persona_boot(const rl_persona_t *p)
     // whose ready bit never comes still comes up, and its LED then means
     // only "push done".
     int ready = wait_fw_ready(p->telem_fmt, 10000) == 0;
-    // The settings write (persona name, DAC volume) runs HERE, in place of
-    // the post-ready margin: one page appended to the settings log, about
-    // 1 ms with IRQs masked (the sleep below tops the margin up to 50 ms).
-    // After the unmute even that would hold host MIDI. A full log waits for
-    // the main loop's settings_service instead of erasing here. The link DMA
-    // ring buffers the telemetry meanwhile.
+    // The confirmed hook only notes the persona; the firmware writes the
+    // settings later from its main loop (tierb/main.c save_persona_confirmed:
+    // a flash write in this window left the sc55mk1 with a low-frequency
+    // rumble). The sleep below holds the 50 ms post-ready margin.
     uint32_t t_margin = hal_millis();
     if (confirmed_hook) confirmed_hook(p);
     if (ready) {

@@ -14,8 +14,8 @@
 // VOL_SAVE_MIDI_QUIET_MS and the UAC2 input is not streaming — or after
 // VOL_SAVE_DEADLINE_MS regardless (one page of the settings log, about 1 ms,
 // so a host that streams forever still gets its volume persisted; a full
-// log waits for settings_service, settings.h). The persona-boot settings
-// write (audio already paused there) also carries the current value.
+// log waits for settings_service, settings.h). The settings write after a
+// persona switch also carries the current value.
 //
 // Set from the card-manager SysEx  F0 7D 'R' 'L' 03 <vv> F7  (persona_select.c)
 // and cold from the web flasher's settings record.
