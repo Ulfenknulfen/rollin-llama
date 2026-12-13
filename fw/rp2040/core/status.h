@@ -13,6 +13,8 @@ typedef enum { STATUS_INIT, STATUS_CONFIG, STATUS_RUNNING, STATUS_ERROR,
 #define STATUS_PERSONA_CM32L 2
 #define STATUS_PERSONA_MK2   3
 #define STATUS_PERSONA_GS2K  4
+#define STATUS_PERSONA_BBLASTER 5
+#define STATUS_PERSONA_BBTABLE  6
 
 void status_init(void);
 void status_persona_starting(int persona);

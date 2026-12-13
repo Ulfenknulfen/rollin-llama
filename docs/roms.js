@@ -13,6 +13,13 @@ export const PERSONAS = [
   { id: 'gs2k',    label: 'GS2K',      version: 'MU2000 v2.01',     set: 'gs2k' },
 ];
 
+// Personas with nothing to upload: the BeepBlaster 2.0 runs its own firmware,
+// which is in the bitstream. They only get a switch button.
+export const ENGINE_PERSONAS = [
+  { id: 'bblaster', label: 'BeepBlaster', version: '2.0, BeepBlaster mode' },
+  { id: 'bbtable',  label: 'Beeptable',   version: '2.0, Beeptable mode' },
+];
+
 export const REFERENCE_ROMS = [
   { set: 'mt32',     name: 'MT32_CONTROL.ROM', label: 'Control ROM',     size: 65536,   sha1: 'b083518fffb7f66b03c23b7eb4f868e62dc5a987' },
   { set: 'mt32',     name: 'MT32_PCM.ROM', label: 'PCM ROM',         size: 524288,  sha1: 'f6b1eebc4b2d200ec6d3d21d51325d5b48c60252' },

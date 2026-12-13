@@ -6,7 +6,7 @@
 //
 // The cycle is keyed on manifest names, not indices, so its order holds
 // whatever the manifest record order: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-// then any unrecognized names in manifest order. An image with fewer
+// bblaster, bbtable, then any unrecognized names in manifest order. An image with fewer
 // personas yields a shorter cycle.
 // =============================================================================
 #include "persona_select.h"
@@ -16,9 +16,11 @@
 
 // Keep in step with status.h's STATUS_PERSONA_*: the LED table is keyed on
 // these same numbers.
-static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k" };
+static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k",
+                                          "bblaster", "bbtable" };
 static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1,
-                                  PSEL_KIND_MK2, PSEL_KIND_GS2K };
+                                  PSEL_KIND_MK2, PSEL_KIND_GS2K,
+                                  PSEL_KIND_BBLASTER, PSEL_KIND_BBTABLE };
 
 static int cycle[RL_MAX_PERSONAS];     // manifest indices in cycle order
 static int n_cycle;

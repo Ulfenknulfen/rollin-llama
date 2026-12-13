@@ -139,6 +139,7 @@ static int wait_boot_telemetry(uint8_t fmt, uint32_t timeout_ms)
 //   0x33/0x34 mt32/cm32l, 0x35/0x36 instrumented: signon_sticky, [4] bit 1
 //   0x51/0x52 sc55mk1/mk2, 0x53/0x54 instrumented: RX-enable latch, [37] bit 1
 //   0x60/0x61 gs2k: [37] bit 1, equal to boot_done (no synth firmware)
+//   0x70 bblaster/bbtable: [37] bit 1, both BeepBlaster MCUs up and settled
 // Any other format counts as ready at once (boot_done is its only signal).
 static int wait_fw_ready(uint8_t fmt, uint32_t timeout_ms)
 {
@@ -156,7 +157,8 @@ static int wait_fw_ready(uint8_t fmt, uint32_t timeout_ms)
             case 0x35: case 0x36: ready = (pl[4]  & 2) != 0; break;
             case 0x51: case 0x52:
             case 0x53: case 0x54:
-            case 0x60: case 0x61: ready = (pl[37] & 2) != 0; break;
+            case 0x60: case 0x61:
+            case 0x70:            ready = (pl[37] & 2) != 0; break;
             default:              ready = 1;                 break;
             }
             if (ready)
@@ -271,6 +273,12 @@ static int fill_dup(int q, int i)
     return 0;
 }
 
+static int has_psram(const rl_persona_t *p)
+{
+    for (int i = 0; i < p->n_images; i++)
+        if (p->images[i].hw_addr < RL_BRAM_WINDOW_HW) return 1;
+    return 0;
+}
 static void push_base(uint32_t base_hw)
 {
     bulk_write_halfword(RL_BASE_REG_HW, (uint16_t)(base_hw >> RL_BASE_UNIT_SHIFT));
@@ -333,6 +341,10 @@ persona_status_t persona_boot(const rl_persona_t *p)
         if (mode == FILL_FULL) {
             for (int q = 0; q < rl_manifest_count(); q++) {
                 const rl_persona_t *pq = rl_manifest_persona(q);
+                // a persona with no PSRAM data (bblaster, bbtable: their
+                // firmware is in the bitstream) adds nothing to the fill,
+                // not even its base write (rl_mkflash.py resident_map)
+                if (!has_psram(pq)) continue;
                 push_base(pq->ps_base_hw);
                 for (int i = 0; i < pq->n_images; i++)
                     if (pq->images[i].hw_addr < RL_BRAM_WINDOW_HW && !fill_dup(q, i))

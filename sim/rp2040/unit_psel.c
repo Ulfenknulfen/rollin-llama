@@ -35,12 +35,13 @@ static void put32(uint8_t *p, uint32_t v)
     p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24;
 }
 
-// write a v3 manifest with the given persona names (record bodies are dummies)
+// write a v4 manifest (v6 past five records) with the given persona names
+// (record bodies are dummies)
 static void make_manifest(const char *const names[], int n)
 {
     uint8_t *m = flash_img + RL_FLASH_MANIFEST_OFF;
     memset(m, 0, 12 + n * 80);
-    put32(m, 0x4C464C52u); put32(m + 4, 4); put32(m + 8, (uint32_t)n);
+    put32(m, 0x4C464C52u); put32(m + 4, n > 5 ? 6 : 4); put32(m + 8, (uint32_t)n);
     for (int i = 0; i < n; i++) {
         uint8_t *q = m + 12 + i * 80;
         strncpy((char *)q, names[i], 8);
@@ -271,6 +272,30 @@ int main(void)
     eq("btn-release-settles", psel_button(0, 2050), 0);
     eq("btn-second-press", psel_button(1, 2100), 0);
     eq("btn-second-fires", psel_button(1, 2131), 1);
+
+    // ---- seven personas (manifest v6): the BeepBlaster pair cycles after gs2k
+    {
+        const char *seven[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "bblaster", "bbtable" };
+        make_manifest(seven, 7);
+        eq("v6-count", psel_init(), 7);
+        eq("v6-kind-bblaster", psel_kind(5), PSEL_KIND_BBLASTER);
+        eq("v6-kind-bbtable", psel_kind(6), PSEL_KIND_BBTABLE);
+        for (int k = 0; k < 4; k++) psel_advance();
+        eq("v6-cycle-gs2k", psel_current(), 4);
+        eq("v6-cycle-bblaster", psel_advance(), 5);
+        eq("v6-cycle-bbtable", psel_advance(), 6);
+        eq("v6-cycle-wraps", psel_advance(), 0);
+        uint8_t b[16]; int n = rl_syx(b, 0x01, "bbtable");
+        psel_sysex_filter(b, (uint16_t)n);
+        eq("v6-syx-bbtable", psel_take_pending(), 6);
+        // the v6 RLPH table sits behind RLFT: its entries reach the records
+        uint8_t *tb = flash_img + RL_PUSH_TBL_OFF_V6;
+        put32(tb, RL_PUSH_TBL_MAGIC); put32(tb + 4, 7);
+        for (int p = 0; p < 7; p++) { put32(tb + 8 + 8 * p, 0x1000u + (uint32_t)p); put32(tb + 12 + 8 * p, 0); }
+        rl_manifest_load();
+        eq("v6-rlph-bbtable", (int)rl_manifest_persona(6)->push_hash, 0x1006);
+        eq("v6-rlph-mt32", (int)rl_manifest_persona(0)->push_hash, 0x1000);
+    }
 
     if (failures) { printf("*** PSEL-UNIT FAIL (%d) ***\n", failures); return 1; }
     printf("*** PSEL-UNIT PASS ***\n");

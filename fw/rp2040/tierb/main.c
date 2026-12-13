@@ -74,8 +74,8 @@ static void capture_sink(const uint8_t *pkt, unsigned len)
 }
 
 // Host-side context the FPGA packets lack: which persona is streaming and
-// at what frame rate (the mk2 runs 33,103.45 Hz natively, gs2k 48 kHz, the
-// others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
+// at what frame rate (the mk2 runs 33,103.45 Hz natively, gs2k and the
+// BeepBlaster personas 48 kHz, the others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
 // 9 bytes, same CRC as the FPGA packets — goes out once a second so a
 // capture joined at any point learns its rate within a second.
 static void capture_info(void)
@@ -85,7 +85,7 @@ static void capture_info(void)
     if ((uint32_t)(hal_millis() - last_ms) < 1000) return;
     last_ms = hal_millis();
     uint8_t fmt = rl_manifest_persona(running)->telem_fmt;
-    uint32_t r100 = (fmt == 0x52 || fmt == 0x54) ? 3310345u : (fmt == 0x60 || fmt == 0x61) ? 4800000u : 3200000u;
+    uint32_t r100 = (fmt == 0x52 || fmt == 0x54) ? 3310345u : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 4800000u : 3200000u;
     uint8_t pk[9] = { 0xA8, seq++, fmt, (uint8_t)r100, (uint8_t)(r100 >> 8),
                       (uint8_t)(r100 >> 16), (uint8_t)(r100 >> 24), 0, 0 };
     uint16_t c = 0xFFFF;
@@ -195,7 +195,7 @@ static void boot_current(void)
         }
         {
             uint8_t fmt = rl_manifest_persona(idx)->telem_fmt;
-            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61) ? 48000 : 32000);
+            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 48000 : 32000);
             usb_audio_pause(0);            // new ratio in place, ring flushed
         }
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
@@ -243,7 +243,7 @@ int main(void)
     // emulator smokes: skip straight to the USB loop). Boot restores
     // settings.last_persona if the manifest still has it, else the first
     // cycle entry. The button cycles in persona_select.c's order (mt32,
-    // cm32l, sc55mk1, sc55mk2, gs2k, then unknown names in manifest order),
+    // cm32l, sc55mk1, sc55mk2, gs2k, bblaster, bbtable, then unknown names in manifest order),
     // and the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank

@@ -8,9 +8,9 @@
 // (05, 06); everything else — version read,
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
-import { REFERENCE_ROMS, PERSONAS, sha1hex } from './roms.js';
+import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, sha1hex } from './roms.js';
 import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
-         imageExtents, romEraseSpans, MANIFEST_OFF, PUSH_TBL_OFF, FWTAB_TBL_OFF, parseFwTables,
+         imageExtents, romEraseSpans, MANIFEST_OFF, pushTableOff, FWTAB_TBL_OFF, parseFwTables,
          UPPER_BASE, FW_TABLE_HW } from './manifest.js';
 import { filePlan, applyXform, applyXformFwd } from './transforms.js';
 import { openPicoboot, parseUf2, flashUf2, ClaimBlockedError,
@@ -489,9 +489,11 @@ let personaSupported = false;       // a report came from the board in MIDI mode
 let personaKnown = false;
 let persona = null;                 // { state: PSTATE_*, id: manifest name }
 let personaTimer = null;
-const personaLabel = id => PERSONAS.find(p => p.id === id)?.label ?? id;
+const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS];
+const personaLabel = id => SWITCH_PERSONAS.find(p => p.id === id)?.label ?? id;
+const needsRoms = id => PERSONAS.some(p => p.id === id);
 
-for (const p of PERSONAS) {
+for (const p of SWITCH_PERSONAS) {
   const b = document.createElement('button');
   b.textContent = p.label;
   b.dataset.persona = p.id;
@@ -521,8 +523,9 @@ function showPersona() {
   else if (st === PSTATE_RUNNING)
     setStatus('persona-status', `${name} is running.`, 'ok');
   else if (st === PSTATE_FAILED)
-    setStatus('persona-status',
-      `${name} did not start. Its ROMs may be missing. Check them in BOOTSEL mode, or pick another persona.`, 'err');
+    setStatus('persona-status', needsRoms(persona.id)
+      ? `${name} did not start. Its ROMs may be missing. Check them in BOOTSEL mode, or pick another persona.`
+      : `${name} did not start. Its sound engine may be missing from the installed firmware: update it, or pick another persona.`, 'err');
   else
     setStatus('persona-status',
       'The board cannot start a persona. Put it in BOOTSEL mode and check the firmware.', 'err');
@@ -1012,11 +1015,11 @@ function resetRomCards() {
 // On connect: read the manifest, verify.
 async function renderRomTable() {
   try {
-    const mdv = await picoboot.read(FLASH_BASE + MANIFEST_OFF, 512);
+    const mdv = await picoboot.read(FLASH_BASE + MANIFEST_OFF, 1024);   // seven records: 572 bytes
     manifest = parseManifest(mdv);
-    const pdv = await picoboot.read(FLASH_BASE + PUSH_TBL_OFF, 64);
+    const pdv = await picoboot.read(FLASH_BASE + pushTableOff(manifest?.version ?? 0), 64);
     pushTable = parsePushTable(pdv);
-    fwTables = parseFwTables(await picoboot.read(FLASH_BASE + FWTAB_TBL_OFF, 64));
+    fwTables = parseFwTables(await picoboot.read(FLASH_BASE + FWTAB_TBL_OFF, 128));
   } catch (e) {
     setStatus('rom-status', 'could not read the board’s ROM layout: ' + e.message, 'err');
   }

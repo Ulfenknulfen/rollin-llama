@@ -5,7 +5,8 @@
 ;
 ;   ROLLIN <mode> [port]
 ;   ROLLIN /V<n>  [port]
-;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k   (as named in the manifest)
+;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | bblaster | bbtable
+;           (as named in the manifest)
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
 ;     port: MPU-401 base in hex, default 330
 ;
@@ -342,20 +343,24 @@ names:      db 4, 'mt32'
             db 7, 'sc55mk1'
             db 7, 'sc55mk2'
             db 4, 'gs2k'
+            db 8, 'bblaster'
+            db 7, 'bbtable'
             db 0
 
 msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
-            db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k', 0x0D, 0x0A
+            db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
+            db '             bblaster, bbtable', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Example: ROLLIN cm32l', 0x0D, 0x0A
             db '         ROLLIN sc55mk1 300', 0x0D, 0x0A
             db '         ROLLIN /V100', 0x0D, 0x0A, '$'
-msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k)', 0x0D, 0x0A, '$'
+msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
+            db '              bblaster, bbtable)', 0x0D, 0x0A, '$'
 msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
 msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'
 msg_nompu:  db 'MPU-401 not responding on that port', 0x0D, 0x0A, '$'
