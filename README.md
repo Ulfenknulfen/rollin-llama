@@ -24,15 +24,19 @@
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
 MIDI jack, so it works with anything that speaks MIDI, sound card or not.
-On board are five selectable *personas*. Four are Roland's MT-32, CM-32L,
+On board are seven selectable *personas*. Four are Roland's MT-32, CM-32L,
 SC-55 mk1 and SC-55 mk2. Each of them runs the original machine's control
 firmware on an HDL model of its hardware inside the FPGA, so what you hear is
 the original firmware driving the synth, not a sample set.
 The fifth, GS2K, is this project's own GM/GS synth, playing the sample set
-of a Yamaha MU2000.
+of a Yamaha MU2000. The last two are the
+[BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0), a
+lo-fi wavetable board built from two ATmega328P, in its two jumper modes:
+both MCUs run the BeepBlaster's own firmware on HDL models of the chips.
 
-The ROMs are not included. You supply ROM dumps from your own units through
-the web flasher; they never leave your browser.
+The Roland and MU2000 ROMs are not included. You supply ROM dumps from your
+own units through the web flasher; they never leave your browser. The
+BeepBlaster needs nothing: its firmware is part of the release.
 
 - [Hardware](#hardware)
 - [Personas](#personas)
@@ -62,10 +66,12 @@ the web flasher; they never leave your browser.
 | `sc55mk1` | Roland SC-55 mk1 (v1.21 firmware) | H8/532 CPU + PCM engine |
 | `sc55mk2` | Roland SC-55 mk2 (v1.01 firmware) | H8/532 CPU + PCM engine + sub-MCU |
 | `gs2k` | GS2K: own GM/GS synth on the Yamaha MU2000 (v2.01) sample set | sample engine + reverb/chorus DSP, voice control on the RP2040, 48 kHz |
+| `bblaster` | BeepBlaster 2.0, BeepBlaster mode (jumper 1-2) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
+| `bbtable` | BeepBlaster 2.0, Beeptable mode (jumper 2-3) | as `bblaster`, the other jumper setting |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2, amber GS2K. It breathes slowly when idle and lights
-with each MIDI message.
+mk1, purple SC-55 mk2, amber GS2K, pink BeepBlaster, lime Beeptable. It
+breathes slowly when idle and lights with each MIDI message.
 
 ## Getting started
 
@@ -121,7 +127,8 @@ uploads and settings go through PICOBOOT.
 
 ## Using the board
 
-Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k),
+Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k
+→ bblaster → bbtable),
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
@@ -132,7 +139,8 @@ volume and starts there on the next power-up.
 machine the card sits in, over the MPU-401 port (default 330, or give the
 base in hex as a second argument).
 
-    ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k
+    ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
+                          bblaster, bbtable
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
@@ -158,13 +166,16 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
+| `RollinLlama_bblaster.mid` | `bblaster` (BeepBlaster mode) | pink |
+| `RollinLlama_bbtable.mid` | `bbtable` (Beeptable mode) | lime |
 
 The choice is remembered across power cycles, as with the button.
 
 ## Releases
 
 Each tagged release normally carries two files. Both hold the RP2040
-firmware and all five FPGA bitstreams, and neither holds ROM data.
+firmware and all six FPGA bitstreams (one serves both BeepBlaster
+personas), and neither holds ROM data.
 
 - `rollin-llama-vX.Y.Z.uf2` is the update file. It replaces the firmware
   and the bitstreams and leaves the ROMs and the settings alone. It is
@@ -194,14 +205,14 @@ checks the same thing at boot (LED pulses red if it finds a mismatch).
 
 ## What's in this repository
 
-This repository holds the FPGA design for all five personas, the RP2040
+This repository holds the FPGA design for all seven personas, the RP2040
 firmware, the simulations, the build scripts, the web flasher and the DOS
 utility. [BUILDING.md](BUILDING.md) explains how to build and test each part.
 The board design is not in this repository.
 
 | Path | Content |
 |---|---|
-| `hdl/` | The FPGA design in SystemVerilog: the card tops, the 8095 CPU, the board logic of each Roland persona and the GS2K engine. |
+| `hdl/` | The FPGA design in SystemVerilog: the card tops, the 8095 CPU, the board logic of each Roland persona, the GS2K engine and the BeepBlaster (`hdl/bb`: the AVR MCU, the board, its firmware). |
 | `fw/rp2040/` | The RP2040 firmware. |
 | `sim/` | The Verilator test benches. |
 | `build/`, `board/` | The Vivado build scripts and the pin and timing constraints. |
@@ -313,6 +324,20 @@ For the Roland personas, it is the original control firmware running on
 hardware models of the original chips at their native clocks, inside the
 FPGA. Timing, mixing and the DAC rate are the synth's own, not an
 approximation of them.
+
+**What are the BeepBlaster personas?**
+
+The [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0)
+is a Wave Blaster board with two ATmega328P that play General MIDI with a
+small wavetable synth (based on Daniel Lehenbauer's arduino-midi-sound-module),
+each MCU driving one channel through PWM pins and a resistor network. Its
+jumper selects BeepBlaster mode (`bblaster`) or Beeptable mode (`bbtable`).
+The card runs the BeepBlaster's own firmware on two AVR models, cycle for
+cycle, and turns their PWM duty into the line output the board's resistors
+and capacitors make of it. Both MCUs run the same program on the same input;
+they differ only in when they start (U2 7.3 ms after U1), which gives the
+board its wide, slightly drifting stereo. A MIDI byte sounds 20 ms after it
+reaches the card.
 
 **What is the GS2K persona?**
 

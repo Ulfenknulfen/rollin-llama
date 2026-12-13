@@ -47,7 +47,7 @@ script.
 | `quick` | the unit sims, the firmware unit tests and build, the rp2040js emulator test, the flasher stubs, and the mt32-hdl and sc55-hdl suites without ROMs. No ROMs needed. | about 4 min on 18 cores |
 | `roms` | the card tops running the original firmware, each against its recorded audio hash, and the two submodule suites with the ROMs | about 65 min on 18 cores. The sc55mk2 card top alone takes an hour, `fw-sim` 47 min and `sc55mk1top` 37 min. |
 | `long` | the boot-phase sweeps, the long WAV renders and the gate-level sims of the netlists | several hours |
-| `fpga` | all five bitstreams, built with Vivado 2025.2, with a timing check | about 8 min with 5 builds at a time on 24 threads |
+| `fpga` | all six bitstreams, built with Vivado 2025.2, with a timing check | about 8 min with 5 builds at a time on 24 threads |
 
 ```sh
 tools/test.sh                  # the quick tier
