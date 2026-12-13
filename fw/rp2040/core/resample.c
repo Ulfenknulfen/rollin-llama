@@ -9,12 +9,22 @@
 // has been pushed; the ring holds the last RS_HIST frames, so frame
 // n-(T/2-1) is still there when n+T/2 arrives (RS_HIST >= RS_TAPS).
 // =============================================================================
+#include <string.h>
 #include "resample.h"
 #include "resample_coef.h"
+#include "rl_hal.h"
+
+// The kernel table is const (flash). The converter runs on core 0 inside the
+// link drain, 48000 output frames/s x RS_TAPS coefficient pairs, so it reads
+// its table and runs its code from SRAM: an XIP cache miss costs ~80 clocks
+// and the main loop shares that cache with everything else. 4 KB.
+static int16_t rs_coef_ram[RS_PHASES + 1][RS_TAPS];
+static int rs_coef_ready;
 
 
 void rs_init(rs_t *rs, uint32_t in_rate_x100)
 {
+    if (!rs_coef_ready) { memcpy(rs_coef_ram, rs_coef, sizeof rs_coef_ram); rs_coef_ready = 1; }
     for (int i = 0; i < RS_HIST; i++) rs->hist[i][0] = rs->hist[i][1] = 0;
     rs->wr = 0;
     rs->primed = 0;
@@ -34,11 +44,11 @@ uint32_t rs_ratio_x1000(const rs_t *rs)
 // One output frame at fractional position `phase` (Q32) relative to the
 // oldest of the RS_TAPS frames ending at the newest frame. Coefficients are
 // interpolated between the two neighbouring phase rows.
-static inline void emit(const rs_t *rs, uint32_t phase, int16_t *out)
+static inline void RL_RAMFUNC(emit)(const rs_t *rs, uint32_t phase, int16_t *out)
 {
     uint32_t p_fix = (uint32_t)(((uint64_t)phase * RS_PHASES) >> 32);   // 0..RS_PHASES-1
     uint32_t frac  = (uint32_t)(((uint64_t)phase * RS_PHASES) & 0xFFFFFFFFu) >> 17; // Q15
-    const int16_t *c0 = rs_coef[p_fix], *c1 = rs_coef[p_fix + 1];
+    const int16_t *c0 = rs_coef_ram[p_fix], *c1 = rs_coef_ram[p_fix + 1];
     int32_t accl = 0, accr = 0;
     // newest frame is at wr-1; the kernel's last tap (j = +8) sits on it
     int idx = (rs->wr - RS_TAPS) & (RS_HIST - 1);
@@ -58,7 +68,7 @@ static inline void emit(const rs_t *rs, uint32_t phase, int16_t *out)
     out[1] = (int16_t)accr;
 }
 
-int rs_push(rs_t *rs, const int16_t *in, int n, int16_t *out, int max_out)
+int RL_RAMFUNC(rs_push)(rs_t *rs, const int16_t *in, int n, int16_t *out, int max_out)
 {
     int produced = 0;
     if (rs->step == 0) {                                 // unity: straight through

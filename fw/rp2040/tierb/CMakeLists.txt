@@ -35,6 +35,22 @@ pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/cfg_ser.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
 target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
+# Diagnostic UAC2 builds (usb_audio.c), off by default; never for a release.
+# RL_UAC2_TEST_COUNTER: the USB audio input carries a sample counter (L) and
+#   packet/index numbers (R) instead of audio, to find frames a host drops.
+# RL_UAC2_TEST_STATS: on top of that, marks zero-padded frames and puts the
+#   delivery state (ring level, feed packets, link errors, main-loop timing,
+#   gs2k starvation counters) into the first frames of every packet. Implies
+#   RL_UAC2_TEST_COUNTER. Record with tools/rl_uac2_record.py --diag.
+#   cmake .. -DCMAKE_BUILD_TYPE=Release -DRL_UAC2_TEST_STATS=ON
+option(RL_UAC2_TEST_COUNTER "UAC2 input carries counters instead of audio (diagnostic)" OFF)
+option(RL_UAC2_TEST_STATS "UAC2 counters plus delivery state (diagnostic)" OFF)
+if(RL_UAC2_TEST_COUNTER)
+    target_compile_definitions(rl_tierb PRIVATE RL_UAC2_TEST_COUNTER)
+endif()
+if(RL_UAC2_TEST_STATS)
+    target_compile_definitions(rl_tierb PRIVATE RL_UAC2_TEST_STATS)
+endif()
 # Firmware self-check trailer (core/fw_check.h): patch length + CRC-32 into
 # the linked ELF. Must precede pico_add_extra_outputs so the .bin/.uf2 the
 # SDK derives from the ELF carry the patched trailer (POST_BUILD commands

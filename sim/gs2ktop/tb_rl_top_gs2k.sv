@@ -19,7 +19,15 @@
 // the I2S pins carry the DAC words; one telemetry frame (fmt 0x60,
 // boot_done and ready set, no bulk errors) arrives through the real UART.
 //
-// +raw=<file> writes the NFR hashed frames as raw s16le stereo at 48 kHz.
+// +raw=<file> writes the hashed frames as raw s16le stereo at 48 kHz.
+// +regs=<file> replays <file> instead of regs.txt; +nfr=<n> hashes n frames
+// instead of NFR.
+//
+// +retrig=<slot> adds the retrigger check (make retrigger): the schedule keys
+// one note twice, the second time after the first voice has retired, so both
+// voices play on <slot>. The second voice's first RT_N outputs must match the
+// first voice's within RT_TOL. A voice that starts from state the slot's
+// previous voice left behind fails it.
 // =============================================================================
 module tb_rl_top_gs2k #(
     // the persona's PSRAM base register value (64 K-halfword units): 0 = the
@@ -92,8 +100,9 @@ module tb_rl_top_gs2k #(
         if (fr[0] !== 8'hA5 || sum !== 8'd0) ok = 0;
     endtask
 
-    // ---- the core's output: hash of the first NFR frames after boot_done ----------
+    // ---- the core's output: hash of the first nfr frames after boot_done ----------
     wire clk_sys = dut.clk_sys;
+    int nfr = NFR;                                          // +nfr=<n>
     int cur_fr = -1, nout = 0, nz = 0, peak = 0, raw_fd = 0;
     longint unsigned h = 64'hcbf29ce484222325;
     function automatic longint unsigned fnv_byte(input longint unsigned x, input logic [7:0] b);
@@ -101,7 +110,7 @@ module tb_rl_top_gs2k #(
     endfunction
     always @(posedge clk_sys) begin
         if (dut.boot_done && dut.u_core.frame) cur_fr = cur_fr + 1;
-        if (dut.boot_done && dut.u_core.aud_tick && nout < NFR) begin
+        if (dut.boot_done && dut.u_core.aud_tick && nout < nfr) begin
             h = fnv_byte(h, dut.u_core.aud_l[7:0]); h = fnv_byte(h, dut.u_core.aud_l[15:8]);
             h = fnv_byte(h, dut.u_core.aud_r[7:0]); h = fnv_byte(h, dut.u_core.aud_r[15:8]);
             if (dut.u_core.aud_l != 0 || dut.u_core.aud_r != 0) nz++;
@@ -150,9 +159,10 @@ module tb_rl_top_gs2k #(
     // ---- the register writes: "W <ms> <address> <value>" (host_synth_ctl's trace) ------
     int nw = 0, wf [$]; logic [23:0] wa [$]; logic [15:0] wv [$];
     task automatic load_regs();
-        int fd, c, f0; real ms; logic [23:0] a; logic [15:0] v; string tag;
-        fd = $fopen("regs.txt", "r");
-        if (fd == 0) begin $display("FATAL: regs.txt missing (make data)"); $finish; end
+        int fd, c, f0; real ms; logic [23:0] a; logic [15:0] v; string tag, fn;
+        if (!$value$plusargs("regs=%s", fn)) fn = "regs.txt";
+        fd = $fopen(fn, "r");
+        if (fd == 0) begin $display("FATAL: %s missing (make data)", fn); $finish; end
         while (!$feof(fd)) begin
             c = $fscanf(fd, "%s %f %h %h\n", tag, ms, a, v);
             if (c != 4) break;
@@ -184,9 +194,39 @@ module tb_rl_top_gs2k #(
         else      pack_byte = hi ? u_ps0.chip.mem[2*w] : u_ps0.chip.mem[2*w + 1];
     endfunction
 
+    // ---- +retrig=<slot>: the first RT_N outputs of the first two voices on the slot -------
+    // A voice's first output comes from the pass that starts it (start1 at c1, the
+    // output at c13 of the same pass), so the start is counted before its sample.
+    localparam int RT_N = 240, RT_TOL = 2;                  // 5 ms; a few LSB of slack
+    int rt_slot = -1, rt_starts = 0, rt_n [2] = '{0, 0};
+    logic signed [15:0] rt_out [2][RT_N];
+    always @(posedge clk_sys) if (rt_slot >= 0) begin
+        if (dut.u_core.u_engine.v1 && dut.u_core.u_engine.start1 && dut.u_core.u_engine.s1 == rt_slot[6:0]) rt_starts++;
+        if (rt_starts >= 1 && rt_starts <= 2 && dut.u_core.u_engine.slot_v && dut.u_core.u_engine.slot_id == rt_slot[6:0] && rt_n[rt_starts - 1] < RT_N) begin
+            rt_out[rt_starts - 1][rt_n[rt_starts - 1]] = dut.u_core.u_engine.slot_out;
+            rt_n[rt_starts - 1]++;
+        end
+    end
+    task automatic check_retrig();
+        int k, d, bad = 0, worst = 0, pk = 0;
+        if (rt_starts < 2 || rt_n[1] < RT_N) begin
+            $display("FAIL: retrigger: slot %0d started %0d voice(s), %0d samples of the second", rt_slot, rt_starts, rt_n[1]); errors++; return;
+        end
+        for (k = 0; k < RT_N; k++) begin
+            d = rt_out[0][k]; if (d < 0) d = -d; if (d > pk) pk = d;
+            d = rt_out[1][k] - rt_out[0][k]; if (d < 0) d = -d; if (d > worst) worst = d;
+            if (d > RT_TOL) begin bad++; if (bad <= 4) $display("  retrigger sample %0d: first voice %0d, second voice %0d", k, rt_out[0][k], rt_out[1][k]); end
+        end
+        $display("retrigger: slot %0d, %0d samples, peak %0d, %0d differ by more than %0d LSB, worst %0d", rt_slot, RT_N, pk, bad, RT_TOL, worst);
+        if (pk < 64) begin $display("FAIL: retrigger: the first voice is silent"); errors++; end
+        if (bad != 0) begin $display("FAIL: retrigger: the second voice on slot %0d starts differently from the first", rt_slot); errors++; end
+    endtask
+
     // ---- stimulus --------------------------------------------------------------------
     int i, tries; logic [7:0] fr [$]; bit fok; string raw_name; longint unsigned expect_h = 0; bit have_expect;
     initial begin
+        void'($value$plusargs("nfr=%d", nfr));
+        void'($value$plusargs("retrig=%d", rt_slot));
         load_regs();
         have_expect = $value$plusargs("expect=%h", expect_h);
         if ($value$plusargs("raw=%s", raw_name)) raw_fd = $fopen(raw_name, "wb");
@@ -205,7 +245,7 @@ module tb_rl_top_gs2k #(
         wait (dut.boot_done);
         $display("[%0t] boot_done: the engine runs", $time);
         // the firmware starts the synth control at boot_done: its time 0 is frame 0
-        while (nout < NFR) begin
+        while (nout < nfr) begin
             send_due(cur_fr < 0 ? 0 : cur_fr);
             @(posedge clk_sys);
         end
@@ -226,13 +266,14 @@ module tb_rl_top_gs2k #(
         end
         #2_000_000;                                            // let the I2S side drain a little more
         check_i2s();
+        if (rt_slot >= 0) check_retrig();
         $display("frames %0d: %0d non-zero, peak %0d; FIFO pop errors %0d (backlog %0d); I2S frames checked %0d, errors %0d; bulk err %0d drops %0d; fetch starve %0d engine starve %0d",
                  nout, nz, peak, pop_errs, fifo_seq.size(), i2s_checked, i2s_errs, dut.u_bulk.err_cnt, dut.u_bulk.drop_cnt, dut.u_core.fetch_starve_cnt, dut.u_core.starve_cnt);
         $display("GS2K_HASH %016x over %0d frames", h, nout);
-        if (nz < NFR / 2) begin $display("FAIL: the output is mostly silent"); errors++; end
+        if (nz < nfr / 2) begin $display("FAIL: the output is mostly silent"); errors++; end
         if (pop_errs != 0) begin $display("FAIL: FIFO pops differ from the written frames"); errors++; end
         if (i2s_errs != 0) begin $display("FAIL: I2S pins differ from the DAC words"); errors++; end
-        if (i2s_checked < NFR / 2) begin $display("FAIL: too few I2S frames checked"); errors++; end
+        if (i2s_checked < nfr / 2) begin $display("FAIL: too few I2S frames checked"); errors++; end
         if (!have_expect) $display("no +expect hash given: not checked");
         else if (h != expect_h) begin $display("FAIL: hash %016x, recorded %016x", h, expect_h); errors++; end
         if (errors == 0) $display("*** GS2K-CARDTOP-PASS ***");

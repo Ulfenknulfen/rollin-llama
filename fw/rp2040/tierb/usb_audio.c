@@ -25,6 +25,8 @@
 #include "usb_audio.h"
 #include "../core/resample.h"
 #include "../core/rl_hal.h"
+#include "../core/link_rx.h"
+#include "../core/telemetry.h"
 
 #define ENT_IN_TERM 1
 #define ENT_CLOCK   4
@@ -80,7 +82,7 @@ bool tud_audio_tx_done_post_load_cb(uint8_t rhport, uint16_t n, uint8_t func_id,
     return true;
 }
 
-static void ring_push(const int16_t *fr, int n)
+static void RL_RAMFUNC(ring_push)(const int16_t *fr, int n)
 {
     for (int i = 0; i < n; i++) {
         if (RING_LEVEL() >= RING_FRAMES) { usb_audio_overrun++; return; }
@@ -102,7 +104,7 @@ void usb_audio_pause(int paused)
     feed_paused = 0;
 }
 
-void usb_audio_feed(const uint8_t *pkt, unsigned len)
+void RL_RAMFUNC(usb_audio_feed)(const uint8_t *pkt, unsigned len)
 {
     if (len != 137 || pkt[0] != 0xA6 || !usb_audio_streaming || feed_paused) return;
     // 32 frames of {l lo, l hi, r lo, r hi} — already the UAC2 wire format
@@ -152,12 +154,53 @@ bool tud_audio_tx_done_pre_load_cb(uint8_t rhport, uint8_t func_id, uint8_t ep_i
     }
     for (int i = have; i < n; i++) buf[2 * i] = buf[2 * i + 1] = 0;
     if (have == 0) usb_audio_padded++;
+// RL_UAC2_TEST_STATS extends the counter build, so it brings it along.
+#if defined(RL_UAC2_TEST_STATS) && !defined(RL_UAC2_TEST_COUNTER)
+#define RL_UAC2_TEST_COUNTER
+#endif
 #ifdef RL_UAC2_TEST_COUNTER
     // diagnostic build: L = running sample counter, R = (packet << 8 | index),
     // so a host recording shows exactly which samples a consumer dropped
     // (how ffmpeg's AVFoundation input was caught losing 512-frame buffers
     // while sox received every frame).
-    { static uint16_t seq, pkt; for (int i = 0; i < n; i++) { buf[2*i] = (int16_t)seq++; buf[2*i+1] = (int16_t)((pkt << 8) | i); } pkt++; }
+    // RL_UAC2_TEST_STATS additionally sets bit 7 of the index on frames the
+    // ring could not supply (zero-padded), and replaces L of the first frames
+    // of each packet with the delivery state at this load: [0] ring level,
+    // [1] feed packets, [2] link CRC errors, [3] link junk bytes, [4] ring
+    // overruns, [5] missed USB frames, [6] main-loop passes > 1 ms apart,
+    // [7] worst main-loop period in us since the last persona switch,
+    // saturated at 0xFFFF (main.c resets the maximum in boot_current);
+    // the others are the low 16 bits of their counters. And from the last
+    // FPGA telemetry frame (gs2k layout, fmt 0x60/0x61; other personas:
+    // whatever those bytes hold): [8] engine starvations, [9] fetch
+    // starvations, [10] PSRAM bursts, [11] peak active slots, [12] telemetry
+    // frames seen. telem_last is read here on core 1 while core 0 may be
+    // copying a new frame into it, unsynchronized: a read can mix bytes of two
+    // frames. Good enough for a diagnostic build; don't reuse this as is.
+    { static uint16_t seq, pkt;
+      for (int i = 0; i < n; i++) {
+          buf[2*i] = (int16_t)seq++;
+          buf[2*i+1] = (int16_t)((pkt << 8) | i
+#ifdef RL_UAC2_TEST_STATS
+                       | (i >= have ? 0x80 : 0)
+#endif
+                       );
+      }
+#ifdef RL_UAC2_TEST_STATS
+      { extern volatile uint32_t loop_hist[4];
+        extern telemetry_t telem_last; extern volatile uint32_t telem_frames;
+        const link_rx_stats_t *ls = link_rx_stats();
+        const uint8_t *tp = TELEMETRY_PAYLOAD(&telem_last);
+        uint32_t st[13] = { level, usb_audio_pkts, ls->bad_crc, ls->junk,
+                            usb_audio_overrun, usb_audio_missed_frames,
+                            loop_hist[0], loop_hist[3] > 0xFFFF ? 0xFFFF : loop_hist[3],
+                            (uint32_t)tp[25] | ((uint32_t)tp[26] << 8),
+                            (uint32_t)tp[17] | ((uint32_t)tp[18] << 8),
+                            (uint32_t)tp[19] | ((uint32_t)tp[20] << 8),
+                            tp[27], telem_frames };
+        for (int i = 0; i < 13 && i < n; i++) buf[2*i] = (int16_t)st[i]; }
+#endif
+      pkt++; }
 #endif
     // The class FIFO holds two packets: if a USB frame was missed the previous
     // packet is still queued and only part of this one fits — advance the ring

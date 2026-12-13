@@ -25,14 +25,20 @@
 #   make gs2k-pack
 #                 build the GS2K pack (samples.bin + ctl.bin) from your
 #                 MU2000 ROMs in roms/mu2000, into GS2K_PACK.
+#   make venv     create .venv with the Python packages in requirements.txt.
+#                 tools/test.sh uses it when it exists.
+#   make test     run the tests with tools/test.sh. TESTS names the tiers
+#                 or tests (default: quick), JOBS how many run at a time.
+#                 CONTRIBUTING.md says which tests a change needs.
 #   make dos      assemble dos/ROLLIN.COM from dos/rollin.asm (nasm).
 #   make clean    wipe every build artifact: all sim objects and staged
 #                 data, the ROM-derived build/data tree, bitstreams and
-#                 images in build/card, the firmware CMake tree, logs and
-#                 __pycache__.
+#                 images in build/card, the test runs in build/test,
+#                 the firmware CMake tree, logs and __pycache__.
 #
-# clean does not touch the inputs you supply: roms/, sim/synth/ref_data/,
-# the staged unisim cells in sim/funcsim, or the submodules in ext/.
+# clean does not touch the inputs you supply: roms/, .venv,
+# sim/synth/ref_data/, the staged unisim cells in sim/funcsim, or the
+# submodules in ext/.
 
 CLEAN_DIRS := sim/analog_stage sim/audio_stream sim/bulk sim/cm32ltop \
               sim/dac_gain sim/disp_stream sim/funcsim sim/gs2ktop sim/live \
@@ -51,12 +57,14 @@ BITS        ?= build/card/release-bits
 # the samples live.
 GS2K_PACK   ?= build/data/gs2k
 FULL_ONLY   ?=
+TESTS       ?= quick
+JOBS        ?=
 
 BIT_ARGS := --mt32-bit $(BITS)/mt32_card.bit --cm32l-bit $(BITS)/cm32l_card.bit \
             --sc55mk1-bit $(BITS)/sc55mk1_card.bit --sc55mk2-bit $(BITS)/sc55mk2_card.bit \
             --gs2k-bit $(BITS)/gs2k_card.bit
 
-.PHONY: help uf2 release gs2k-pack dos clean
+.PHONY: help uf2 release gs2k-pack venv test dos clean
 
 help:
 	@grep '^#   make' Makefile | cut -c2-
@@ -112,8 +120,15 @@ gs2k-pack:
 dos:
 	cd dos && nasm -f bin rollin.asm -o ROLLIN.COM
 
+venv:
+	python3 -m venv .venv
+	.venv/bin/python3 -m pip install -r requirements.txt
+
+test:
+	tools/test.sh $(if $(JOBS),-j $(JOBS)) $(TESTS)
+
 clean:
 	for d in $(CLEAN_DIRS); do $(MAKE) -C $$d clean || exit 1; done
-	rm -rf build/data build/card fw/rp2040/tierb/build
+	rm -rf build/data build/card build/test fw/rp2040/tierb/build
 	find sim -name '*.log' -delete
 	find . -path ./ext -prune -o -name __pycache__ -type d -prune -exec rm -rf {} +

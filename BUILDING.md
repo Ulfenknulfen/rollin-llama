@@ -14,7 +14,7 @@ the web flasher instead (see the README).
 |---|---|---|
 | Verilator | 5.048 | all simulations |
 | Python 3 | 3.15 | the generators, the ROM staging and the image builder |
-| numpy and scipy | see "The output stage fit" below | `tools/rl_mkanalog.py`; `sim/analog_stage` needs numpy only |
+| numpy, scipy, pyusb | see below | `sim/analog_stage`, `tools/rl_mkanalog.py` and `tools/rl_capture.py` |
 | Node.js | 22 | `make gs2k-pack` and `sim/rp2040js` |
 | A host C compiler | any | the firmware unit tests in `sim/rp2040` |
 | pico-sdk | 2.1.1 | the RP2040 firmware |
@@ -22,6 +22,15 @@ the web flasher instead (see the README).
 | CMake | 3.13 or later | the RP2040 firmware |
 | nasm | 3.01 | `dos/ROLLIN.COM` |
 | Vivado | 2025.2 | the bitstreams, the gate-level netlists, and the Xilinx cell models for the gate-level sims |
+
+The Python packages go in a virtual environment, because Homebrew's Python
+and the Python of Debian and Ubuntu refuse `pip install` outside one.
+`make venv` creates `.venv` and installs `requirements.txt` into it.
+`tools/test.sh` puts `.venv/bin` first on the PATH when `.venv` exists. To
+run the tools by hand, activate it first with `. .venv/bin/activate`. pyusb
+also needs libusb, from Homebrew or the distribution. On Windows,
+`requirements.txt` also installs libusb-package, which bundles the libusb
+DLL, and sounddevice and soundfile for `tools/rl_uac2_record.py`.
 
 Use the xPack toolchain for the firmware. The Homebrew `arm-none-eabi-gcc`
 has no newlib, and the pico-sdk link fails with a missing `nosys.specs`.
@@ -89,7 +98,7 @@ the output by hand:
 |---|---|
 | `hdl/mcs96/mcs96_decode_pkg.sv` | `sim/mcs96/hdlgen/gen_decode.py`, from `sim/mcs96/isa/mcs96_isa.tsv` |
 | `hdl/card/rl_vol_rom.sv` | `tools/rl_mkvol.py` |
-| `hdl/card/rl_analog_coef.sv` | `tools/rl_mkanalog.py` |
+| `hdl/card/rl_analog_coef.sv` | `tools/rl_mkanalog.py --write` |
 | `hdl/gs2k/tables/*.hex` | `tools/gs2k_mktables.py` |
 | `fw/rp2040/core/resample_coef.h` | `tools/rl_mkresample.py` |
 | `fw/rp2040/core/gs2k_tables.h` | `tools/gs2k_mkctltables.py` |
@@ -180,6 +189,12 @@ out of git.
 
 ## Simulations
 
+`tools/test.sh` runs the tests below in tiers, several at a time, and skips
+a test whose tools or ROMs are missing. `make test` runs the same script.
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the tiers and which tests a
+change needs, and `tools/test.sh --list` names every test. This section
+gives the commands behind the tests, to run one by hand.
+
 Each directory under `sim/` has a Makefile. `make -C sim/<dir> run` builds
 and runs it, unless the table below says otherwise. A run prints PASS or
 FAIL and exits non-zero on a failure.
@@ -209,7 +224,8 @@ These need no ROMs and no local inputs:
 ### The output stage fit
 
 `tools/rl_mkanalog.py` fits the vintage output stage filters with numpy and
-scipy, and writes `hdl/card/rl_analog_coef.sv`. The fit depends on the
+scipy, and prints a report. With `--write` it also rewrites
+`hdl/card/rl_analog_coef.sv`. The fit depends on the
 numpy and scipy versions. Python 3.15 with numpy 2.5.5 and scipy 1.18.1
 gives different coefficients from the committed ones. The committed file is
 the reference, and the bitstreams are built from it.
@@ -229,13 +245,13 @@ change.
 | `make -C sim/mt32top data build gate` | the MT-32 card top, running the control ROM | `roms/mt32` |
 | `make -C sim/cm32ltop data build gate` | the CM-32L card top | `roms/cm32l` |
 | `make -C sim/sc55mk2 data run` | the SC-55 mk2 core with the multi piece, about 2 min | `roms/sc55-mk2` |
-| `make -C sim/sc55mk2 data run_card` | the SC-55 mk2 card top | `roms/sc55-mk2` |
+| `make -C sim/sc55mk2 data run_card` | the SC-55 mk2 card top, about 1 hour | `roms/sc55-mk2` |
 | `make -C sim/sc55mk1 -j5 run` | the SC-55 mk1 core with the five short pieces; `run-suite` plays the suite piece, about 8 min | `roms/sc55-mk1` |
-| `make -C sim/sc55mk1top data run` | the SC-55 mk1 card top | `roms/sc55-mk1` |
+| `make -C sim/sc55mk1top data run` | the SC-55 mk1 card top, about 37 min | `roms/sc55-mk1` |
 | `make -C sim/live data run` | the SC-55 mk1 card top in live mode: a tune over the MIDI pin, 10 s of WAV off the I2S pins, about 35 min | `roms/sc55-mk1` |
 | `make -C sim/wav data run` | the SC-55 mk1 card top in demo mode: the first 10 s of the suite piece as a WAV, about 90 min | `roms/sc55-mk1` |
-| `make -C sim/rp2040 run` | the firmware against the Verilated card tops, through the real pins | `roms/sc55-mk1` |
-| `make -C sim/gs2ktop run run-base` | the GS2K card top, playing `song.sched` | `roms/mu2000`, then `make gs2k-pack` |
+| `make -C sim/rp2040 -j4 run` | the firmware against the Verilated card tops, through the real pins, about 47 min. The `solo` scenario alone takes 45 min | `roms/sc55-mk1` |
+| `make -C sim/gs2ktop run run-base` | the GS2K card top, playing `song.sched`. `run` then keys one note twice on the same slot and checks that the second voice starts like the first; `retrigger` runs that check alone | `roms/mu2000`, then `make gs2k-pack` |
 
 The `mt32top` and `cm32ltop` Makefiles have three more gates. `sweep` shifts
 the boot push against the CPU's tick divider and checks that the output hash
@@ -366,6 +382,16 @@ and a CRC-32 into the image, which the firmware checks at every power-up.
 A firmware UF2 alone does not make a working board. The image builder below
 combines the firmware with the bitstreams and the flash layout records.
 
+Two diagnostic options replace the audio on the USB audio input, so never
+release them. `-DRL_UAC2_TEST_COUNTER=ON` sends a sample counter (left) and
+packet and index numbers (right), which shows frames the host drops.
+`-DRL_UAC2_TEST_STATS=ON` implies it and also marks zero-padded frames and
+puts the delivery state into the first frames of each packet: ring level,
+feed packets, link CRC errors and junk bytes, ring overruns, missed USB
+frames, main-loop timing and the GS2K starvation counters. Record them
+bit-exact with `tools/rl_uac2_record.py --diag` (below); its docstring lists
+the slots.
+
 ## Images and releases
 
 `make help` in the repository root lists the targets.
@@ -419,6 +445,14 @@ with a known value, and `--disp` also writes the front-panel writes as a
 log:
 
     python3 tools/rl_capture.py out.wav --seconds 30 --disp disp.log
+
+`tools/rl_uac2_record.py` records the card's USB audio input bit-exact on
+Windows: WASAPI exclusive mode, past the Windows mixer, level control and
+effects, which can change samples and insert silence of their own. It needs
+sounddevice and soundfile. `--diag` checks the counters of a diagnostic
+build (above) and reports lost, repeated and zero-padded packets:
+
+    python tools/rl_uac2_record.py out.flac --seconds 60 --diag
 
 `tools/rl_displog.py` summarises a front-panel write log: the write rate,
 the gaps, the bursts and the refresh period. `--text` replays the SC-55's

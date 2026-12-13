@@ -32,6 +32,14 @@ static void put_telem(uint8_t seq, uint8_t fmt)
     for (int i = 0; i < LINK_TELEM_LEN; i++) put(f[i]);
 }
 
+// reference CRC-16/CCITT-FALSE step, bit by bit
+static uint16_t crc_bitwise(uint16_t c, uint8_t b)
+{
+    c ^= (uint16_t)(b << 8);
+    for (int k = 0; k < 8; k++) c = (c & 0x8000) ? (uint16_t)((c << 1) ^ 0x1021) : (uint16_t)(c << 1);
+    return c;
+}
+
 static void put_pkt(uint8_t sync, uint8_t seq, int corrupt)
 {
     unsigned len = (sync == 0xA6) ? LINK_AUDIO_LEN : (sync == 0xA9) ? LINK_DISP_LEN : LINK_CKPT_LEN;
@@ -65,6 +73,39 @@ static unsigned drain_telem(uint8_t *out, unsigned max)
 int main(void)
 {
     uint8_t tb[4096]; unsigned tn;
+    // Before link_rx_init has ever run (the sim's fw tests never call it):
+    // the demux must accept good packets. The packets are built with a local
+    // bitwise CRC, so nothing in this test touches link_crc16 before the
+    // demux checks them. Then link_crc16 itself is checked against the
+    // bitwise form and the standard CCITT-FALSE check value.
+    {
+        link_rx_set_sink(sink);
+        sn = 0;
+        for (int k = 0; k < 3; k++) {
+            uint8_t sync = k < 2 ? 0xA6 : 0xA7;
+            unsigned len = sync == 0xA6 ? LINK_AUDIO_LEN : LINK_CKPT_LEN;
+            uint8_t p[LINK_AUDIO_LEN];
+            p[0] = sync; p[1] = (uint8_t)(k + 1); p[2] = 0;
+            for (unsigned i = 3; i < len - 2; i++) p[i] = (uint8_t)(i * 5 + k);
+            uint16_t c = 0xFFFF;
+            for (unsigned i = 0; i < len - 2; i++) c = crc_bitwise(c, p[i]);
+            p[len - 2] = c & 0xFF; p[len - 1] = c >> 8;
+            for (unsigned i = 0; i < len; i++) put(p[i]);
+        }
+        for (unsigned i = 0; i < sn; i++) link_rx_feed(stream[i]);
+        CHECK(got_audio == 2 && got_ckpt == 1,
+              "before link_rx_init: %u of 2 audio and %u of 1 checkpoint packets accepted",
+              got_audio, got_ckpt);
+        int bad = 0;
+        for (unsigned c = 0; c < 65536; c += 251)
+            for (unsigned b = 0; b < 256; b++)
+                if (link_crc16((uint16_t)c, (uint8_t)b) != crc_bitwise((uint16_t)c, (uint8_t)b)) bad++;
+        CHECK(bad == 0, "link_crc16 differs from the bitwise CRC in %d cases", bad);
+        uint16_t c = 0xFFFF;
+        for (const char *q = "123456789"; *q; q++) c = link_crc16(c, (uint8_t)*q);
+        CHECK(c == 0x29B1, "link_crc16 check value %04X, want 29B1", c);
+        sn = 0; got_pkts = got_audio = got_ckpt = got_disp = 0; last_n = 0;
+    }
     link_rx_init(); link_rx_set_sink(sink);
 
     // ---- 1. clean interleave: T A A A T A C A ---------------------------------

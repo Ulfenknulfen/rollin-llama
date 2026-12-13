@@ -729,8 +729,15 @@ static inline uint32_t link_wpos(void)
            & (sizeof link_ring - 1);
 }
 
-int hal_uart_recv(uint32_t timeout_us)
+int RL_RAMFUNC(hal_uart_recv)(uint32_t timeout_us)
 {
+    // Non-blocking poll (the link drain, once per byte): no deadline math.
+    if (timeout_us == 0) {
+        if (link_wpos() == link_rd) return -1;
+        uint8_t b = link_ring[link_rd];
+        link_rd = (link_rd + 1) & (sizeof link_ring - 1);
+        return b;
+    }
     absolute_time_t deadline = make_timeout_time_us(timeout_us);
     for (;;) {
         if (link_wpos() != link_rd) {

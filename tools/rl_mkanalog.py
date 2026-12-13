@@ -43,18 +43,19 @@ the target. The integer filter the FPGA runs (25-bit Q18.7 data, 48-bit
 accumulate, round-half-up to Q18.7, saturate; s16 out) is modelled by
 `model()` for the testbench goldens.
 
-    python3 tools/rl_mkanalog.py             # fit, report, rewrite the table
+    python3 tools/rl_mkanalog.py             # fit and report, write nothing
     python3 tools/rl_mkanalog.py --check     # exit 1 if the checked-in table differs
+    python3 tools/rl_mkanalog.py --write     # fit, report, rewrite the table
     python3 tools/rl_mkanalog.py --golden sim/analog_stage/golden   # tb vectors
 
 The fit needs numpy + scipy, and its result depends on their versions.
 --golden does not fit: it models the coefficients in the checked-in table,
 which are the ones the HDL runs, so it needs numpy only.
 """
-import os, sys, struct
+import argparse, os, sys, struct
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hdl', 'card', 'rl_analog_coef.sv')
+OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hdl', 'card', 'rl_analog_coef.sv'))
 CBITS, CFRAC = 18, 15          # coefficient Q3.15
 DFRAC = 7                      # data Q18.7 (25 bits)
 DBITS = 25
@@ -297,8 +298,19 @@ def render(tables, notes, reports):
 
 
 def main():
-    if '--golden' in sys.argv:
-        golden(sys.argv[sys.argv.index('--golden') + 1], read_table())
+    ap = argparse.ArgumentParser(
+        description='Fit the vintage output stage filters. Without an option, '
+                    'print the fit report and write nothing.')
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true',
+                      help='exit 1 if the checked-in table differs from the fit')
+    mode.add_argument('--write', action='store_true',
+                      help='rewrite %s with the fit' % os.path.relpath(OUT))
+    mode.add_argument('--golden', metavar='DIR',
+                      help='write the test bench vectors for the checked-in table to DIR')
+    args = ap.parse_args()
+    if args.golden:
+        golden(args.golden, read_table())
         return 0
     tables, notes, reports = {}, {}, []
     for name, fs, stages, note in PERSONAS:
@@ -310,16 +322,16 @@ def main():
     for r in reports:
         print(r)
     txt = render(tables, notes, reports)
-    if '--check' in sys.argv:
-        cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
-        if cur != txt:
-            print('rl_mkanalog: %s is stale' % OUT)
-            return 1
+    if args.write:
+        open(OUT, 'w', encoding='utf-8').write(txt)
+        print('wrote %s' % OUT)
+        return 0
+    cur = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
+    if cur == txt:
         print('rl_mkanalog: table up to date')
         return 0
-    open(OUT, 'w', encoding='utf-8').write(txt)
-    print('wrote %s' % OUT)
-    return 0
+    print('rl_mkanalog: the fit differs from %s; --write rewrites it' % OUT)
+    return 1 if args.check else 0
 
 
 if __name__ == '__main__':

@@ -108,9 +108,14 @@ void hal_mute(int muted);            // XSMT (+AMP_EN policy); 1 = muted
 #if defined(PICO_ON_DEVICE) && PICO_ON_DEVICE
 #include "pico.h"
 #define RL_RAMFUNC(decl) __not_in_flash_func(decl)
+#define RL_RAMDATA(group) __not_in_flash(group)
 #else
 #define RL_RAMFUNC(decl) decl
+#define RL_RAMDATA(group)
 #endif
+
+// RL_RAMDATA places read-only data a RAM function reads in SRAM as well;
+// const data otherwise goes to .rodata in flash, behind the same XIP cache.
 
 // ---- status surface ---------------------------------------------------------
 void     hal_led(int r, int g, int b);   // RGB LED, 0-255 per channel (PWM)
