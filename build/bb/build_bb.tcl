@@ -43,7 +43,7 @@ set nb [llength [get_cells -hier -filter {REF_NAME =~ RAMB36E1}]]
 set nb18 [llength [get_cells -hier -filter {REF_NAME =~ RAMB18E1}]]
 puts "BB_BRAM36 $nb BB_BRAM18 $nb18"
 source $REPO/build/common/rom_check.tcl
-assert_rom_bram rom 1     ;# the firmware ROM must be block RAM, initialised
+assert_rom_bram u_core/pd1_reg 8   ;# the firmware ROM (Vivado names its blocks after the read register pd1): 8 x RAMB36, initialised
 
 opt_design -directive ExploreArea
 place_design -directive AltSpreadLogic_high
