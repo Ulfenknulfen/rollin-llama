@@ -112,17 +112,26 @@ void hal_midi_pump(void)
 }
 
 // Remember the persona for the next power-up, plus the DAC volume (which
-// also retires a pending idle auto-save). Runs from persona_boot the moment
-// the persona is confirmed up (push hash + boot_done), under its
-// firmware-ready wait, not after the unmute: the ~55 ms flash write (IRQs
-// masked, core 1 parked) would hold host MIDI and overflow the jack UART
-// FIFO. settings_save is a no-op when nothing changed, so a
-// same-persona reboot costs no flash wear.
-static void save_persona_confirmed(const rl_persona_t *p)
+// also retires a pending idle auto-save). persona_boot calls the hook the
+// moment the persona is confirmed up (push hash + boot_done); it only notes
+// the name, and the main loop saves PERSONA_SAVE_DELAY_MS later. Writing
+// inside the boot's post-ready window, even the one-page append of the
+// settings log (about 1 ms with core 1 parked), left the sc55mk1 with a
+// strong low-frequency rumble and DC wander in its output on hardware (#7);
+// one second after the unmute the append is harmless: the jack UART FIFO
+// covers its stall and the UAC2 IN endpoint misses no frame. settings_save
+// is a no-op when nothing changed, so a same-persona reboot costs no flash
+// wear, and a full log waits for settings_service.
+#define PERSONA_SAVE_DELAY_MS 1000
+static char     save_name[sizeof settings.last_persona];
+static int      save_due;
+static uint32_t save_due_ms;
+
+static void save_persona(const char *name)
 {
-    int changed = strncmp(settings.last_persona, p->name, sizeof settings.last_persona) != 0;
+    int changed = strncmp(settings.last_persona, name, sizeof settings.last_persona) != 0;
     if (changed) {
-        strncpy(settings.last_persona, p->name, sizeof settings.last_persona - 1);
+        strncpy(settings.last_persona, name, sizeof settings.last_persona - 1);
         settings.last_persona[sizeof settings.last_persona - 1] = 0;
     }
     if (changed || vol_dirty()) {
@@ -130,6 +139,14 @@ static void save_persona_confirmed(const rl_persona_t *p)
         settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
         if (settings_save(&settings) == 0) vol_saved();
     }
+}
+
+static void save_persona_confirmed(const rl_persona_t *p)
+{
+    strncpy(save_name, p->name, sizeof save_name - 1);
+    save_name[sizeof save_name - 1] = 0;
+    save_due = 1;
+    save_due_ms = hal_millis();
 }
 
 // A persona's in-place table image (gs2k's control tables) against the RLFT
@@ -247,6 +264,8 @@ int main(void)
     // and the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank
+    settings_compact();                  // log back to one slot: the erase runs here,
+                                         // before core 1 (USB) starts
     rl_usb_flags = settings.flags;
     vol_init(settings.volume, hal_millis());   // pushed to the card at persona boot
     an_init((settings.flags & RL_SET_ANALOG_MASK) >> 3);  // vintage output stage, per family, same
@@ -334,11 +353,18 @@ int main(void)
                 static uint32_t midi_seen, last_midi_ms;
                 uint32_t n = midi_merge_bytes_in(), now = hal_millis();
                 if (n != midi_seen) { midi_seen = n; last_midi_ms = now; }
+                if (save_due && now - save_due_ms >= PERSONA_SAVE_DELAY_MS) {
+                    save_due = 0;
+                    save_persona(save_name);
+                }
                 if (vol_save_due(now, last_midi_ms, usb_audio_streaming)) {
                     settings.volume = vol_get();
                     settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
                     if (settings_save(&settings) == 0) vol_saved();
                 }
+                // A full settings log: erase and rewrite only while neither
+                // USB audio nor MIDI would notice the ~50 ms stall.
+                settings_service(usb_audio_streaming || now - last_midi_ms < VOL_SAVE_MIDI_QUIET_MS);
             }
             uint64_t t4 = hal_time_us();
             // pass-period histogram (time since the previous pass began)

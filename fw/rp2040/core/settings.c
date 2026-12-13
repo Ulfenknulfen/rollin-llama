@@ -52,11 +52,49 @@ int settings_decode(const uint8_t *r, rl_settings_t *s)
     return 0;
 }
 
+// ---- the log ----------------------------------------------------------------
+// RL_SETTINGS_SLOTS slots of RL_SETTINGS_SLOT_LEN bytes (one flash page each,
+// since a program covers whole pages). The newest valid slot holds the
+// settings. A slot whose first REC_LEN bytes are all 0xFF is empty; a slot
+// that is neither empty nor valid is a program torn by power loss, skipped
+// on read and never written again until the next erase.
+#define SLOT_OFF(i) (RL_FLASH_SETTINGS_OFF + (uint32_t)(i) * RL_SETTINGS_SLOT_LEN)
+
+typedef struct {
+    int     latest;             // newest valid slot, -1 = none
+    int     next;               // first slot after the last non-empty one
+    uint8_t rec[REC_LEN];       // the newest valid slot's first REC_LEN bytes
+} scan_t;
+
+static int is_empty(const uint8_t *r)
+{
+    for (int i = 0; i < REC_LEN; i++) if (r[i] != 0xFF) return 0;
+    return 1;
+}
+
+static void scan(scan_t *sc)
+{
+    rl_settings_t tmp;
+    uint8_t r[REC_LEN];
+    sc->latest = -1; sc->next = 0;
+    for (int i = 0; i < RL_SETTINGS_SLOTS; i++) {
+        hal_flash_read(SLOT_OFF(i), r, REC_LEN);
+        if (is_empty(r)) continue;
+        sc->next = i + 1;
+        if (settings_decode(r, &tmp) == 0) { sc->latest = i; memcpy(sc->rec, r, REC_LEN); }
+    }
+}
+
+// A record that could not be appended because the sector is full: it waits
+// in RAM for settings_service to erase the sector while nothing streams.
+static uint8_t pend[REC_LEN];
+static int     pending;
+
 void settings_load(rl_settings_t *s)
 {
-    uint8_t r[REC_LEN];
-    hal_flash_read(RL_FLASH_SETTINGS_OFF, r, REC_LEN);
-    if (settings_decode(r, s) != 0) {
+    scan_t sc;
+    scan(&sc);
+    if (sc.latest < 0 || settings_decode(sc.rec, s) != 0) {
         s->flags = RL_SETTINGS_DEFAULT_FLAGS;
         s->last_persona[0] = 0;
         s->volume = RL_VOL_DEFAULT;
@@ -65,12 +103,49 @@ void settings_load(rl_settings_t *s)
 
 int settings_save(const rl_settings_t *s)
 {
-    uint8_t want[REC_LEN], have[REC_LEN];
+    uint8_t want[REC_LEN];
     settings_encode(s, want);
-    hal_flash_read(RL_FLASH_SETTINGS_OFF, have, REC_LEN);
-    if (memcmp(want, have, REC_LEN) == 0) return 0;      // no erase for no change
+    scan_t sc;
+    scan(&sc);
+    if (sc.latest >= 0 && memcmp(want, sc.rec, REC_LEN) == 0) {
+        pending = 0;                                     // back to what flash holds
+        return 0;
+    }
+    if (pending || sc.next >= RL_SETTINGS_SLOTS) {      // full: erase later
+        memcpy(pend, want, REC_LEN);
+        pending = 1;
+        return 0;
+    }
+    static uint8_t page[RL_SETTINGS_SLOT_LEN];
+    memset(page, 0xFF, sizeof page);
+    memcpy(page, want, REC_LEN);
+    return hal_flash_program_page(SLOT_OFF(sc.next), page);
+}
+
+int settings_pending(void) { return pending; }
+
+// Erase the sector and write rec (REC_LEN bytes; NULL = leave it blank) in
+// slot 0.
+static int rewrite(const uint8_t *rec)
+{
     static uint8_t sector[4096];
     memset(sector, 0xFF, sizeof sector);
-    memcpy(sector, want, REC_LEN);
+    if (rec) memcpy(sector, rec, REC_LEN);
     return hal_flash_write_sector(RL_FLASH_SETTINGS_OFF, sector);
+}
+
+int settings_compact(void)
+{
+    scan_t sc;
+    scan(&sc);
+    if (sc.next <= 1) return 0;                          // one slot or none: nothing to do
+    return rewrite(sc.latest >= 0 ? sc.rec : NULL);
+}
+
+int settings_service(int busy)
+{
+    if (!pending || busy) return 0;
+    if (rewrite(pend) != 0) return -1;                   // stays pending; tried again
+    pending = 0;
+    return 1;
 }
