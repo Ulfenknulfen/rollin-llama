@@ -28,8 +28,8 @@
 //   0x850000  sc55mk1 data             3.3125 MB  3 wave ROMs + rom2, rom1 at
 //                                                +0x340000
 //   0xBA0000  gs2k    bitstream          1.75 MB
-//   0xD60000  gs2k    control tables      512 KB  read in place (RL_FW_TABLE_HW)
-//   0xDE0000  bb      bitstream          1.25 MB  bblaster AND bbtable: one bitstream,
+//   0xD60000  gs2k    control tables      256 KB  read in place (RL_FW_TABLE_HW)
+//   0xDA0000  bb      bitstream           1.5 MB  bblaster AND bbtable: one bitstream,
 //                                                two records (the select value picks
 //                                                the BeepBlaster's mode)
 //   0xF20000  sc55mk2 rom1                 32 KB

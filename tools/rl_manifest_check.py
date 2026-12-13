@@ -44,7 +44,7 @@ SLOTS = [('mt32 bit',   0x030000, 0x1C0000), ('cm32l bit',  0x1F0000, 0x1C0000),
          ('sc55mk1 bit',  0x3B0000, 0x1C0000), ('mk2 bit',    0x570000, 0x1C0000),
          ('mt32 data',  0x730000, 0x090000), ('cm32l data', 0x7C0000, 0x090000),
          ('sc55mk1 data',  0x850000, 0x350000), ('gs2k bit',   0xBA0000, 0x1C0000),
-         ('gs2k ctl',   0xD60000, 0x080000), ('bb bit',     0xDE0000, 0x140000),
+         ('gs2k ctl',   0xD60000, 0x040000), ('bb bit',     0xDA0000, 0x180000),
          ('mk2 roms',   0xF20000, 0x010000),
          ('mk2 upper',  0x1000000, 0x380000), ('gs2k samples', 0x1380000, 0x800000)]
 FW_TABLE_HW = 0xFF0000      # an image the firmware reads itself (gs2k control tables): never pushed

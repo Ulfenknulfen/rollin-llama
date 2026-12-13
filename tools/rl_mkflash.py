@@ -20,8 +20,8 @@ modes: their records point at the same slot and differ in the select value.
     0x7C0000  cm32l data                   576 KB  PCM upper half + control ROM
     0x850000  sc55mk1 data              3.3125 MB  wave ROMs + rom2, rom1 at 0xB90000
     0xBA0000  gs2k bitstream              1.75 MB
-    0xD60000  gs2k control tables          512 KB  read by the firmware in place
-    0xDE0000  bb bitstream                1.25 MB  bblaster and bbtable
+    0xD60000  gs2k control tables          256 KB  read by the firmware in place
+    0xDA0000  bb bitstream                 1.5 MB  bblaster and bbtable
     0xF20000  sc55mk2 rom1 (32 KB) and rom_sm (4 KB at 0xF28000)
   upper 16 MB: read once per power-up with 4-byte-address commands
     0x1000000 sc55mk2 wave ROMs + rom2     3.5 MB
@@ -84,8 +84,8 @@ CM32L_BIT_OFF    = 0x1F0000
 SC55MK1_BIT_OFF  = 0x3B0000
 MK2_BIT_OFF      = 0x570000
 GS2K_BIT_OFF     = 0xBA0000
-BB_BIT_OFF       = 0xDE0000          # bblaster + bbtable: one bitstream
-BB_BIT_SLOT      = 0x140000          # 1.25 MB, up to the sc55mk2 rom1 at 0xF20000
+BB_BIT_OFF       = 0xDA0000          # bblaster + bbtable: one bitstream
+BB_BIT_SLOT      = 0x180000          # 1.5 MB, up to the sc55mk2 rom1 at 0xF20000
 MT32_DATA_OFF    = 0x730000
 CM32L_DATA_OFF   = 0x7C0000
 DATA_SLOT        = 0x090000          # mt32 / cm32l data: 512 KB PCM + 64 KB control ROM
@@ -93,7 +93,7 @@ SC55MK1_DATA_OFF = 0x850000
 SC55MK1_DATA_SLOT = 0x350000
 SC55MK1_ROM1_OFF = 0xB90000          # 32 KB, the last 64 KB of the sc55mk1 data slot
 GS2K_CTL_OFF     = 0xD60000
-GS2K_CTL_SLOT    = 0x080000
+GS2K_CTL_SLOT    = 0x040000          # 256 KB (the tables are 217 KB); was 512 KB before the bb slot
 MK2_ROM1_OFF     = 0xF20000          # 32 KB
 MK2_ROMSM_OFF    = 0xF28000          # 4 KB, slot ends at 0xF30000
 MK2_ROM_SLOT     = 0x008000
