@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Eivind Bøhler
 // =============================================================================
 // rl_top_bb.sv: Rollin' Llama card top for the BB_BTS and BB_Beep personas,
-// the BeepBlaster 2.0 (hdl/bb/bb_core.sv). Both personas are this bitstream:
-// the select register picks the board's mode jumper, sel[0] = 1 BeepBlaster
-// mode (BB_Beep), 0 Beeptable mode (BB_BTS).
+// the BeepBlaster 2.0 (hdl/bb/bb_core.sv), and the OPL3 persona, a Yamaha
+// YMF262 (hdl/opl3/rl_opl3.sv). All three personas are this bitstream: the
+// select register picks sel[1] = 1 OPL3, else the BeepBlaster with sel[0] its
+// mode jumper, 1 BeepBlaster mode (BB_Beep), 0 Beeptable mode (BB_BTS).
 // =============================================================================
 // The shell is rl_top_gs2k's: rl_clkgen (40.96 system / 24.576 audio),
 // rl_bulk_rx, the rl_psram_bridge (write side only: the BeepBlaster keeps
@@ -15,19 +16,28 @@
 // board's own output network.
 //
 // Memory map (bulk-link halfword addresses): below 0x800000 PSRAM (the cold
-// fill), everything else acknowledged and dropped. The firmware is in the
-// bitstream (hdl/bb/bb_fw.mem), so the persona pushes nothing of its own.
+// fill); 0x800000..0x8001FF the OPL3's registers ([8] bank, [7:0] register,
+// data [7:0], written by the RP2040's GM driver, fw/rp2040/core/opl3_ctl.c);
+// everything else acknowledged and dropped. The BeepBlaster's firmware is in
+// the bitstream (hdl/bb/bb_fw.mem), so no persona pushes anything of its own.
 //
 // Live MIDI: rl_uart's RX byte stream (the card's merged MIDI, paced by the
 // RP2040 at 325 us per byte) into bb_core, which timestamps each byte as a
 // 31250-baud DIN byte for the two MCUs, 20 ms after it arrived (the DAC
-// side's frame pops are its clock).
+// side's frame pops are its clock). In OPL3 mode the RP2040 keeps the MIDI
+// and sends register writes instead; bb_core still runs (its ready bit is the
+// persona's), but takes no MIDI and its frames are not used. The OPL3 runs
+// a frame ahead of the DAC (rl_opl3.sv): its register writes take effect at
+// the next frame, so the MIDI-to-sound latency is about 40 us plus the
+// RP2040's 325 us per MIDI byte.
 //
 // Telemetry payload (40 bytes, low byte first on the wire; fmt 0x70):
-//   [0] 0x70   [1] mode (sel[0])   [2] bit0 ready   [3] MIDI drops (sat)
-//   [4] spare  [5:8] frames LE32   [9:16] hash LE64 (push hash before DONE,
-//   the audio hash after)   [17:18] MIDI bytes LE16   [19:22] board time
-//   (16 MHz cycles) LE32   [23:29] spare   [30:32] dac pops LE24
+//   [0] 0x70   [1] mode (sel[1:0]: 0 BB_BTS, 1 BB_Beep, 2 OPL3)
+//   [2] bit0 ready   [3] MIDI drops (sat; OPL3: register writes dropped)
+//   [4] spare   [5:8] frames LE32
+//   [9:16] hash LE64 (push hash before DONE, the audio hash after; both of
+//   the active core)   [17:18] MIDI bytes LE16 (OPL3: register writes LE16)
+//   [19:22] board time (16 MHz cycles) LE32   [23:29] spare   [30:32] dac pops LE24
 //   [33] bulk err_cnt   [34:35] bulk wr_cnt LE16   [36] uart ferr
 //   [37] bit0 boot_done, bit1 ready (both MCUs up, 100 ms after U2's start)
 //   [38:39] bulk drops LE16
@@ -131,7 +141,9 @@ module rl_top_bb #(
         .ps_clk(ps_clk), .ps_ce_n(ps_ce_n), .ps0_sio(ps0_sio), .ps1_sio(ps1_sio)
     );
 
-    // bl_hi -> PSRAM writes (gs2k_core's handshake); anything else is acked and dropped
+    // bl_hi -> PSRAM writes (gs2k_core's handshake); the OPL3 register window
+    // is taken at once; anything else is acked and dropped
+    wire opl_wr = bl_hi_req && !bl_hi_ack && mstate == MI && bl_hi_addr[23:9] == 15'h4000;
     localparam [1:0] MI = 2'd0, MBW = 2'd1, MFL = 2'd2;
     reg [1:0] mstate;
     always @(posedge clk_sys) begin
@@ -141,7 +153,7 @@ module rl_top_bb #(
             MI:  if (bl_hi_req && !bl_hi_ack) begin
                      if (!bl_hi_addr[23]) begin
                          br_addr <= {1'b0, bl_hi_addr}; br_wdata <= bl_hi_wdata; br_wreq <= 1'b1; mstate <= MBW;
-                     end else bl_hi_ack <= 1'b1;
+                     end else bl_hi_ack <= 1'b1;   // OPL3 registers (opl_wr below) and everything else
                  end
             MBW: if (br_wflag) begin br_wreq <= 1'b0; bl_hi_ack <= 1'b1; mstate <= MFL; end
             MFL: if (!br_wflag) mstate <= MI;
@@ -163,10 +175,13 @@ module rl_top_bb #(
     wire [7:0]  bb_drop;
     wire        fifo_room;
     wire        play_tick;              // a frame popped on the DAC side (pops_sys moved)
+    wire        opl_mode = sel_sys[1];
+    wire        bb_tick;
+    wire signed [15:0] bb_l, bb_r;
     bb_core #(.FW_MEM(FW_MEM), .FIR_MEM(FIR_MEM), .READY_CYC(READY_CYC)) u_core (
         .clk(clk_sys), .rst(sys_rst), .run(boot_done), .mode(sel_sys[0]),
-        .midi_valid(rx_valid), .midi_byte(rx_byte),
-        .fifo_room(fifo_room), .play_tick(play_tick), .aud_tick(aud_tick), .aud_l(aud_l), .aud_r(aud_r),
+        .midi_valid(rx_valid && !opl_mode), .midi_byte(rx_byte),
+        .fifo_room(fifo_room), .play_tick(play_tick), .aud_tick(bb_tick), .aud_l(bb_l), .aud_r(bb_r),
         .fw_ready(bb_ready), .frames(bb_frames), .hash(bb_hash),
         .midi_cnt(bb_midi), .midi_drop(bb_drop), .t_now(bb_t)
     );
@@ -268,11 +283,35 @@ module rl_top_bb #(
     );
 
     // =========================================================================
+    // The OPL3: its chip on the audio clock, one frame per DAC frame
+    // (hdl/opl3/rl_opl3.sv), so its frames reach the FIFO at the DAC's rate
+    // with a fixed one-frame lead and need no pacing.
+    // =========================================================================
+    wire        opl_tick;
+    wire signed [15:0] opl_l, opl_r;
+    wire [31:0] opl_frames;
+    wire [63:0] opl_hash;
+    wire [15:0] opl_wr_cnt;
+    wire [7:0]  opl_wr_drops;
+    rl_opl3 u_opl3 (
+        .clk(clk_sys), .rst(sys_rst), .run(boot_done && opl_mode),
+        .wr_valid(opl_wr), .wr_bank(bl_hi_addr[8]), .wr_addr(bl_hi_addr[7:0]), .wr_data(bl_hi_wdata[7:0]),
+        .clk_opl(clk_mclk), .rst_opl(mclk_rst), .frame_tick(frame_tick),
+        .aud_tick(opl_tick), .aud_l(opl_l), .aud_r(opl_r),
+        .frames(opl_frames), .hash(opl_hash), .wr_cnt(opl_wr_cnt), .wr_drops(opl_wr_drops)
+    );
+    assign aud_tick = opl_mode ? opl_tick : bb_tick;
+    assign aud_l    = opl_mode ? opl_l : bb_l;
+    assign aud_r    = opl_mode ? opl_r : bb_r;
+
+    // =========================================================================
     // Telemetry, fmt 0x70 (layout in the header)
     // =========================================================================
     wire        tx_busy;
     wire [7:0]  rx_ferr_cnt;
-    wire [63:0] rep_hash = boot_done ? bb_hash : blk_push_hash;
+    wire [63:0] rep_hash = !boot_done ? blk_push_hash : opl_mode ? opl_hash : bb_hash;
+    wire [31:0] rep_frames = opl_mode ? opl_frames : bb_frames;
+    wire [15:0] rep_midi = opl_mode ? opl_wr_cnt : bb_midi;
     wire [8*40-1:0] telem_payload = {
         blk_drop_cnt[15:8], blk_drop_cnt[7:0],                          // [39:38]
         {6'b0, bb_ready, boot_done},                                    // [37]
@@ -282,14 +321,14 @@ module rl_top_bb #(
         pops_sys[23:16], pops_sys[15:8], pops_sys[7:0],                 // [32:30]
         56'd0,                                                          // [29:23] spare
         bb_t[31:24], bb_t[23:16], bb_t[15:8], bb_t[7:0],                // [22:19]
-        bb_midi[15:8], bb_midi[7:0],                                    // [18:17]
+        rep_midi[15:8], rep_midi[7:0],                                  // [18:17]
         rep_hash[63:56], rep_hash[55:48], rep_hash[47:40], rep_hash[39:32],
         rep_hash[31:24], rep_hash[23:16], rep_hash[15:8],  rep_hash[7:0],   // [16:9]
-        bb_frames[31:24], bb_frames[23:16], bb_frames[15:8], bb_frames[7:0], // [8:5]
+        rep_frames[31:24], rep_frames[23:16], rep_frames[15:8], rep_frames[7:0], // [8:5]
         8'd0,                                                           // [4]
-        bb_drop,                                                        // [3]
+        opl_mode ? opl_wr_drops : bb_drop,                              // [3]
         {7'd0, bb_ready},                                               // [2]
-        {7'd0, sel_sys[0]},                                             // [1]
+        {6'd0, sel_sys[1:0]},                                           // [1]
         8'h70                                                           // [0]
     };
 
@@ -329,7 +368,7 @@ module rl_top_bb #(
     );
 
     wire _unused = pll_locked & br_refresh_mode & (|wvb_wdog_cnt) & (|br_rdata) & br_rflag
-                 & (|an_mode_sys) & an_tgl_sys & tx_busy & (|sel_sys[7:1]);
+                 & (|an_mode_sys) & an_tgl_sys & tx_busy & (|sel_sys[7:2]);
 
 endmodule
 

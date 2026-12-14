@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Eivind Bøhler
-# build_bb.tcl — Rollin' Llama CARD bitstream, BB_BTS + BB_Beep personas
-# (rl_top_bb: the BeepBlaster 2.0, hdl/bb). One bitstream for both: the
-# select register picks the mode.
+# build_bb.tcl — Rollin' Llama CARD bitstream, BB_BTS + BB_Beep + OPL3
+# personas (rl_top_bb: the BeepBlaster 2.0, hdl/bb, and an OPL3, hdl/opl3).
+# One bitstream for all three: the select register picks the persona.
 # XC7S50-2CSGA324, production pinout (board/rl_sc55_common.xdc).
 # Run from a build dir; REPO = the rollin-llama checkout. The firmware ROM
 # (hdl/bb/bb_fw.mem) and the FIR coefficients (hdl/bb/bb_fir.mem) are copied
@@ -21,6 +21,14 @@ file copy -force $REPO/hdl/bb/bb_fir.mem ./bb_fir.mem
 
 read_verilog -sv $REPO/hdl/bb/bb_mcu.sv
 read_verilog -sv $REPO/hdl/bb/bb_core.sv
+
+# the OPL3 (gtaylormb/opl3_fpga, LGPL-3.0-or-later: hdl/opl3/README.md); the
+# package first
+read_verilog -sv $REPO/hdl/opl3/vendor/opl3_pkg.sv
+foreach f [lsort [glob $REPO/hdl/opl3/vendor/*.sv]] {
+    if {[file tail $f] ne "opl3_pkg.sv"} { read_verilog -sv $f }
+}
+read_verilog -sv $REPO/hdl/opl3/rl_opl3.sv
 
 read_verilog -sv $REPO/hdl/card/rl_psram_ctrl.sv
 read_verilog -sv $REPO/hdl/card/rl_psram_bridge.sv

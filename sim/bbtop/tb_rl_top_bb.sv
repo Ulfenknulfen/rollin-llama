@@ -2,17 +2,21 @@
 // Copyright (C) 2026 Eivind Bøhler
 `timescale 1ns/1ps
 // =============================================================================
-// tb_rl_top_bb.sv: card-top gate, BB_BTS / BB_Beep personas (rl_top_bb).
+// tb_rl_top_bb.sv: card-top gate, BB_BTS / BB_Beep / OPL3 personas (rl_top_bb).
 //
 // rl_top_bb at the pins. The bulk BFM pushes a few halfwords through the
 // PSRAM write path (the cold-fill path every top must carry), writes the
-// select register (+mode=1 BB_Beep, 0 BB_BTS) and sends DONE. After
+// select register (+mode=1 BB_Beep, 0 BB_BTS, 2 OPL3) and sends DONE. After
 // boot_done a short MIDI phrase goes in over the service UART pins at the
 // RP2040's pacing (325 us per byte, 4.096 Mbaud), as the firmware's MIDI
-// drain sends it.
+// drain sends it. In OPL3 mode the RP2040 sends register writes over the
+// bulk link instead: the phrase is a few OPL3 notes as the GM driver
+// (fw/rp2040/core/opl3_ctl.c) would write them, and the MIDI phrase still
+// goes over the UART to check that bb_core ignores it.
 //
 // Checks: the core comes up ready (telemetry [37] = 0x03, fmt 0x70, the mode
-// echoed in [1], no bulk errors); every MIDI byte reached the MCUs; the
+// echoed in [1], no bulk errors); every MIDI byte reached the MCUs (OPL3:
+// every register write reached the chip, and bb_core took no MIDI); the
 // output is not silent once the notes play; the FIFO pops the frames in the
 // order they were written; the I2S pins carry the DAC words. Prints a
 // 64-bit FNV-1a hash of the first NFR frames after boot_done (+expect=<hex>
@@ -108,6 +112,18 @@ module tb_rl_top_bb #(
         end
     end
     logic [31:0] fifo_seq [$], dac_q [$], dec_q [$]; int pop_errs = 0, i2s_checked = 0, i2s_errs = 0;
+    // OPL3: the chip makes one frame per DAC frame, a frame ahead: once the
+    // DAC has popped its first frame it must never find the FIFO empty, and
+    // the chip must finish each frame well inside the 512 audio clocks.
+    int underruns = 0, opl_cyc = 0, opl_cyc_max = 0; bit popped = 0;
+    always @(posedge dut.clk_mclk) begin
+        if (dut.frame_tick && dut.opl_mode) begin
+            if (popped && dut.fifo_empty) underruns++;
+            if (!dut.fifo_empty) popped = 1;
+        end
+        if (dut.u_opl3.sample_clk_en) opl_cyc = 0; else opl_cyc++;
+        if (dut.u_opl3.s_valid && opl_cyc > opl_cyc_max) opl_cyc_max = opl_cyc;
+    end
     always @(posedge clk_sys) if (dut.aud_tick && !dut.fifo_full) fifo_seq.push_back({dut.aud_l, dut.aud_r});
     always @(posedge dut.clk_mclk) begin
         if (dut.frame_tick && !dut.fifo_empty) begin
@@ -144,6 +160,24 @@ module tb_rl_top_bb #(
                                 8'hC1, 8'd33, 8'h91, 8'd36, 8'd120,
                                 8'h99, 8'd36, 8'd110, 8'h99, 8'd38, 8'd110,
                                 8'h92, 8'd72, 8'd110, 8'hE2, 8'h00, 8'h50};
+    // OPL3: OPL3 mode on (0x105), then three 2-op notes: channels 0, 1 (bank 0)
+    // and 9 (bank 1, channel 0), each a sine pair with some feedback, both
+    // outputs, keyed on with F-numbers for 48 kHz.
+    typedef struct { bit bank; byte unsigned a, d; } oplw_t;
+    oplw_t opl_phrase [$];
+    task automatic opl_w(input bit bank, input byte unsigned a, input byte unsigned d);
+        oplw_t w; w.bank = bank; w.a = a; w.d = d; opl_phrase.push_back(w);
+    endtask
+    task automatic opl_note(input bit bank, input int ch, input int fnum, input int blk);
+        int m; m = (ch % 3) + 8 * (ch / 3);                  // modulator slot; carrier m + 3
+        opl_w(bank, 8'h20 + m, 8'h21); opl_w(bank, 8'h23 + m, 8'h21);
+        opl_w(bank, 8'h40 + m, 8'h1C); opl_w(bank, 8'h43 + m, 8'h00);
+        opl_w(bank, 8'h60 + m, 8'hF2); opl_w(bank, 8'h63 + m, 8'hF2);
+        opl_w(bank, 8'h80 + m, 8'h24); opl_w(bank, 8'h83 + m, 8'h24);
+        opl_w(bank, 8'hC0 + ch, 8'h3A);                     // both outputs, feedback 5, FM
+        opl_w(bank, 8'hA0 + ch, fnum[7:0]);
+        opl_w(bank, 8'hB0 + ch, 8'h20 | (blk << 2) | fnum[9:8]);
+    endtask
     int i, tries, mode = 1; logic [7:0] fr [$]; bit fok; string raw_name; longint unsigned expect_h = 0; bit have_expect;
     initial begin
         void'($value$plusargs("nfr=%d", nfr));
@@ -157,9 +191,16 @@ module tb_rl_top_bb #(
         push_hw(24'hFFFF06, mode[15:0]);                    // select register: the mode jumper
         frame_start(8'h5A, 24'h0); frame_end();
         wait (dut.boot_done);
-        $display("[%0t] boot_done, mode %0d (%s)", $time, mode, mode ? "BB_Beep" : "BB_BTS");
+        $display("[%0t] boot_done, mode %0d (%s)", $time, mode, mode == 2 ? "OPL3" : mode ? "BB_Beep" : "BB_BTS");
         wait (dut.bb_ready);
         $display("[%0t] ready", $time);
+        if (mode == 2) begin
+            opl_w(1, 8'h05, 8'h01); opl_w(1, 8'h04, 8'h00);
+            opl_note(0, 0, 357, 4);                          // C4: 357 x 48 kHz x 2^4 / 2^20 = 261.5 Hz
+            opl_note(0, 1, 450, 4);                          // E4 (329.6 Hz)
+            opl_note(1, 0, 535, 4);                          // G4 (391.9 Hz), bank 1
+            foreach (opl_phrase[k]) push_hw(24'h800000 | {15'd0, opl_phrase[k].bank, opl_phrase[k].a}, {8'h00, opl_phrase[k].d});
+        end
         foreach (phrase[k]) begin uart_send(phrase[k]); #(325_000.0 - 10 * UBIT_NS); end
         wait (nout >= nfr);
         if (raw_fd != 0) $fclose(raw_fd);
@@ -173,7 +214,9 @@ module tb_rl_top_bb #(
             if (fr[3] !== mode[7:0]) begin $display("FAIL: mode %0d", fr[3]); errors++; end
             if (fr[2+33] !== 8'd0) begin $display("FAIL: bulk err_cnt %0d", fr[2+33]); errors++; end
             if (fr[2+37] !== 8'h03) begin $display("FAIL: [37] %02x", fr[2+37]); errors++; end
-            if ({fr[20], fr[19]} != 16'(phrase.size())) begin $display("FAIL: %0d MIDI bytes taken of %0d", {fr[20], fr[19]}, phrase.size()); errors++; end
+            if (mode != 2 && {fr[20], fr[19]} != 16'(phrase.size())) begin $display("FAIL: %0d MIDI bytes taken of %0d", {fr[20], fr[19]}, phrase.size()); errors++; end
+            if (mode == 2 && {fr[20], fr[19]} != 16'(opl_phrase.size())) begin $display("FAIL: %0d OPL3 writes taken of %0d", {fr[20], fr[19]}, opl_phrase.size()); errors++; end
+            if (mode == 2 && dut.bb_midi != 16'd0) begin $display("FAIL: bb_core took %0d MIDI bytes in OPL3 mode", dut.bb_midi); errors++; end
             if (fr[5] !== 8'd0) begin $display("FAIL: %0d MIDI bytes dropped", fr[5]); errors++; end
         end
         #2_000_000;
@@ -184,6 +227,11 @@ module tb_rl_top_bb #(
         if (nz < nfr / 4) begin $display("FAIL: the output is mostly silent"); errors++; end
         if (pop_errs != 0) begin $display("FAIL: FIFO pops differ from the written frames"); errors++; end
         if (i2s_errs != 0 || i2s_checked < nfr / 2) begin $display("FAIL: I2S (%0d errors, %0d checked)", i2s_errs, i2s_checked); errors++; end
+        if (mode == 2) begin
+            $display("OPL3: a frame takes %0d audio clocks of 512; DAC underruns after the first pop: %0d", opl_cyc_max, underruns);
+            if (underruns != 0) begin $display("FAIL: the DAC found the FIFO empty %0d times", underruns); errors++; end
+            if (opl_cyc_max == 0 || opl_cyc_max > 400) begin $display("FAIL: OPL3 frame time %0d", opl_cyc_max); errors++; end
+        end
         if (have_expect && h != expect_h) begin $display("FAIL: hash %016x, recorded %016x", h, expect_h); errors++; end
         if (errors == 0) $display("*** BB-CARDTOP-PASS ***");
         else $display("*** BB-CARDTOP-FAIL: %0d error(s) ***", errors);
