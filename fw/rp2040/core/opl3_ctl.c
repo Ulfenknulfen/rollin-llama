@@ -1,27 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Eivind Bøhler
 // =============================================================================
-// opl3_ctl.c: see opl3_ctl.h. A General MIDI driver for one OPL3 in OPL3
-// mode, 18 two-operator voices, with the DMXOPL instruments (the DMX GENMIDI
-// format, record layout in tools/opl3_mkbank.py).
+// opl3_ctl.c: see opl3_ctl.h. A General MIDI driver for one OPL3 that plays
+// MIDI the way the Windows 9x Sound Blaster 16 FM driver does.
 //
-// Per note: one voice, two for a double-voice instrument (the second
-// detuned by the record's fine tune). The second voice takes only a free or
-// released voice, never steals; a note that needs a voice steals the oldest
-// released one, then the oldest second voice of another note, then the
-// oldest note. So a busy passage thins the doubled instruments before it
-// cuts notes.
+// It is a C port of the "Windows OPL" synth (opl3windows/driver/synthlib/
+// opl3midi.cpp) of https://github.com/nukeykt/WinOPL3Driver, which
+// reproduces that driver:
+//   Copyright (C) 2015-2016 Alexey Khokholov (Nuke.YKT)
+//   GNU General Public License, version 2 or (at your option) any later version.
+// Its timbres, drum map and pitch table are opl3_bank.h (tools/opl3_mkbank.py).
 //
-// Pitch: 1/32 semitone units, the instrument's note offset (or its fixed
-// note) plus the pitch bend; F-numbers for the card's 48 kHz frame rate
-// (opl3_bank.h OPL3_SEMI, OPL3_FRAC). Level: the instrument's carrier level (and the
-// modulator's, for an additive voice) plus the GM law of velocity, volume
-// and expression (OPL3_ATT, 0.75 dB steps). Pan: the OPL3 has two outputs
-// per channel, so a part is left (pan <= 42), right (>= 86) or both.
-//
-// Channel 10 plays the 47 GM percussion sounds (notes 35..81) and ignores
-// program changes. Integer only, no allocation; the register writes go out
-// through a shadow copy, so unchanged registers are not sent again.
+// What it does, as the original:
+//   - 18 two-operator voices in OPL3 mode, one per note (no layering). A new
+//     note takes a voice never used, else the oldest released one, else the
+//     oldest playing the same timbre, else the oldest.
+//   - Pitch: a semitone table at block 1 shifted by the octave, pitch bend
+//     as a linear factor over a fixed two semitones (no RPN). The table is
+//     computed so the notes sound at a real card's pitch (opl3_mkbank.py).
+//   - Level: the carrier's level plus a 32-step table of channel volume
+//     (CC 7) and of velocity; the modulator too for an additive timbre. No
+//     expression (CC 11).
+//   - Pan (CC 10, and CC 8): left below 48, right above 80, else both.
+//   - Sustain (CC 64); CC 120..127 release every note of the channel.
+//   - Channel 10: GM percussion notes 35..87 through the drum map.
+// Added here: the MIDI byte parser (running status, real time, SysEx), and
+// GM / GM2 / GS / XG reset SysEx resetting the channels as the Windows
+// driver's reset does (a player on Windows resets the device itself).
+// Register writes go out through a shadow copy, so unchanged registers are
+// not sent again; the chip's state is the same.
 // =============================================================================
 #include "opl3_ctl.h"
 #include "opl3_bank.h"
@@ -33,256 +40,244 @@ static uint8_t shadow[2][256];
 static uint8_t known[2][256 / 8];
 static uint32_t n_writes;
 
-static void w(int bank, uint8_t reg, uint8_t val)
+// reg: [8] bank, [7:0] register (the original's 0x1xx numbering)
+static void w(uint32_t reg, uint8_t val)
 {
-    uint8_t bit = (uint8_t)(1u << (reg & 7));
-    if ((known[bank][reg >> 3] & bit) && shadow[bank][reg] == val) return;
-    shadow[bank][reg] = val;
-    known[bank][reg >> 3] |= bit;
-    bulk_write_halfword(OPL3_REG_HW | ((uint32_t)bank << 8) | reg, val);
+    int bank = (reg >> 8) & 1; uint8_t r = (uint8_t)reg;
+    uint8_t bit = (uint8_t)(1u << (r & 7));
+    if ((known[bank][r >> 3] & bit) && shadow[bank][r] == val) return;
+    shadow[bank][r] = val;
+    known[bank][r >> 3] |= bit;
+    bulk_write_halfword(OPL3_REG_HW | ((uint32_t)bank << 8) | r, val);
     n_writes++;
 }
 
-// voice v: bank v / 9, channel c = v % 9, its modulator slot offset, carrier + 3
-static inline int vbank(int v) { return v / 9; }
-static inline int vch(int v)   { return v % 9; }
-static inline uint8_t vmod(int v) { int c = v % 9; return (uint8_t)(c % 3 + 8 * (c / 3)); }
+#define OPL_LSI      0x00
+#define OPL_TIMER    0x04
+#define OPL_4OP      0x104
+#define OPL_NEW      0x105
+#define OPL_NTS      0x08
+#define OPL_MULT     0x20
+#define OPL_TL       0x40
+#define OPL_AD       0x60
+#define OPL_SR       0x80
+#define OPL_WAVE     0xE0
+#define OPL_FNUM     0xA0
+#define OPL_BLOCK    0xB0
+#define OPL_RHYTHM   0xBD
+#define OPL_FEEDBACK 0xC0
+
+static const uint8_t volume_map[32] = {
+    80, 63, 40, 36, 32, 28, 23, 21,
+    19, 17, 15, 14, 13, 12, 11, 10,
+     9,  8,  7,  6,  5,  5,  4,  4,
+     3,  3,  2,  2,  1,  1,  0,  0
+};
+static const uint8_t voice_map[9] = { 0, 1, 2, 8, 9, 10, 16, 17, 18 };
 
 // ---- state -----------------------------------------------------------------------
 typedef struct {
-    uint8_t prog, vol, expr, pan, sus;
-    uint8_t rpn_msb, rpn_lsb;
-    uint8_t range_semi, range_cent;      // pitch bend range (RPN 0)
-    int16_t bend;                        // -8192..8191
+    uint8_t timbre;                      // OPL3_BANK index
+    int32_t pitch;                       // -32768..32767
+    uint32_t volume;                     // attenuation from CC 7
+    uint8_t pan;                         // mask over 0xC0: 0xDF left, 0xEF right, 0xFF both
+    uint8_t sustained;
 } chan_t;
 
-enum { V_FREE = 0, V_ON = 1, V_OFF = 2 };
 typedef struct {
-    uint8_t state, ch, key, vel, held, sub;
-    uint8_t inst;
-    uint8_t mod_lvl, car_lvl;            // instrument levels (0x40 bits 5:0), before the MIDI levels
-    uint8_t mod_ksl, car_ksl;            // 0x40 bits 7:6
-    uint8_t fb;                          // 0xC0 bits 3:0 (bit 0: additive)
-    int16_t pitch;                       // 1/32 semitones, without the bend
-    uint32_t age;
+    uint32_t num, mod, car;              // register offsets, 0x100 for bank 1
+    uint32_t freq, freqpitched, time;
+    uint8_t note, velocity, keyon, sustained;
+    uint8_t timbre, channel;
 } voice_t;
 
 static chan_t  ch[16];
 static voice_t vo[OPL3_VOICES];
-static uint32_t clock_n;                 // allocation age
+static uint32_t opl_time;
 static uint32_t st_notes, st_stolen;
 
-// ---- voice programming -------------------------------------------------------------
-// packed record (tools/opl3_mkbank.py): [0] flags, [1] fine tune, [2] fixed note, voices at 3 and 14
-static const uint8_t *voice_rec(int inst, int sub) { return &OPL3_BANK[inst][3 + 11 * sub]; }
+static const uint8_t *T(int i) { return OPL3_BANK[i]; }
 
-static uint8_t pan_bits(int c)
+// ---- the original's voice logic ----------------------------------------------------
+static uint32_t calcblock(uint32_t freq)
 {
-    uint8_t p = ch[c].pan;
-    return p <= 42 ? 0x10 : p >= 86 ? 0x20 : 0x30;   // OPL3: 0x10 output A (left), 0x20 B (right)
+    uint32_t block = 1;
+    while (freq > 0x3FF) { block++; freq /= 2; }
+    if (block > 7) block = 7;
+    return (block << 10) | freq;
 }
 
-static void set_level(int v)
+static uint32_t applypitch(uint32_t freq, int32_t pitch)
 {
-    voice_t *x = &vo[v];
-    int att = OPL3_ATT[x->vel] + OPL3_ATT[ch[x->ch].vol] + OPL3_ATT[ch[x->ch].expr];
-    int car = x->car_lvl + att; if (car > 63) car = 63;
-    int mod = x->mod_lvl;
-    if (x->fb & 1) { mod += att; if (mod > 63) mod = 63; }    // additive: both operators sound
-    int b = vbank(v); uint8_t m = vmod(v);
-    w(b, (uint8_t)(0x40 + m), (uint8_t)(x->mod_ksl | mod));
-    w(b, (uint8_t)(0x43 + m), (uint8_t)(x->car_ksl | car));
-}
-
-static void set_pan(int v)
-{
-    w(vbank(v), (uint8_t)(0xC0 + vch(v)), (uint8_t)(vo[v].fb | pan_bits(vo[v].ch)));
-}
-
-// key-on state and frequency; key = 0 writes the frequency with the key off
-static void set_freq(int v, int key)
-{
-    voice_t *x = &vo[v];
-    const chan_t *c = &ch[x->ch];
-    int32_t range = (int32_t)c->range_semi * 32 + (int32_t)c->range_cent * 32 / 100;
-    int32_t p = x->pitch + (int32_t)c->bend * range / 8192;
-    if (p < 0) p = 0;
-    if (p > 128 * 32 - 1) p = 128 * 32 - 1;
-    int oct = p / 384, k = p % 384;
-    uint32_t fx = (uint32_t)OPL3_SEMI[k / 32] * OPL3_FRAC[k % 32];   // F-number x 2^21 at octave 0, block 0
-    uint32_t f; int blk = 0;
-    for (;;) {                           // F = fx x 2^oct / 2^(21 + blk), rounded, into 10 bits
-        int sh = 21 + blk - oct;
-        f = (fx + (1u << (sh - 1))) >> sh;
-        if (f <= 1023 || blk == 7) break;
-        blk++;
+    int32_t diff;
+    if (pitch > 0) {
+        diff = (pitch * OPL3_UPPITCH) >> 8;
+        freq += ((uint32_t)diff * freq) >> 15;
+    } else if (pitch < 0) {
+        diff = (-pitch * OPL3_DOWNPITCH) >> 8;
+        freq -= ((uint32_t)diff * freq) >> 15;
     }
-    if (f > 1023) f = 1023;
-    int b = vbank(v), cc = vch(v);
-    w(b, (uint8_t)(0xA0 + cc), (uint8_t)(f & 0xFF));
-    w(b, (uint8_t)(0xB0 + cc), (uint8_t)((key ? 0x20 : 0) | (blk << 2) | (f >> 8)));
+    return freq;
 }
 
-static void key_off(int v)
-{
-    int b = vbank(v), cc = vch(v);
-    if (known[b][(0xB0 + cc) >> 3] & (1u << ((0xB0 + cc) & 7)))
-        w(b, (uint8_t)(0xB0 + cc), (uint8_t)(shadow[b][0xB0 + cc] & ~0x20));
-    else
-        w(b, (uint8_t)(0xB0 + cc), 0);
-}
+// B0: block and F-number high bits (the original writes freqpitched >> 8;
+// masked here so a note past the top cannot reach the key bit)
+static uint8_t b0(uint32_t fp, int key) { return (uint8_t)(((fp >> 8) & 0x1F) | (key ? 0x20 : 0)); }
 
-// silence at once: key off, fastest release, both operators at -47 dB
-static void cut(int v)
+static int allocvoice(int timbre)
 {
-    int b = vbank(v); uint8_t m = vmod(v);
-    key_off(v);
-    w(b, (uint8_t)(0x80 + m), 0x0F);
-    w(b, (uint8_t)(0x83 + m), 0x0F);
-    w(b, (uint8_t)(0x40 + m), 0x3F);
-    w(b, (uint8_t)(0x43 + m), 0x3F);
-    vo[v].state = V_FREE;
-}
-
-static void program(int v, int c, int key, int vel, int inst, int sub)
-{
-    const uint8_t *r = &OPL3_BANK[inst][0];
-    const uint8_t *d = voice_rec(inst, sub);
-    voice_t *x = &vo[v];
-    if (x->state == V_ON) key_off(v);    // a stolen voice: the new note must retrigger
-    x->state = V_ON; x->ch = (uint8_t)c; x->key = (uint8_t)key; x->vel = (uint8_t)vel;
-    x->held = 0; x->sub = (uint8_t)sub; x->inst = (uint8_t)inst;
-    x->mod_ksl = d[3] & 0xC0; x->mod_lvl = d[3] & 0x3F;
-    x->car_ksl = d[7] & 0xC0; x->car_lvl = d[7] & 0x3F;
-    x->fb = d[9] & 0x0F;
-    int note = (r[0] & 1) ? r[2] : key + (int8_t)d[10];
-    while (note < 0) note += 12;
-    while (note > 127) note -= 12;
-    x->pitch = (int16_t)(note * 32 + (sub ? r[1] / 2 - 64 : 0));
-    x->age = ++clock_n;
-    int b = vbank(v); uint8_t m = vmod(v);
-    w(b, (uint8_t)(0x20 + m), d[0]);
-    w(b, (uint8_t)(0x60 + m), d[1]);
-    w(b, (uint8_t)(0x80 + m), d[2]);
-    w(b, (uint8_t)(0xE0 + m), d[8] & 7);
-    w(b, (uint8_t)(0x23 + m), d[4]);
-    w(b, (uint8_t)(0x63 + m), d[5]);
-    w(b, (uint8_t)(0x83 + m), d[6]);
-    w(b, (uint8_t)(0xE3 + m), (d[8] >> 4) & 7);
-    set_level(v);
-    set_pan(v);
-    set_freq(v, 1);
-}
-
-// a voice for a new note; steal = 0: only a free or released one (-1 if none)
-static int alloc_voice(int steal)
-{
-    int best = -1;
-    for (int v = 0; v < OPL3_VOICES; v++)
-        if (vo[v].state == V_FREE) return v;
-    for (int v = 0; v < OPL3_VOICES; v++)
-        if (vo[v].state == V_OFF && (best < 0 || vo[v].age < vo[best].age)) best = v;
-    if (best >= 0 || !steal) return best;
-    for (int v = 0; v < OPL3_VOICES; v++)
-        if (vo[v].sub && (best < 0 || vo[v].age < vo[best].age)) best = v;
-    if (best < 0)
-        for (int v = 0; v < OPL3_VOICES; v++)
-            if (best < 0 || vo[v].age < vo[best].age) best = v;
+    uint32_t time = UINT32_MAX;
+    int id = -1;
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].time == 0) return i;
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (!vo[i].keyon && vo[i].time < time) { id = i; time = vo[i].time; }
+    if (id >= 0) return id;
     st_stolen++;
-    return best;
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].timbre == timbre && vo[i].time < time) { id = i; time = vo[i].time; }
+    if (id >= 0) return id;
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].time < time) { id = i; time = vo[i].time; }
+    return id;
 }
 
-static void release(int v)
+static int findvoice(int c, uint8_t note)
 {
-    key_off(v);
-    vo[v].state = V_OFF;
-    vo[v].held = 0;
-    vo[v].age = ++clock_n;
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].keyon && vo[i].channel == c && vo[i].note == note) return i;
+    return -1;
 }
 
-// ---- MIDI events -----------------------------------------------------------------
-static void note_off(int c, int key)
+static void levels(int v, uint32_t *mod, uint32_t *car)
 {
-    for (int v = 0; v < OPL3_VOICES; v++)
-        if (vo[v].state == V_ON && vo[v].ch == c && vo[v].key == key) {
-            if (ch[c].sus) vo[v].held = 1;
-            else release(v);
+    const uint8_t *t = T(vo[v].timbre);
+    const chan_t *x = &ch[vo[v].channel];
+    uint32_t cv = (t[3] & 0x3F) + x->volume + volume_map[vo[v].velocity >> 2];
+    uint32_t mv = t[2] & 0x3F;
+    if (t[10] & 1) mv += x->volume + volume_map[vo[v].velocity >> 2];
+    if (cv > 0x3F) cv = 0x3F;
+    if (mv > 0x3F) mv = 0x3F;
+    *car = cv | (t[3] & 0xC0);
+    *mod = mv | (t[2] & 0xC0);
+}
+
+static void keyon(int c, uint8_t note, int timbre, uint8_t velocity)
+{
+    const uint8_t *t = T(timbre);
+    uint32_t octave = note / 12;
+    uint32_t freq = OPL3_FREQ[note % 12];
+    if (octave < 5) freq >>= (5 - octave);
+    else if (octave > 5) freq <<= (octave - 5);
+    // the original shifts down for either side of octave 4
+    if (t[12] < 4) freq >>= (4 - t[12]);
+    else if (t[12] > 4) freq >>= (t[12] - 4);
+    uint32_t fp = calcblock(applypitch(freq, ch[c].pitch));
+
+    int v = allocvoice(timbre);
+    voice_t *x = &vo[v];
+    x->timbre = (uint8_t)timbre; x->channel = (uint8_t)c; x->velocity = velocity;
+    uint32_t modvol, carvol;
+    levels(v, &modvol, &carvol);
+    uint8_t fb = t[10] & ch[c].pan;
+
+    w(OPL_BLOCK + x->num, 0x00);
+    w(OPL_MULT + x->mod, t[0]);
+    w(OPL_TL + x->mod, (uint8_t)modvol);
+    w(OPL_AD + x->mod, t[4]);
+    w(OPL_SR + x->mod, t[6]);
+    w(OPL_WAVE + x->mod, t[8]);
+    w(OPL_MULT + x->car, t[1]);
+    w(OPL_TL + x->car, (uint8_t)carvol);
+    w(OPL_AD + x->car, t[5]);
+    w(OPL_SR + x->car, t[7]);
+    w(OPL_WAVE + x->car, t[9]);
+    w(OPL_FNUM + x->num, (uint8_t)(fp & 0xFF));
+    w(OPL_FEEDBACK + x->num, fb);
+    w(OPL_BLOCK + x->num, b0(fp, 1));
+
+    x->freq = freq; x->freqpitched = fp; x->note = note;
+    x->time = opl_time++;
+    x->keyon = 1; x->sustained = 0;
+    st_notes++;
+}
+
+static void keyoff(int c, uint8_t note, int sustained)
+{
+    int v = findvoice(c, note);
+    if (v < 0) return;
+    if (sustained) { vo[v].sustained = 1; return; }
+    w(OPL_BLOCK + vo[v].num, b0(vo[v].freqpitched, 0));
+    vo[v].keyon = 0;
+    vo[v].time = opl_time;
+}
+
+static void keyoffall(int c)
+{
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].channel == c) keyoff(c, vo[i].note, 0);
+}
+
+static void updatevolpan(int c)
+{
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].channel == c) {
+            uint32_t modvol, carvol;
+            levels(i, &modvol, &carvol);
+            w(OPL_TL + vo[i].mod, (uint8_t)modvol);
+            w(OPL_TL + vo[i].car, (uint8_t)carvol);
+            w(OPL_FEEDBACK + vo[i].num, T(vo[i].timbre)[10] & ch[c].pan);
         }
 }
 
-static void note_on(int c, int key, int vel)
+static void updatesustain(int c, uint8_t val)
 {
-    if (vel == 0) { note_off(c, key); return; }
-    int inst;
-    if (c == 9) {
-        if (key < OPL3_DRUM_FIRST || key > OPL3_DRUM_LAST) return;
-        inst = 128 + key - OPL3_DRUM_FIRST;
-    } else
-        inst = ch[c].prog;
-    for (int v = 0; v < OPL3_VOICES; v++)       // the same key again: the old one ends
-        if (vo[v].state == V_ON && vo[v].ch == c && vo[v].key == key) release(v);
-    st_notes++;
-    int v = alloc_voice(1);
-    program(v, c, key, vel, inst, 0);
-    if (OPL3_BANK[inst][0] & 4) {
-        int v2 = alloc_voice(0);
-        if (v2 >= 0) program(v2, c, key, vel, inst, 1);
+    if (val >= 64) { ch[c].sustained = 1; return; }
+    ch[c].sustained = 0;
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].channel == c && vo[i].sustained) keyoff(c, vo[i].note, 0);
+}
+
+static void updatepitch(int c)
+{
+    for (int i = 0; i < OPL3_VOICES; i++)
+        if (vo[i].channel == c) {
+            uint32_t fp = calcblock(applypitch(vo[i].freq, ch[c].pitch));
+            vo[i].freqpitched = fp;
+            w(OPL_BLOCK + vo[i].num, b0(fp, vo[i].keyon));
+            w(OPL_FNUM + vo[i].num, (uint8_t)(fp & 0xFF));
+        }
+}
+
+static void control(int c, uint8_t type, uint8_t data)
+{
+    switch (type) {
+    case 7:  ch[c].volume = volume_map[data >> 2]; updatevolpan(c); break;
+    case 8:
+    case 10: ch[c].pan = data < 48 ? 0xDF : data > 80 ? 0xEF : 0xFF; updatevolpan(c); break;
+    case 64: updatesustain(c, data); break;
+    default: if (type >= 120) keyoffall(c); break;
     }
 }
 
-static void for_chan(int c, void (*fn)(int))
+static void chan_defaults(void)
 {
-    for (int v = 0; v < OPL3_VOICES; v++)
-        if (vo[v].state != V_FREE && vo[v].ch == c) fn(v);
-}
-static void refreq(int v) { set_freq(v, vo[v].state == V_ON); }
-
-static void sustain_off(int c)
-{
-    for (int v = 0; v < OPL3_VOICES; v++)
-        if (vo[v].state == V_ON && vo[v].ch == c && vo[v].held) release(v);
-}
-
-static void chan_reset(int c)
-{
-    chan_t *x = &ch[c];
-    x->prog = 0; x->vol = 100; x->expr = 127; x->pan = 64; x->sus = 0;
-    x->rpn_msb = x->rpn_lsb = 127;
-    x->range_semi = 2; x->range_cent = 0;
-    x->bend = 0;
-}
-
-static void control(int c, int cc, int val)
-{
-    chan_t *x = &ch[c];
-    switch (cc) {
-    case 6:   if (x->rpn_msb == 0 && x->rpn_lsb == 0) { x->range_semi = (uint8_t)(val > 24 ? 24 : val); for_chan(c, refreq); } break;
-    case 38:  if (x->rpn_msb == 0 && x->rpn_lsb == 0) { x->range_cent = (uint8_t)(val > 99 ? 99 : val); for_chan(c, refreq); } break;
-    case 7:   x->vol = (uint8_t)val;  for_chan(c, set_level); break;
-    case 11:  x->expr = (uint8_t)val; for_chan(c, set_level); break;
-    case 10:  x->pan = (uint8_t)val;  for_chan(c, set_pan); break;
-    case 64:  x->sus = val >= 64; if (!x->sus) sustain_off(c); break;
-    case 98: case 99: x->rpn_msb = x->rpn_lsb = 127; break;   // an NRPN: data entry is not ours
-    case 100: x->rpn_lsb = (uint8_t)val; break;
-    case 101: x->rpn_msb = (uint8_t)val; break;
-    case 120: for (int v = 0; v < OPL3_VOICES; v++) if (vo[v].state != V_FREE && vo[v].ch == c) cut(v); break;
-    case 121:
-        x->expr = 127; x->bend = 0; x->rpn_msb = x->rpn_lsb = 127;
-        x->sus = 0; sustain_off(c);
-        for_chan(c, set_level); for_chan(c, refreq);
-        break;
-    case 123: case 124: case 125: case 126: case 127:
-        for (int v = 0; v < OPL3_VOICES; v++)
-            if (vo[v].state == V_ON && vo[v].ch == c) release(v);
-        break;
-    default: break;
+    for (int i = 0; i < 16; i++) {
+        ch[i].timbre = 0; ch[i].pitch = 0; ch[i].volume = 0;
+        ch[i].pan = 0xFF; ch[i].sustained = 0;
     }
 }
 
+void opl3_ctl_all_off(void)
+{
+    for (int c = 0; c < 16; c++) keyoffall(c);
+}
+
+// the original's midi_reset: every note off, the channels back to power-on
 static void reset_all(void)
 {
     opl3_ctl_all_off();
-    for (int c = 0; c < 16; c++) chan_reset(c);
+    chan_defaults();
 }
 
 // GM System On, GM2 On, GS Reset, XG System On
@@ -290,11 +285,46 @@ static void sysex(const uint8_t *s, int n)
 {
     static const uint8_t gm1[] = { 0x7E, 0x7F, 0x09, 0x01 }, gm2[] = { 0x7E, 0x7F, 0x09, 0x03 };
     static const uint8_t gs[]  = { 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41 };
-    static const uint8_t xg[]  = { 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00 };
+    static const uint8_t xg[]  = { 0x4C, 0x00, 0x00, 0x7E, 0x00 };
     if ((n == 4 && (!memcmp(s, gm1, 4) || !memcmp(s, gm2, 4)))
         || (n == 9 && !memcmp(s, gs, 9))
-        || (n == 7 && (s[0] == 0x43 && (s[1] & 0xF0) == 0x10) && !memcmp(s + 2, xg + 2, 5)))
+        || (n == 7 && s[0] == 0x43 && (s[1] & 0xF0) == 0x10 && !memcmp(s + 2, xg, 5)))
         reset_all();
+}
+
+static void event(uint8_t st, uint8_t p1, uint8_t p2)
+{
+    int c = st & 0x0F;
+    switch (st & 0xF0) {
+    case 0x90:
+        if (p2 > 0) {
+            if (c == 9) {
+                if (p1 >= OPL3_DRUM_FIRST && p1 <= OPL3_DRUM_LAST)
+                    keyon(c, OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][1], OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][0], p2);
+            } else
+                keyon(c, p1, ch[c].timbre, p2);
+            break;
+        }
+        /* velocity 0: a note off */
+        /* fall through */
+    case 0x80:
+        if (c == 9) {
+            if (p1 >= OPL3_DRUM_FIRST && p1 <= OPL3_DRUM_LAST)
+                keyoff(c, OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][1], 0);
+        } else
+            keyoff(c, p1, ch[c].sustained);
+        break;
+    case 0xB0: control(c, p1, p2); break;
+    case 0xC0: if (c != 9) ch[c].timbre = p1; break;
+    case 0xE0:
+        // the original: (p2 << 9 | p1 << 2) + 0x7FFF in 16 bits, i.e. -32765..32763,
+        // centre -1 (its wrap at 0, full down, would turn the bend up: not kept)
+        ch[c].pitch = (int32_t)((p2 << 9) | (p1 << 2)) - 0x8001;
+        if (ch[c].pitch < -32768) ch[c].pitch = -32768;
+        updatepitch(c);
+        break;
+    default: break;                                    // 0xA0, 0xD0: ignored, as the original
+    }
 }
 
 // ---- the byte parser -------------------------------------------------------------
@@ -314,43 +344,35 @@ void opl3_ctl_byte(uint8_t b)
     }
     if (in_sx) { if (sx_n < (int)sizeof sx) sx[sx_n] = b; sx_n++; return; }
     if (!run_st) return;
-    int c = run_st & 0x0F, t = run_st & 0xF0;
-    if (t == 0xC0 || t == 0xD0) {                      // one data byte
-        if (t == 0xC0 && c != 9) ch[c].prog = b;
-        return;
-    }
+    uint8_t t = run_st & 0xF0;
+    if (t == 0xC0 || t == 0xD0) { event(run_st, b, 0); return; }
     if (!have) { d0 = b; have = 1; return; }
     have = 0;
-    switch (t) {
-    case 0x80: note_off(c, d0); break;
-    case 0x90: note_on(c, d0, b); break;
-    case 0xB0: control(c, d0, b); break;
-    case 0xE0: ch[c].bend = (int16_t)(((b << 7) | d0) - 8192); for_chan(c, refreq); break;
-    default: break;                                    // 0xA0 polyphonic pressure
-    }
-}
-
-void opl3_ctl_all_off(void)
-{
-    for (int v = 0; v < OPL3_VOICES; v++) cut(v);
+    event(run_st, d0, b);
 }
 
 void opl3_ctl_init(void)
 {
     memset(known, 0, sizeof known);
     memset(vo, 0, sizeof vo);
-    n_writes = 0; clock_n = 0; st_notes = st_stolen = 0;
+    n_writes = 0; st_notes = st_stolen = 0;
     run_st = 0; have = 0; in_sx = 0;
-    w(1, 0x05, 0x01);                                  // OPL3 mode
-    w(1, 0x04, 0x00);                                  // no 4-operator channels
-    w(0, 0x01, 0x20);                                  // waveform select (OPL2 compatibility bit)
-    w(0, 0x08, 0x00);
-    w(0, 0xBD, 0x00);                                  // no rhythm mode, shallow vibrato / tremolo
-    for (int v = 0; v < OPL3_VOICES; v++) {
-        w(vbank(v), (uint8_t)(0xA0 + vch(v)), 0);
-        cut(v);
+    w(OPL_LSI, 0x00);
+    w(OPL_TIMER, 0x60);
+    w(OPL_NTS, 0x00);
+    w(OPL_NEW, 0x01);
+    w(OPL_4OP, 0x00);
+    w(OPL_RHYTHM, 0xC0);
+    for (uint32_t i = 0; i <= 0x15; i++) { w(OPL_TL + i, 0x3F); w(OPL_TL + 0x100 + i, 0x3F); }
+    for (uint32_t i = 0; i < 9; i++)     { w(OPL_BLOCK + i, 0x00); w(OPL_BLOCK + 0x100 + i, 0x00); }
+    for (int i = 0; i < OPL3_VOICES; i++) {
+        vo[i].num = (uint32_t)(i % 9);
+        vo[i].mod = voice_map[i % 9];
+        vo[i].car = voice_map[i % 9] + 3u;
+        if (i >= 9) { vo[i].num += 0x100; vo[i].mod += 0x100; vo[i].car += 0x100; }
     }
-    for (int c = 0; c < 16; c++) chan_reset(c);
+    chan_defaults();
+    opl_time = 1;
 }
 
 uint32_t opl3_ctl_stat(int id)
@@ -359,7 +381,7 @@ uint32_t opl3_ctl_stat(int id)
     case 0: return st_notes;
     case 1: return st_stolen;
     case 2: return n_writes;
-    case 3: { uint32_t n = 0; for (int v = 0; v < OPL3_VOICES; v++) n += vo[v].state == V_ON; return n; }
+    case 3: { uint32_t n = 0; for (int v = 0; v < OPL3_VOICES; v++) n += vo[v].keyon; return n; }
     default: return 0;
     }
 }

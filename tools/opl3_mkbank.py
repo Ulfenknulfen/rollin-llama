@@ -1,149 +1,121 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Eivind Bøhler
-"""Write fw/rp2040/core/opl3_bank.h: the OPL3 persona's instrument bank and
-its pitch and level tables.
+"""Write fw/rp2040/core/opl3_bank.h: the OPL3 persona's instruments, drum map
+and pitch table, for a driver that plays MIDI as the Windows 9x Sound
+Blaster 16 FM driver does.
 
-The bank is DMXOPL (https://github.com/sneakernets/DMXOPL, MIT License, see
-the notice the header carries): a GENMIDI.op2 file, the DMX sound library's
-format, with 128 General MIDI instruments and the 47 GM percussion sounds
-(notes 35..81). Its 36-byte records are packed into 25 bytes here (the
-firmware has a 128 KB slot), with the same register values:
+The source is synthlib/gmtimbre.h of the "Windows OPL" driver in
+nukeykt/WinOPL3Driver (https://github.com/nukeykt/WinOPL3Driver, directory
+opl3windows/driver), GPL-2.0-or-later, Copyright (C) 1994-1995 Apogee
+Software, Ltd., Copyright (C) 2015-2016 Alexey Khokholov (Nuke.YKT). It
+reproduces the FM synth driver of Windows 9x with a Sound Blaster 16: 128
+melodic timbres, the percussion timbres at 128 + n, and a drum map from GM
+note to (timbre, played note). Each timbre is 13 bytes and goes into the
+header unchanged:
 
-  [0]    flags: bit 0 fixed pitch (the note is [2]), bit 2 double voice
-  [1]    fine tune of the second voice: (x / 2 - 64) 1/32 semitones
-  [2]    fixed note
-  [3:13] voice 1, [14:24] voice 2, each:
-         [0] modulator 0x20   [1] 0x60   [2] 0x80   [3] 0x40 (KSL | level)
-         [4] carrier 0x20     [5] 0x60   [6] 0x80   [7] 0x40 (KSL | level)
-         [8] waveforms: modulator 0xE0 in bits 2:0, carrier in bits 6:4
-         [9] feedback / connection (0xC0 bits 3:0)
-         [10] note offset (signed semitones)
+  [0:1] 0x20 modulator, carrier   [2:3] 0x40   [4:5] 0x60   [6:7] 0x80
+  [8:9] 0xE0   [10] 0xC0 (feedback, connection and the output bits 0x30)
+  [11] note (unused)   [12] octave (4 = as played)
 
-The pitch tables give the F-number for the card's 48 kHz frame rate
-(f = fnum * 48000 * 2^block / 2^20) of pitch p in 1/32 semitones of MIDI
-notes 0..11: OPL3_SEMI[p / 32] is 64 x the F-number of the semitone,
-OPL3_FRAC[p % 32] 2^15 x the ratio of the 1/32 steps, so
-fnum x 4 = (OPL3_SEMI[s] * OPL3_FRAC[f] + 2^18) >> 19 at block 0; the
-firmware shifts that up by the octave and down into 10 bits, the block
-counting the shifts.
+Only the timbres the driver can reach are kept: the 128 melodic ones and
+the percussion ones the drum map names (GM notes 35..87).
 
-The level table is the General MIDI level law, 40 log10(x / 127) dB, in the
-OPL3's 0.75 dB total-level steps, for a velocity, volume or expression x.
+The pitch table is that driver's: the F-number at block 1 of the twelve
+semitones of the octave from MIDI note 60, for the sample rate it assumes,
+50 kHz. A real OPL3 runs at 49.716 kHz, so a real card plays 0.57 % flat;
+the card's chip runs at 48 kHz, so the table here is computed for
+50000 x 48000 / 49716 Hz and the notes come out at exactly the real card's
+pitch. OPL3_UPPITCH / OPL3_DOWNPITCH are its pitch-bend factors (two
+semitones, 8 fraction bits), computed as it computes them.
 
-    tools/opl3_mkbank.py <GENMIDI.op2> [--out fw/rp2040/core/opl3_bank.h]
+    tools/opl3_mkbank.py <path to gmtimbre.h> [--out fw/rp2040/core/opl3_bank.h]
 """
-import argparse, hashlib, math, os, sys
+import argparse, hashlib, os, re, sys
 
-N_INSTR = 175
-REC = 36
-PREC = 25
-FS = 48000.0
-
-MIT = """MIT License
-
-Copyright (c) 2017
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE."""
+FS_WIN = 50000.0                     # the sample rate the Windows driver assumes
+FS_CHIP_REAL = 49716.0               # a real OPL3 (14.31818 MHz / 288)
+FS_CARD = 48000.0                    # the card's chip (hdl/opl3/rl_opl3.sv)
+DRUM_FIRST, DRUM_LAST = 35, 87
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('op2')
+    ap.add_argument('gmtimbre')
     ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'fw', 'rp2040', 'core', 'opl3_bank.h'))
     a = ap.parse_args()
-    b = open(a.op2, 'rb').read()
-    if b[:8] != b'#OPL_II#' or len(b) < 8 + N_INSTR * (REC + 32):
-        sys.exit(f'{a.op2}: not a GENMIDI.op2 file')
-    recs = [b[8 + i * REC: 8 + (i + 1) * REC] for i in range(N_INSTR)]
-    names = [b[8 + N_INSTR * REC + i * 32: 8 + N_INSTR * REC + (i + 1) * 32].split(b'\0')[0].decode('latin-1')
-             for i in range(N_INSTR)]
-    sha1 = hashlib.sha1(b).hexdigest()
+    src = open(a.gmtimbre).read()
+    sha1 = hashlib.sha1(src.encode()).hexdigest()
+    t = src[src.index('opl_timbres['):]
+    t = t[:t.index('};')]
+    num = r'\s*(-?\d+)\s*'
+    pair = r'\{' + num + ',' + num + r'\}'
+    rows = re.findall(r'\{\s*' + r'\s*,\s*'.join([pair] * 5) + ',' + num + ',' + num + ',' + num + r'\}', t)
+    if len(rows) != 256:
+        sys.exit(f'{a.gmtimbre}: {len(rows)} timbres, expected 256')
+    timbres = []
+    for r in rows:
+        v = [int(x) for x in r]
+        rec = v[0:10] + [v[10], v[11] & 0xFF, v[12]]
+        assert all(0 <= x <= 255 for x in rec)
+        timbres.append(rec)
+    d = src[src.index('opl_drum_maps['):]
+    d = d[:d.index('};')]
+    drums = [(int(b), int(n)) for b, n in re.findall(r'\{\s*(\d+)\s*,\s*(\d+)\s*\}', d)]
+    if len(drums) != 128:
+        sys.exit(f'{a.gmtimbre}: {len(drums)} drum map entries, expected 128')
+    for k, (b, n) in enumerate(drums):
+        if (DRUM_FIRST <= k <= DRUM_LAST) != (b != 255):
+            sys.exit(f'drum map: note {k} is {"un" if b == 255 else ""}mapped, '
+                     f'expected the range {DRUM_FIRST}..{DRUM_LAST} only')
 
-    packed = []
-    for r in recs:
-        flags = r[0] | (r[1] << 8)
-        assert flags & ~0x7 == 0, flags
-        out = [flags & 0xFF, r[2], r[3]]
-        for v in (r[4:20], r[20:36]):
-            off = v[14] | (v[15] << 8)
-            off = off - 65536 if off >= 32768 else off
-            assert -128 <= off <= 127 and v[3] < 8 and v[10] < 8 and v[6] < 16
-            out += [v[0], v[1], v[2], (v[4] & 0xC0) | (v[5] & 0x3F),
-                    v[7], v[8], v[9], (v[11] & 0xC0) | (v[12] & 0x3F),
-                    v[3] | (v[10] << 4), v[6], off & 0xFF]
-        assert len(out) == PREC
-        packed.append(out)
+    # keep the melodic timbres and the percussion ones the map reaches
+    used = sorted({b for b, _ in drums if b != 255})
+    pidx = {b: 128 + i for i, b in enumerate(used)}
+    bank = timbres[:128] + [timbres[128 + b] for b in used]
+    dmap = [(pidx[b], n) for b, n in drums[DRUM_FIRST:DRUM_LAST + 1]]
 
-    semi = [round(440.0 * 2 ** ((s - 69) / 12.0) * 2 ** 20 / FS * 64) for s in range(12)]
-    frac = [round(2 ** (f / 384.0) * 32768) for f in range(32)]
-    assert max(semi) * max(frac) < 2 ** 32
-    for k in range(384):        # the product against the exact value
-        exact = 440.0 * 2 ** ((k / 32.0 - 69) / 12.0) * 2 ** 20 / FS * 4
-        got = (semi[k // 32] * frac[k % 32] + (1 << 18)) >> 19
-        assert abs(got - exact) <= 0.75, (k, got, exact)
-    att = [63 * 4]
-    for x in range(1, 128):
-        att.append(round(-40 * math.log10(x / 127.0) / 0.75))
+    fs = FS_WIN * FS_CARD / FS_CHIP_REAL
+    semi = 2 ** (1 / 12)
+    freq = [int((1 << 19) * 440.0 * semi ** (k - 9) / fs) for k in range(12)]
+    up = int((semi * semi - 1.0) * (1 << 8))
+    down = int((1.0 - 1.0 / (semi * semi)) * (1 << 8))
 
-    o = []
-    o.append('// SPDX-License-Identifier: GPL-2.0-or-later AND MIT')
-    o.append('// Generated by tools/opl3_mkbank.py: do not edit.')
-    o.append('// =============================================================================')
-    o.append('// opl3_bank.h: the OPL3 persona\'s instruments, DMXOPL (GENMIDI.op2, sha1')
-    o.append(f'// {sha1}) from https://github.com/sneakernets/DMXOPL,')
-    o.append('// record layout in tools/opl3_mkbank.py, and the pitch and level tables.')
-    o.append('// The instrument data is under the MIT License:')
-    o.append('//')
-    for line in MIT.split('\n'):
-        o.append(('// ' + line).rstrip())
-    o.append('// =============================================================================')
-    o.append('#ifndef OPL3_BANK_H')
-    o.append('#define OPL3_BANK_H')
-    o.append('#include <stdint.h>')
-    o.append('')
-    o.append(f'#define OPL3_BANK_N      {N_INSTR}   // 0..127 GM programs, 128.. percussion notes 35..81')
-    o.append('#define OPL3_DRUM_FIRST  35')
-    o.append('#define OPL3_DRUM_LAST   81')
-    o.append('')
-    o.append(f'static const uint8_t OPL3_BANK[OPL3_BANK_N][{PREC}] = {{')
-    for i, r in enumerate(packed):
-        o.append('    { ' + ', '.join(f'0x{x:02x}' for x in r) + ' },   // ' +
-                 (f'{i:3d}' if i < 128 else f'd{i - 128 + 35:2d}') + ' ' + names[i])
-    o.append('};')
-    o.append('')
-    o.append('// F-number x 64 of MIDI notes 0..11 at 48 kHz, and 2^15 x 2^(f / 384) for f = 0..31')
-    o.append('static const uint16_t OPL3_SEMI[12] = { ' + ', '.join(str(x) for x in semi) + ' };')
-    o.append('static const uint16_t OPL3_FRAC[32] = {')
-    for i in range(0, 32, 16):
-        o.append('    ' + ', '.join(f'{x:5d}' for x in frac[i:i + 16]) + ',')
-    o.append('};')
-    o.append('')
-    o.append('// attenuation in 0.75 dB steps of a MIDI level x (40 log10(x / 127) dB)')
-    o.append('static const uint8_t OPL3_ATT[128] = {')
-    for i in range(0, 128, 16):
-        o.append('    ' + ', '.join(f'{x:3d}' for x in att[i:i + 16]) + ',')
-    o.append('};')
-    o.append('')
-    o.append('#endif')
+    o = ['// SPDX-License-Identifier: GPL-2.0-or-later',
+         '// Generated by tools/opl3_mkbank.py: do not edit.',
+         '// =============================================================================',
+         "// opl3_bank.h: the OPL3 persona's timbres, drum map and pitch table, from",
+         '// the "Windows OPL" driver of https://github.com/nukeykt/WinOPL3Driver',
+         f'// (opl3windows/driver/synthlib/gmtimbre.h, sha1 {sha1}),',
+         '// which reproduces the Windows 9x Sound Blaster 16 FM driver:',
+         '//   Copyright (C) 1994-1995 Apogee Software, Ltd.',
+         '//   Copyright (C) 2015-2016 Alexey Khokholov (Nuke.YKT)',
+         '// GNU General Public License, version 2 or (at your option) any later',
+         '// version. Layout and pitch table: tools/opl3_mkbank.py.',
+         '// =============================================================================',
+         '#ifndef OPL3_BANK_H', '#define OPL3_BANK_H', '#include <stdint.h>', '',
+         f'#define OPL3_BANK_N      {len(bank)}   // 0..127 GM programs, 128.. the percussion timbres',
+         f'#define OPL3_DRUM_FIRST  {DRUM_FIRST}',
+         f'#define OPL3_DRUM_LAST   {DRUM_LAST}',
+         f'#define OPL3_UPPITCH     {up}    // pitch bend factors, 8 fraction bits (two semitones)',
+         f'#define OPL3_DOWNPITCH   {down}',
+         '',
+         '// [0:1] 0x20 mod, car  [2:3] 0x40  [4:5] 0x60  [6:7] 0x80  [8:9] 0xE0  [10] 0xC0  [11] note  [12] octave',
+         'static const uint8_t OPL3_BANK[OPL3_BANK_N][13] = {']
+    for i, r in enumerate(bank):
+        o.append('    { ' + ', '.join(f'{x:3d}' for x in r) + ' },' +
+                 (f'   // {i:3d}' if i < 128 else f'   // percussion {used[i - 128]}'))
+    o += ['};', '',
+          f'// GM percussion note {DRUM_FIRST}..{DRUM_LAST} -> {{ timbre (index into OPL3_BANK), note to play }}',
+          f'static const uint8_t OPL3_DRUMS[{len(dmap)}][2] = {{']
+    for k in range(0, len(dmap), 8):
+        o.append('    ' + ' '.join(f'{{ {b:3d}, {n:3d} }},' for b, n in dmap[k:k + 8]))
+    o += ['};', '',
+          f"// F-number at block 1 of MIDI notes 60..71, for {fs:.1f} Hz (the real card's pitch on the 48 kHz chip)",
+          'static const uint16_t OPL3_FREQ[12] = { ' + ', '.join(str(x) for x in freq) + ' };',
+          '', '#endif']
     open(a.out, 'w').write('\n'.join(o) + '\n')
-    print(f'{a.out}: {N_INSTR} instruments from {a.op2} (sha1 {sha1})')
+    print(f'{a.out}: {len(bank)} timbres ({len(used)} percussion) from {a.gmtimbre} (sha1 {sha1})')
 
 
 if __name__ == '__main__':

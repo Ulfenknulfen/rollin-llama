@@ -224,7 +224,7 @@ These need no ROMs and no local inputs:
 | `make -C sim/bbtop run` | the BeepBlaster / OPL3 card top in all three modes: boot, MIDI over the service UART (OPL3: register writes over the bulk link, the frame time, no FIFO underruns), FIFO order, I2S pins, telemetry, the output hash |
 | `python3 tools/rl_ds_v6.py --selftest` | the derivation of the BeepBlaster entries in `build/v8-data-sector.hex` against `rl_mkflash.py` |
 | `python3 tools/rl_ds_v7.py --selftest` | the same for the OPL3 entry (manifest v7) |
-| `make -C sim/rp2040 unitopl3` | the OPL3 GM driver (`fw/rp2040/core/opl3_ctl.c`) against a register file: pitch across the keyboard, levels, pan, voice stealing, sustain, drums, resets |
+| `make -C sim/rp2040 unitopl3` | the OPL3 GM driver (`fw/rp2040/core/opl3_ctl.c`) against a register file: pitch against a real SB16, levels, pan, voice stealing, sustain, drums, resets |
 
 `make -C sim/bb lockstep` runs the BeepBlaster MCU (`hdl/bb/bb_mcu.sv`)
 against simavr, one instruction at a time, for 80 million instructions on

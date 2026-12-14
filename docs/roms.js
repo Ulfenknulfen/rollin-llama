@@ -19,7 +19,7 @@ export const PERSONAS = [
 export const ENGINE_PERSONAS = [
   { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0, Beeptable mode' },
   { id: 'BB_Beep', label: 'BB_Beep', version: 'BeepBlaster 2.0, BeepBlaster mode' },
-  { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM with the DMXOPL instruments' },
+  { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM as the Windows 9x SB16 FM driver' },
 ];
 
 export const REFERENCE_ROMS = [

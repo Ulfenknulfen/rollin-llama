@@ -34,7 +34,8 @@ of a Yamaha MU2000. The last two are the
 lo-fi wavetable board built from two ATmega328P, in its two jumper modes:
 both MCUs run the BeepBlaster's own firmware on HDL models of the chips.
 The eighth, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
-era, playing General MIDI with the DMXOPL instrument set.
+era, playing General MIDI the way the Windows 9x Sound Blaster 16 FM driver
+did.
 
 The Roland and MU2000 ROMs are not included. You supply ROM dumps from your
 own units through the web flasher; they never leave your browser. The
@@ -71,7 +72,7 @@ part of the release.
 | `gs2k` | GS2K: own GM/GS synth on the Yamaha MU2000 (v2.01) sample set | sample engine + reverb/chorus DSP, voice control on the RP2040, 48 kHz |
 | `BB_BTS` | BeepBlaster 2.0, Beeptable mode (jumper 2-3) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
 | `BB_Beep` | BeepBlaster 2.0, BeepBlaster mode (jumper 1-2) | as `BB_BTS`, the other jumper setting |
-| `OPL3` | Yamaha YMF262 (OPL3), General MIDI with the DMXOPL instruments | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
+| `OPL3` | Yamaha YMF262 (OPL3), General MIDI as the Windows 9x Sound Blaster 16 FM driver plays it | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
 mk1, purple SC-55 mk2, amber GS2K, and with a double blink yellow BB_BTS, light pink BB_Beep and sky blue OPL3. It
@@ -350,14 +351,16 @@ A Yamaha YMF262 (OPL3), the FM synthesizer of the Sound Blaster Pro 2 and
 Sound Blaster 16, as a General MIDI synth. The chip is Greg Taylor's
 reverse-engineered [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga),
 built to match the chip's arithmetic bit for bit, running at 48 kHz instead
-of the chip's 49.7 kHz. The firmware turns MIDI into register writes with the
-[DMXOPL](https://github.com/sneakernets/DMXOPL) instruments (the DMX
-GENMIDI format Doom used, remade for the OPL3's waveforms): 18 two-operator
-voices, many instruments doubled for a fuller sound, and when a passage
-needs more voices the doubles thin out before notes are cut. Pan is left,
-centre or right, as the chip has it. It is the "Sound Blaster FM music"
-sound, not a model of any one card's MIDI driver. `hdl/opl3/README.md` has
-the details.
+of the chip's 49.7 kHz. The firmware turns MIDI into register writes as the
+FM synth driver of Windows 9x on a Sound Blaster 16 did: it is a port of the
+"Windows OPL" synth of Nuke.YKT's
+[WinOPL3Driver](https://github.com/nukeykt/WinOPL3Driver), with its
+timbres, drum map, volume table, pitch bend and voice allocation, so a MIDI
+file sounds as it did in the Media Player of 1996, at the real card's pitch
+(the driver assumed 50 kHz, the card ran at 49.7 kHz, and the notes are
+computed to match). 18 two-operator voices, pan left, centre or right, no
+expression (CC 11) and a fixed two-semitone pitch bend, as in the original.
+`hdl/opl3/README.md` has the details.
 
 **What is the GS2K persona?**
 
@@ -511,8 +514,11 @@ under the GNU General Public License, version 3 or later.
 
     Copyright (C) 2014 Greg Taylor
 
-Its instruments, `fw/rp2040/core/opl3_bank.h`, are DMXOPL, under the MIT
-License; the file carries the notice.
+Its MIDI driver, `fw/rp2040/core/opl3_ctl.c` with `opl3_bank.h`, is a port
+of the "Windows OPL" synth of WinOPL3Driver, GPL-2.0-or-later.
+
+    Copyright (C) 1994-1995 Apogee Software, Ltd. (the timbre format)
+    Copyright (C) 2015-2016 Alexey Khokholov (Nuke.YKT)
 
 The GS2K effects data and some of its voice-control rules derive from
 S-MU2000, which is under the BSD 3-Clause License.

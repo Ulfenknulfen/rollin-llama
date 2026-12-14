@@ -4,7 +4,8 @@
 // opl3_ctl.h: the OPL3 persona's General MIDI driver. MIDI in (the merged
 // stream), OPL3 register writes out over the bulk link (rl_top_bb maps
 // 0x800000 + [8] bank, [7:0] register onto the chip, hdl/opl3/rl_opl3.sv).
-// Instruments: DMXOPL (opl3_bank.h), the DMX GENMIDI format.
+// It plays MIDI as the Windows 9x Sound Blaster 16 FM driver does (a port of
+// nukeykt/WinOPL3Driver's "Windows OPL" synth; timbres in opl3_bank.h).
 // =============================================================================
 #ifndef OPL3_CTL_H
 #define OPL3_CTL_H
