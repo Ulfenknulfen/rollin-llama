@@ -92,7 +92,13 @@ void hal_cfg_clocks(uint32_t n);     // extra CCLKs (startup / DONE pipeline)
 void hal_flash_read(uint32_t off, uint8_t *buf, uint32_t n);
 // Erase + program ONE 4 KB sector (off 4K-aligned, buf 4096 bytes). Used
 // for the settings sector only. 0 ok. Sim: RAM overlay on the fake flash.
+// Parks core 1 (USB) for the ~50 ms of the erase; also works before core 1
+// starts.
 int  hal_flash_write_sector(uint32_t off, const uint8_t *buf);
+// Program ONE 256-byte page (off 256-aligned, buf 256 bytes) with no erase:
+// bits only go from 1 to 0. The settings log (settings.h). 0 ok. Parks
+// core 1 for about a millisecond. Sim: ANDed into the same RAM overlay.
+int  hal_flash_program_page(uint32_t off, const uint8_t *buf);
 // JEDEC id of the boot flash (RDID 9Fh): 0x00MMTTCC, manufacturer/type/
 // capacity. Board revision detection (board_rev.h). Sim: settable.
 uint32_t hal_flash_jedec_id(void);

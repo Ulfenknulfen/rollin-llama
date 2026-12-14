@@ -35,7 +35,7 @@ C_SRCS := $(abspath hal_sim.c fw_tests.c \
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
 run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
@@ -46,6 +46,12 @@ unitlink:
 
 unitsettings:
 	cc -Wall -o obj_unit_set unit_settings.c $(FW)/settings.c $(FW)/link_rx.c $(FW)/volume.c && ./obj_unit_set
+
+# The same sector images through the web flasher's decoder (docs/settings.js).
+unitsettingsjs:
+	cc -Wall -o obj_unit_set unit_settings.c $(FW)/settings.c $(FW)/link_rx.c $(FW)/volume.c
+	rm -rf obj_settings_img && mkdir obj_settings_img && ./obj_unit_set obj_settings_img
+	node settings_js_test.mjs obj_settings_img
 
 unitresample:
 	cc -O2 -Wall -o obj_unit_rs unit_resample.c $(FW)/resample.c -lm && ./obj_unit_rs
@@ -100,4 +106,4 @@ $(SC55MK1_DATA):
 	ln -sf ../sc55mk1top/$@ $@
 
 clean:
-	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw $(SC55MK1_DATA)
+	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw obj_settings_img $(SC55MK1_DATA)
