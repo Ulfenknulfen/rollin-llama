@@ -70,7 +70,7 @@ BeepBlaster needs nothing: its firmware is part of the release.
 | `BB_Beep` | BeepBlaster 2.0, BeepBlaster mode (jumper 1-2) | as `BB_BTS`, the other jumper setting |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2, amber GS2K, yellow BB_BTS, light pink BB_Beep. It
+mk1, purple SC-55 mk2, amber GS2K, orange BB_BTS, light pink BB_Beep. It
 breathes slowly when idle and lights with each MIDI message.
 
 ## Getting started
@@ -166,7 +166,7 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
-| `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | yellow |
+| `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | orange |
 | `RollinLlama_BB_Beep.mid` | `BB_Beep` (BeepBlaster mode) | light pink |
 
 The choice is remembered across power cycles, as with the button.
