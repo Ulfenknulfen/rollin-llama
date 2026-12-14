@@ -364,7 +364,7 @@ msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
             db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '             bb_bts, bb_beep (BeepBlaster)', 0x0D, 0x0A
+            db '             bb_bts, bb_beep', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
