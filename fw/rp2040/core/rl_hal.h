@@ -128,6 +128,11 @@ void     hal_led_blink(int r, int g, int b, int hz);
 // (<= 64) steps of unit_ms each, then again from the top. Same timer-driven
 // rendering as the blink. Cancelled by the next hal_led().
 void     hal_led_pattern(int r, int g, int b, uint64_t bits, int nbits, int unit_ms);
+// The same pattern, but MIDI activity shows on it as on a steady persona
+// colour: while messages arrive the LED is dark and flashes per message;
+// ~1.5 s without one brings the pattern back. For persona colours only
+// (the BeepBlaster personas), never for an error pattern.
+void     hal_led_pattern_midi(int r, int g, int b, uint64_t bits, int nbits, int unit_ms);
 uint32_t hal_millis(void);
 int      hal_persona_sw(void);           // GP26 switch level (card only)
 

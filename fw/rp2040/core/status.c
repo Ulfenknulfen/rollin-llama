@@ -87,8 +87,9 @@ static void show(void)
         case STATUS_PERSONA_GS2K:  hal_led(LED_AMBER); break;
         // The BeepBlaster personas double-blink: a steady red+green mix reads
         // like gs2k amber on this LED, and no other state uses this rhythm.
-        case STATUS_PERSONA_BB_BEEP: hal_led_pattern(LED_ROSE, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
-        case STATUS_PERSONA_BB_BTS:  hal_led_pattern(LED_YELLOW, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
+        // MIDI traffic flashes them like the other personas.
+        case STATUS_PERSONA_BB_BEEP: hal_led_pattern_midi(LED_ROSE, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
+        case STATUS_PERSONA_BB_BTS:  hal_led_pattern_midi(LED_YELLOW, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
         // WHITE is now genuinely "persona I do not know about": mk2 shipped
         // as index 3 and fell through to it, because the colour was reserved
         // in the palette but never given a case.

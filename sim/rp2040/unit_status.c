@@ -29,6 +29,12 @@ void hal_led_pattern(int r, int g, int b, uint64_t bits, int nbits, int unit_ms)
     led[0] = r; led[1] = g; led[2] = b; blinking = 2; blink_hz = 0;
     pat_bits = bits; pat_nbits = nbits; pat_unit = unit_ms;
 }
+// blinking 3 = the pattern that MIDI activity flashes over (persona colours)
+void hal_led_pattern_midi(int r, int g, int b, uint64_t bits, int nbits, int unit_ms)
+{
+    hal_led_pattern(r, g, b, bits, nbits, unit_ms);
+    blinking = 3;
+}
 void hal_mute(int m) { muted = m; }
 void hal_uart_send(uint8_t b) { (void)b; }
 
@@ -89,11 +95,11 @@ int main(void)
     steady("mk2-purple", 40, 0, 16, STATUS_RUNNING);
 
     status_persona_running(STATUS_PERSONA_BB_BEEP);
-    expect("BB_Beep-rose-double", 60, 5, 12, 2, 0, STATUS_RUNNING);
+    expect("BB_Beep-rose-double-midi", 60, 5, 12, 3, 0, STATUS_RUNNING);
     if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL bb-pattern\n"); failures++; }
 
     status_persona_running(STATUS_PERSONA_BB_BTS);
-    expect("BB_BTS-yellow-double", 36, 16, 0, 2, 0, STATUS_RUNNING);
+    expect("BB_BTS-yellow-double-midi", 36, 16, 0, 3, 0, STATUS_RUNNING);
     if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL bb-pattern\n"); failures++; }
 
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
