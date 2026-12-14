@@ -25,6 +25,7 @@
 #include "../core/persona.h"
 #include "../core/persona_select.h"
 #include "../core/synth_ctl.h"
+#include "../core/opl3_ctl.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -75,7 +76,7 @@ static void capture_sink(const uint8_t *pkt, unsigned len)
 
 // Host-side context the FPGA packets lack: which persona is streaming and
 // at what frame rate (the mk2 runs 33,103.45 Hz natively, gs2k and the
-// BeepBlaster personas 48 kHz, the others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
+// BeepBlaster and OPL3 personas 48 kHz, the others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
 // 9 bytes, same CRC as the FPGA packets — goes out once a second so a
 // capture joined at any point learns its rate within a second.
 static void capture_info(void)
@@ -175,7 +176,7 @@ static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
 static void boot_current(void)
 {
     int idx = psel_current();
-    midi_merge_set_sink(0);                // a gs2k switching away: its slots die with the bitstream
+    midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
     status_persona_starting(psel_kind(idx));
     psel_report(idx, PSEL_STATE_STARTING);
     usb_audio_pause(1);                    // UAC2: zeros until the new persona is up
@@ -198,6 +199,13 @@ static void boot_current(void)
         // read in place from the XIP window.
         midi_merge_set_sink(0);
         int synth_ok = 1;                  // gs2k: only with its control tables checked and loaded
+        if (psel_kind(idx) == PSEL_KIND_OPL3) {
+            // OPL3: the GM driver (core/opl3_ctl.c) runs HERE as gs2k's does
+            // and writes the chip's registers; its instruments are in the
+            // firmware (opl3_bank.h), so there is nothing to check first.
+            opl3_ctl_init();
+            midi_merge_set_sink(opl3_ctl_byte);
+        }
         if (psel_kind(idx) == PSEL_KIND_GS2K) {
             synth_ok = 0;
             const rl_persona_t *p = rl_manifest_persona(idx);
@@ -260,7 +268,7 @@ int main(void)
     // emulator smokes: skip straight to the USB loop). Boot restores
     // settings.last_persona if the manifest still has it, else the first
     // cycle entry. The button cycles in persona_select.c's order (mt32,
-    // cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, BB_Beep, then unknown names in manifest order),
+    // cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, BB_Beep, OPL3, then unknown names in manifest order),
     // and the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank

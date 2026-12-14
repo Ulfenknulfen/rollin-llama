@@ -5,7 +5,7 @@
 ;
 ;   ROLLIN <mode> [port]
 ;   ROLLIN /V<n>  [port]
-;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | BB_Beep
+;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | BB_Beep | OPL3
 ;           (any case: the name is sent lowercased, the card matches it either way)
 ;           (as named in the manifest)
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
@@ -346,6 +346,7 @@ names:      db 4, 'mt32'
             db 4, 'gs2k'
             db 6, 'bb_bts'          ; lowercase: the typed name is lowercased
             db 7, 'bb_beep'         ; (the card matches names in any case)
+            db 4, 'opl3'
             db 0
 
 msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
@@ -353,7 +354,7 @@ msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
             db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '             BB_BTS, BB_Beep', 0x0D, 0x0A
+            db '             BB_BTS, BB_Beep, OPL3', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
@@ -361,7 +362,7 @@ msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
             db '         ROLLIN sc55mk1 300', 0x0D, 0x0A
             db '         ROLLIN /V100', 0x0D, 0x0A, '$'
 msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '              BB_BTS, BB_Beep)', 0x0D, 0x0A, '$'
+            db '              BB_BTS, BB_Beep, OPL3)', 0x0D, 0x0A, '$'
 msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
 msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'
 msg_nompu:  db 'MPU-401 not responding on that port', 0x0D, 0x0A, '$'

@@ -15,6 +15,7 @@ typedef enum { STATUS_INIT, STATUS_CONFIG, STATUS_RUNNING, STATUS_ERROR,
 #define STATUS_PERSONA_GS2K  4
 #define STATUS_PERSONA_BB_BTS  5
 #define STATUS_PERSONA_BB_BEEP 6
+#define STATUS_PERSONA_OPL3    7
 
 void status_init(void);
 void status_persona_starting(int persona);

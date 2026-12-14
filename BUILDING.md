@@ -217,12 +217,14 @@ These need no ROMs and no local inputs:
 | `make -C sim/wav i2s` | the I2S transmitter, looped back through the WAV recorder and compared bit for bit |
 | `make -C sim/mcs96/pacer run` | the 8095 cycle pacer |
 | `make -C sim/mcs96/sfr run` | the 8095 special function registers |
-| `make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc` | the firmware modules, compiled for the host |
+| `make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3` | the firmware modules, compiled for the host |
 | `python3 sim/mcs96/isa/check_isa.py` | the 8095 instruction table |
 | `make -C sim/analog_stage run` | the vintage output stage, see below |
 | `make -C sim/bb core` | the BeepBlaster core (two AVR MCUs, the board's output network) on `phrase.mid` in both modes; its output must equal the model in `tools/bb_mkfir.py` bit for bit |
-| `make -C sim/bbtop run` | the BeepBlaster card top in both modes: boot, MIDI over the service UART, FIFO order, I2S pins, telemetry, the output hash |
+| `make -C sim/bbtop run` | the BeepBlaster / OPL3 card top in all three modes: boot, MIDI over the service UART (OPL3: register writes over the bulk link, the frame time, no FIFO underruns), FIFO order, I2S pins, telemetry, the output hash |
 | `python3 tools/rl_ds_v6.py --selftest` | the derivation of the BeepBlaster entries in `build/v8-data-sector.hex` against `rl_mkflash.py` |
+| `python3 tools/rl_ds_v7.py --selftest` | the same for the OPL3 entry (manifest v7) |
+| `make -C sim/rp2040 unitopl3` | the OPL3 GM driver (`fw/rp2040/core/opl3_ctl.c`) against a register file: pitch across the keyboard, levels, pan, voice stealing, sustain, drums, resets |
 
 `make -C sim/bb lockstep` runs the BeepBlaster MCU (`hdl/bb/bb_mcu.sv`)
 against simavr, one instruction at a time, for 80 million instructions on
@@ -358,7 +360,7 @@ its own path, so run it from an empty directory anywhere:
 | `sc55mk1` | `build/sc55mk1/build_sc55mk1.tcl` | `sc55mk1_card.bit` |
 | `sc55mk2` | `build/sc55mk2/build_sc55mk2.tcl` | `sc55mk2_card.bit` |
 | `gs2k` | `build/gs2k/build_gs2k.tcl` | `gs2k_card.bit` |
-| `BB_BTS`, `BB_Beep` | `build/bb/build_bb.tcl` | `bb_card.bit` (one bitstream, both personas) |
+| `BB_BTS`, `BB_Beep`, `OPL3` | `build/bb/build_bb.tcl` | `bb_card.bit` (one bitstream, all three personas) |
 
 The part is `xc7s50csga324-2`, the FPGA on rev 1.1 boards. The bitstreams
 are compressed. Each run also writes timing and utilization reports and a

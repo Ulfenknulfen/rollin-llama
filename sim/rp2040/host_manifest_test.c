@@ -55,9 +55,10 @@ int main(int argc, char **argv)
         // a skewed record turns the name into binary; cheapest skew detector
         for (const char *c = p->name; *c; c++)
             if (*c < 32 || *c > 126) { printf("FAIL  persona %d name not printable\n", i); bad++; break; }
-        // BB_BTS / BB_Beep carry no data images (the firmware is in the
-        // bitstream); every other persona has at least one
-        int bb = !strcmp(p->name, "BB_Beep") || !strcmp(p->name, "BB_BTS");
+        // BB_BTS / BB_Beep / OPL3 carry no data images (the BeepBlaster's
+        // firmware is in the bitstream, the OPL3's instruments in the RP2040
+        // firmware); every other persona has at least one
+        int bb = !strcmp(p->name, "BB_Beep") || !strcmp(p->name, "BB_BTS") || !strcmp(p->name, "OPL3");
         if (p->n_images < (bb ? 0 : 1) || p->n_images > RL_MAX_IMAGES || (bb && p->n_images)) {
             printf("FAIL  persona %d n_images=%d\n", i, p->n_images); bad++;
         }

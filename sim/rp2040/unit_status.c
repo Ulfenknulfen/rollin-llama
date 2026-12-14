@@ -102,6 +102,10 @@ int main(void)
     expect("BB_BTS-yellow-double-midi", 36, 16, 0, 3, 0, STATUS_RUNNING);
     if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL bb-pattern\n"); failures++; }
 
+    status_persona_running(STATUS_PERSONA_OPL3);
+    expect("OPL3-sky-double-midi", 6, 20, 60, 3, 0, STATUS_RUNNING);
+    if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL opl3-pattern\n"); failures++; }
+
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 60, 16, 40, STATUS_RUNNING);
 

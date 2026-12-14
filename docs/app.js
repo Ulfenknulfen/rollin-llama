@@ -1020,9 +1020,9 @@ function resetRomCards() {
 // On connect: read the manifest, verify.
 async function renderRomTable() {
   try {
-    const mdv = await picoboot.read(FLASH_BASE + MANIFEST_OFF, 1024);   // seven records: 572 bytes
+    const mdv = await picoboot.read(FLASH_BASE + MANIFEST_OFF, 1024);   // eight records: 652 bytes
     manifest = parseManifest(mdv);
-    const pdv = await picoboot.read(FLASH_BASE + pushTableOff(manifest?.version ?? 0), 64);
+    const pdv = await picoboot.read(FLASH_BASE + pushTableOff(manifest?.version ?? 0), 128);   // eight entries: 72 bytes
     pushTable = parsePushTable(pdv);
     fwTables = parseFwTables(await picoboot.read(FLASH_BASE + FWTAB_TBL_OFF, 128));
   } catch (e) {

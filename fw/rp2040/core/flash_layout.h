@@ -29,9 +29,10 @@
 //                                                +0x340000
 //   0xBA0000  gs2k    bitstream          1.75 MB
 //   0xD60000  gs2k    control tables      256 KB  read in place (RL_FW_TABLE_HW)
-//   0xDA0000  bb      bitstream           1.5 MB  BB_BTS AND BB_Beep: one bitstream,
-//                                                two records (the select value picks
-//                                                the BeepBlaster's mode)
+//   0xDA0000  bb      bitstream           1.5 MB  BB_BTS, BB_Beep AND OPL3: one
+//                                                bitstream, three records (the select
+//                                                value picks the BeepBlaster's mode
+//                                                or the OPL3)
 //   0xF20000  sc55mk2 rom1                 32 KB
 //   0xF28000  sc55mk2 rom_sm                4 KB
 //   upper 16 MB (4-byte-address commands only, hal_pico.c)
@@ -57,8 +58,8 @@
 /* Expected bulk-push hashes: 'RLPH', u32 count, then one u64 per persona in
  * manifest order. Past the 80-byte records but inside the same 4 KB manifest
  * sector, so one sector write updates both. Manifest versions 4 and 5 (up to
- * five records) keep it at 0x020200; version 6 has seven records, which run
- * past 0x020200, so it moves behind RLFT. */
+ * five records) keep it at 0x020200; versions 6 (seven records) and 7
+ * (eight) run past 0x020200, so it moves behind RLFT. */
 #define RL_PUSH_TBL_OFF         0x020200u
 #define RL_PUSH_TBL_OFF_V6      0x020700u
 #define RL_PUSH_TBL_MAGIC       0x48504C52u  /* "RLPH" */
@@ -103,11 +104,12 @@
 #define RL_HW_REV_1_0           0x0100u
 #define RL_HW_REV_1_1           0x0101u
 
-/* Seven personas (manifest v6): the records (12 + 7 x 80 = 572 B from
- * 0x020000), the RLRM table (16 + 7 x 24 = 184 B at 0x020400), RLSH and RLFT
- * (16 + 7 x 8 = 72 B each at 0x020500 / 0x020600) and the RLPH table
- * (8 + 7 x 8 = 64 B, at 0x020700 in v6) all fit their spans. */
-#define RL_MAX_PERSONAS 7
+/* Eight personas (manifest v7): the records (12 + 8 x 80 = 652 B from
+ * 0x020000, below RLVR at 0x020300), the RLRM table (16 + 8 x 24 = 208 B at
+ * 0x020400), RLSH and RLFT (16 + 8 x 8 = 80 B each at 0x020500 / 0x020600)
+ * and the RLPH table (8 + 8 x 8 = 72 B, at 0x020700 from v6 on) all fit
+ * their spans. */
+#define RL_MAX_PERSONAS 8
 #define RL_MAX_IMAGES   4
 /* An image record whose hw_addr is this is NOT pushed over the link: it
  * names flash bytes the FIRMWARE reads itself (the gs2k control tables:

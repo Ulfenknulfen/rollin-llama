@@ -41,7 +41,7 @@ static void make_manifest(const char *const names[], int n)
 {
     uint8_t *m = flash_img + RL_FLASH_MANIFEST_OFF;
     memset(m, 0, 12 + n * 80);
-    put32(m, 0x4C464C52u); put32(m + 4, n > 5 ? 6 : 4); put32(m + 8, (uint32_t)n);
+    put32(m, 0x4C464C52u); put32(m + 4, n > 7 ? 7 : n > 5 ? 6 : 4); put32(m + 8, (uint32_t)n);
     for (int i = 0; i < n; i++) {
         uint8_t *q = m + 12 + i * 80;
         strncpy((char *)q, names[i], 8);
@@ -298,6 +298,26 @@ int main(void)
         rl_manifest_load();
         eq("v6-rlph-BB_Beep", (int)rl_manifest_persona(6)->push_hash, 0x1006);
         eq("v6-rlph-mt32", (int)rl_manifest_persona(0)->push_hash, 0x1000);
+    }
+
+    // ---- eight personas (manifest v7): OPL3 cycles after the BeepBlaster pair
+    {
+        const char *eight[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "BB_BTS", "BB_Beep", "OPL3" };
+        make_manifest(eight, 8);
+        eq("v7-count", psel_init(), 8);
+        eq("v7-kind-OPL3", psel_kind(7), PSEL_KIND_OPL3);
+        for (int k = 0; k < 6; k++) psel_advance();
+        eq("v7-cycle-BB_Beep", psel_current(), 6);
+        eq("v7-cycle-OPL3", psel_advance(), 7);
+        eq("v7-cycle-wraps", psel_advance(), 0);
+        uint8_t b[16]; int n = rl_syx(b, 0x01, "opl3");   // ROLLIN.COM: lowercased
+        psel_sysex_filter(b, (uint16_t)n);
+        eq("v7-syx-opl3", psel_take_pending(), 7);
+        uint8_t *tb = flash_img + RL_PUSH_TBL_OFF_V6;
+        put32(tb, RL_PUSH_TBL_MAGIC); put32(tb + 4, 8);
+        for (int p = 0; p < 8; p++) { put32(tb + 8 + 8 * p, 0x2000u + (uint32_t)p); put32(tb + 12 + 8 * p, 0); }
+        rl_manifest_load();
+        eq("v7-rlph-OPL3", (int)rl_manifest_persona(7)->push_hash, 0x2007);
     }
 
     if (failures) { printf("*** PSEL-UNIT FAIL (%d) ***\n", failures); return 1; }

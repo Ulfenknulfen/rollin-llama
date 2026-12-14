@@ -184,14 +184,14 @@ T sim-mcs96-sfr quick "$VL" "" "make -C sim/mcs96/sfr run" "the 8095 special fun
 T sim-analog_stage quick "$VL cmd:python3 py:numpy" "" "make -C sim/analog_stage run" "the vintage output stage"
 T bb-core quick "$VL cmd:python3 py:numpy py:scipy py:mido" "" "make -C sim/bb core" \
     "the BeepBlaster core in both modes against its audio model, bit for bit"
-T bbtop quick "$VL" "" "make -C sim/bbtop run" "the BeepBlaster card top in both modes: boot, MIDI over the UART, I2S, telemetry"
-T bb-datasector quick "cmd:python3 py:numpy" "" "python3 tools/rl_ds_v6.py --selftest" \
-    "the BeepBlaster entries of the data sector against rl_mkflash.py"
+T bbtop quick "$VL" "" "make -C sim/bbtop run" "the BeepBlaster / OPL3 card top in all three modes: boot, MIDI over the UART, OPL3 register writes, I2S, telemetry"
+T bb-datasector quick "cmd:python3 py:numpy" "" "python3 tools/rl_ds_v6.py --selftest && python3 tools/rl_ds_v7.py --selftest" \
+    "the BeepBlaster and OPL3 entries of the data sector against rl_mkflash.py"
 T bb-lockstep long "$VL cmd:python3 py:mido env:SIMAVR" "" "make -C sim/bb lockstep" \
     "the BeepBlaster MCU against simavr, one instruction at a time"
 T mcs96-isa quick "cmd:python3" "" "python3 sim/mcs96/isa/check_isa.py" "the 8095 instruction table"
 T fw-unit quick "cmd:make cmd:cc" "" \
-    "make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc" \
+    "make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3" \
     "the firmware modules, compiled for the host"
 T fw-build quick "$FW" "" \
     "cmake -S fw/rp2040/tierb -B build/test/fw-build -DCMAKE_BUILD_TYPE=Release && cmake --build build/test/fw-build -j 8" \

@@ -14,10 +14,12 @@ export const PERSONAS = [
 ];
 
 // Personas with nothing to upload: the BeepBlaster 2.0 runs its own firmware,
-// which is in the bitstream. They only get a switch button.
+// which is in the bitstream, and the OPL3's instruments are in the RP2040
+// firmware. They only get a switch button.
 export const ENGINE_PERSONAS = [
   { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0, Beeptable mode' },
   { id: 'BB_Beep', label: 'BB_Beep', version: 'BeepBlaster 2.0, BeepBlaster mode' },
+  { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM with the DMXOPL instruments' },
 ];
 
 export const REFERENCE_ROMS = [

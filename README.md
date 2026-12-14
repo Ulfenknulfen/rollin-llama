@@ -24,7 +24,7 @@
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
 MIDI jack, so it works with anything that speaks MIDI, sound card or not.
-On board are seven selectable *personas*. Four are Roland's MT-32, CM-32L,
+On board are eight selectable *personas*. Four are Roland's MT-32, CM-32L,
 SC-55 mk1 and SC-55 mk2. Each of them runs the original machine's control
 firmware on an HDL model of its hardware inside the FPGA, so what you hear is
 the original firmware driving the synth, not a sample set.
@@ -33,10 +33,13 @@ of a Yamaha MU2000. The last two are the
 [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0), a
 lo-fi wavetable board built from two ATmega328P, in its two jumper modes:
 both MCUs run the BeepBlaster's own firmware on HDL models of the chips.
+The eighth, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
+era, playing General MIDI with the DMXOPL instrument set.
 
 The Roland and MU2000 ROMs are not included. You supply ROM dumps from your
 own units through the web flasher; they never leave your browser. The
-BeepBlaster needs nothing: its firmware is part of the release.
+BeepBlaster and the OPL3 need nothing: their firmware and instruments are
+part of the release.
 
 - [Hardware](#hardware)
 - [Personas](#personas)
@@ -68,9 +71,10 @@ BeepBlaster needs nothing: its firmware is part of the release.
 | `gs2k` | GS2K: own GM/GS synth on the Yamaha MU2000 (v2.01) sample set | sample engine + reverb/chorus DSP, voice control on the RP2040, 48 kHz |
 | `BB_BTS` | BeepBlaster 2.0, Beeptable mode (jumper 2-3) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
 | `BB_Beep` | BeepBlaster 2.0, BeepBlaster mode (jumper 1-2) | as `BB_BTS`, the other jumper setting |
+| `OPL3` | Yamaha YMF262 (OPL3), General MIDI with the DMXOPL instruments | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2, amber GS2K, yellow BB_BTS and light pink BB_Beep, both with a double blink. It
+mk1, purple SC-55 mk2, amber GS2K, and with a double blink yellow BB_BTS, light pink BB_Beep and sky blue OPL3. It
 breathes slowly when idle and lights with each MIDI message.
 
 ## Getting started
@@ -128,7 +132,7 @@ uploads and settings go through PICOBOOT.
 ## Using the board
 
 Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k
-→ BB_BTS → BB_Beep),
+→ BB_BTS → BB_Beep → OPL3),
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
@@ -140,7 +144,7 @@ machine the card sits in, over the MPU-401 port (default 330, or give the
 base in hex as a second argument).
 
     ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-                          BB_BTS, BB_Beep
+                          BB_BTS, BB_Beep, OPL3
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
@@ -168,6 +172,7 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
 | `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | green/orange, double blink |
 | `RollinLlama_BB_Beep.mid` | `BB_Beep` (BeepBlaster mode) | light purple, double blink |
+| `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
 
 The choice is remembered across power cycles, as with the button.
 
@@ -175,7 +180,7 @@ The choice is remembered across power cycles, as with the button.
 
 Each tagged release normally carries two files. Both hold the RP2040
 firmware and all six FPGA bitstreams (one serves both BeepBlaster
-personas), and neither holds ROM data.
+personas and the OPL3), and neither holds ROM data.
 
 - `rollin-llama-vX.Y.Z.uf2` is the update file. It replaces the firmware
   and the bitstreams and leaves the ROMs and the settings alone. It is
@@ -205,14 +210,14 @@ checks the same thing at boot (LED pulses red if it finds a mismatch).
 
 ## What's in this repository
 
-This repository holds the FPGA design for all seven personas, the RP2040
+This repository holds the FPGA design for all eight personas, the RP2040
 firmware, the simulations, the build scripts, the web flasher and the DOS
 utility. [BUILDING.md](BUILDING.md) explains how to build and test each part.
 The board design is not in this repository.
 
 | Path | Content |
 |---|---|
-| `hdl/` | The FPGA design in SystemVerilog: the card tops, the 8095 CPU, the board logic of each Roland persona, the GS2K engine and the BeepBlaster (`hdl/bb`: the AVR MCU, the board, its firmware). |
+| `hdl/` | The FPGA design in SystemVerilog: the card tops, the 8095 CPU, the board logic of each Roland persona, the GS2K engine, the BeepBlaster (`hdl/bb`: the AVR MCU, the board, its firmware) and the OPL3 (`hdl/opl3`). |
 | `fw/rp2040/` | The RP2040 firmware. |
 | `sim/` | The Verilator test benches. |
 | `build/`, `board/` | The Vivado build scripts and the pin and timing constraints. |
@@ -338,6 +343,21 @@ and capacitors make of it. Both MCUs run the same program on the same input;
 they differ only in when they start (U2 7.3 ms after U1), which gives the
 board its wide, slightly drifting stereo. A MIDI byte sounds 20 ms after it
 reaches the card.
+
+**What is the OPL3 persona?**
+
+A Yamaha YMF262 (OPL3), the FM synthesizer of the Sound Blaster Pro 2 and
+Sound Blaster 16, as a General MIDI synth. The chip is Greg Taylor's
+reverse-engineered [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga),
+built to match the chip's arithmetic bit for bit, running at 48 kHz instead
+of the chip's 49.7 kHz. The firmware turns MIDI into register writes with the
+[DMXOPL](https://github.com/sneakernets/DMXOPL) instruments (the DMX
+GENMIDI format Doom used, remade for the OPL3's waveforms): 18 two-operator
+voices, many instruments doubled for a fuller sound, and when a passage
+needs more voices the doubles thin out before notes are cut. Pan is left,
+centre or right, as the chip has it. It is the "Sound Blaster FM music"
+sound, not a model of any one card's MIDI driver. `hdl/opl3/README.md` has
+the details.
 
 **What is the GS2K persona?**
 
@@ -479,6 +499,20 @@ GPL-2.0-or-later.
 
     Copyright (C) 2021, 2024 nukeykt
     Copyright (C) 2024-2026 J.C. Moyer
+
+The OPL3 persona's chip, in `hdl/opl3/vendor`, is OPL3 FPGA by Greg Taylor,
+under the GNU Lesser General Public License, version 3 or any later version
+([hdl/opl3/vendor/COPYING.LESSER](hdl/opl3/vendor/COPYING.LESSER);
+[hdl/opl3/README.md](hdl/opl3/README.md) lists the files and the one
+change). The LGPL-3.0 does not combine with code that is GPL-2.0 only; the
+rest of the project is GPL-2.0-or-later, so the bitstream that contains the
+OPL3 (`bb_card.bit`, shared with the BeepBlaster personas) is distributed
+under the GNU General Public License, version 3 or later.
+
+    Copyright (C) 2014 Greg Taylor
+
+Its instruments, `fw/rp2040/core/opl3_bank.h`, are DMXOPL, under the MIT
+License; the file carries the notice.
 
 The GS2K effects data and some of its voice-control rules derive from
 S-MU2000, which is under the BSD 3-Clause License.

@@ -36,7 +36,7 @@ from rl_mkflash import read_bit   # the same header stripping the image was buil
 MAGIC = 0x4C464C52          # "RLFL"
 MANIFEST_OFF = 0x020000
 PERSONA_BYTES = 80          # flash_layout.c stride, not the 76 bytes of fields
-MAX_PERSONAS, MAX_IMAGES = 7, 4
+MAX_PERSONAS, MAX_IMAGES = 8, 4
 CODEC_NAME = {0: 'stored', 1: 'deflate', 2: 'lz4'}
 
 # (name, offset, slot) of the v8 map; keep in step with tools/rl_mkflash.py
@@ -127,8 +127,8 @@ def main():
         print(line)
     else:
         print("version block: absent")
-    if ver not in (4, 5, 6):
-        bad(f"version {ver}, firmware expects 4, 5 or 6")
+    if ver not in (4, 5, 6, 7):
+        bad(f"version {ver}, firmware expects 4 to 7")
     if not 1 <= n <= MAX_PERSONAS:
         sys.exit(f"n_personas {n} out of range")
 
@@ -172,8 +172,8 @@ def main():
         if codec == 0 and raw_bytes not in (0, bit_bytes):
             bad(f"persona {p}: stored codec but raw_bytes={raw_bytes}")
         got = stored
-        # BB_BTS and BB_Beep are one bitstream: --bit bb=... checks both
-        if name in ('BB_Beep', 'BB_BTS') and 'bb' in originals and name not in originals:
+        # BB_BTS, BB_Beep and OPL3 are one bitstream: --bit bb=... checks all three
+        if name in ('BB_Beep', 'BB_BTS', 'OPL3') and 'bb' in originals and name not in originals:
             originals[name] = originals['bb']
         if name in originals:
             if got == originals[name]:

@@ -6,7 +6,7 @@
 // The manifest (written by tools/rl_mkflash.py at RL_FLASH_MANIFEST_OFF)
 // carries the actual offsets and lengths so firmware and flash image can't
 // drift apart. Layout (little endian):
-//   0x00 magic "RLFL"    0x04 version 4, 5 or 6    0x08 u32 n_personas (1..7)
+//   0x00 magic "RLFL"    0x04 version 4..7    0x08 u32 n_personas (1..8)
 //   0x0C persona[n] of 80 bytes:
 //        char name[8] (NUL-padded),
 //        u32 bit_off, u32 bit_bytes, u32 n_images,
@@ -14,9 +14,9 @@
 //        u32 sel_hw, u16 sel_val, u8 telem_fmt,
 //        u8 codec (0x4B), u32 raw_bytes (0x4C)
 //
-// Versions 4, 5 and 6 share this record layout; tools/rl_mkflash.py writes 6.
-// Version 6 has room for seven records and keeps its RLPH table at
-// RL_PUSH_TBL_OFF_V6 (the records run past RL_PUSH_TBL_OFF). Any other
+// Versions 4 to 7 share this record layout; tools/rl_mkflash.py writes 7.
+// Version 6 has room for seven records, version 7 for eight; both keep the
+// RLPH table at RL_PUSH_TBL_OFF_V6 (the records run past RL_PUSH_TBL_OFF). Any other
 // version is refused here, so a firmware and image mismatch fails at load
 // instead of pushing the wrong bytes at the FPGA. bit_bytes is the byte count
 // stored in flash.
@@ -40,7 +40,7 @@ int rl_manifest_load(void)
     uint8_t buf[12 + RL_MAX_PERSONAS * PERSONA_BYTES];
     hal_flash_read(RL_FLASH_MANIFEST_OFF, buf, sizeof buf);
     uint32_t ver = rd32(buf + 4);
-    if (rd32(buf) != MANIFEST_MAGIC || (ver != 4 && ver != 5 && ver != 6))
+    if (rd32(buf) != MANIFEST_MAGIC || (ver < 4 || ver > 7))
         return -1;
     n_personas = (int)rd32(buf + 8);
     if (n_personas < 1 || n_personas > RL_MAX_PERSONAS) {
@@ -81,7 +81,7 @@ int rl_manifest_load(void)
      * short-changed leaves push_hash at 0, which persona.c reads as "this image
      * predates the table, skip the check" — an older image must still boot. */
     uint8_t tb[8 + RL_MAX_PERSONAS * 8];
-    hal_flash_read(ver == 6 ? RL_PUSH_TBL_OFF_V6 : RL_PUSH_TBL_OFF, tb, sizeof tb);
+    hal_flash_read(ver >= 6 ? RL_PUSH_TBL_OFF_V6 : RL_PUSH_TBL_OFF, tb, sizeof tb);
     if (rd32(tb) == RL_PUSH_TBL_MAGIC) {
         uint32_t cnt = rd32(tb + 4);
         if (cnt > (uint32_t)RL_MAX_PERSONAS) cnt = RL_MAX_PERSONAS;

@@ -11,6 +11,7 @@
 //   RUNNING gs2k  amber
 //   RUNNING BB_BTS  yellow, double blink
 //   RUNNING BB_Beep rose (light pink), double blink
+//   RUNNING OPL3    sky blue, double blink
 //   RUNNING other white          persona with an unrecognized manifest name
 //   ERROR         red, steady    config failure, telemetry loss, link errors
 //   HW_MISMATCH   red, 2 Hz      image built for a newer board revision
@@ -55,6 +56,7 @@ static int      have_baseline;
 #define BB_NBITS    10
 #define BB_UNIT_MS  100
 #define LED_ROSE    60,  5, 12   // BB_Beep (PROVISIONAL: red + a little green/blue, lighter than purple)
+#define LED_SKY      6, 20, 60   // OPL3    (PROVISIONAL: lighter than the MT-32's blue; check on the card)
 
 // Bring-up blink: dimmer than the error red on purpose, so a card that is
 // merely working never reads as alarming, and so the two red states differ in
@@ -90,6 +92,8 @@ static void show(void)
         // MIDI traffic flashes them like the other personas.
         case STATUS_PERSONA_BB_BEEP: hal_led_pattern_midi(LED_ROSE, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
         case STATUS_PERSONA_BB_BTS:  hal_led_pattern_midi(LED_YELLOW, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
+        // OPL3 shares the BeepBlaster's bitstream and its rhythm
+        case STATUS_PERSONA_OPL3:    hal_led_pattern_midi(LED_SKY, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
         // WHITE is now genuinely "persona I do not know about": mk2 shipped
         // as index 3 and fell through to it, because the colour was reserved
         // in the palette but never given a case.
