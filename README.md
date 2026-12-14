@@ -66,11 +66,11 @@ BeepBlaster needs nothing: its firmware is part of the release.
 | `sc55mk1` | Roland SC-55 mk1 (v1.21 firmware) | H8/532 CPU + PCM engine |
 | `sc55mk2` | Roland SC-55 mk2 (v1.01 firmware) | H8/532 CPU + PCM engine + sub-MCU |
 | `gs2k` | GS2K: own GM/GS synth on the Yamaha MU2000 (v2.01) sample set | sample engine + reverb/chorus DSP, voice control on the RP2040, 48 kHz |
-| `bblaster` | BeepBlaster 2.0, BeepBlaster mode (jumper 1-2) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
-| `bbtable` | BeepBlaster 2.0, Beeptable mode (jumper 2-3) | as `bblaster`, the other jumper setting |
+| `BB_BTS` | BeepBlaster 2.0, Beeptable mode (jumper 2-3) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
+| `BB_Beep` | BeepBlaster 2.0, BeepBlaster mode (jumper 1-2) | as `BB_BTS`, the other jumper setting |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2, amber GS2K, pink BeepBlaster, lime Beeptable. It
+mk1, purple SC-55 mk2, amber GS2K, yellow BB_BTS, light pink BB_Beep. It
 breathes slowly when idle and lights with each MIDI message.
 
 ## Getting started
@@ -128,7 +128,7 @@ uploads and settings go through PICOBOOT.
 ## Using the board
 
 Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k
-→ bblaster → bbtable),
+→ BB_BTS → BB_Beep),
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
@@ -140,7 +140,7 @@ machine the card sits in, over the MPU-401 port (default 330, or give the
 base in hex as a second argument).
 
     ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-                          bblaster, bbtable
+                          BB_BTS, BB_Beep
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
@@ -166,8 +166,8 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
-| `RollinLlama_bblaster.mid` | `bblaster` (BeepBlaster mode) | pink |
-| `RollinLlama_bbtable.mid` | `bbtable` (Beeptable mode) | lime |
+| `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | yellow |
+| `RollinLlama_BB_Beep.mid` | `BB_Beep` (BeepBlaster mode) | light pink |
 
 The choice is remembered across power cycles, as with the button.
 
@@ -331,7 +331,7 @@ The [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0)
 is a Wave Blaster board with two ATmega328P that play General MIDI with a
 small wavetable synth (based on Daniel Lehenbauer's arduino-midi-sound-module),
 each MCU driving one channel through PWM pins and a resistor network. Its
-jumper selects BeepBlaster mode (`bblaster`) or Beeptable mode (`bbtable`).
+jumper selects Beeptable mode (`BB_BTS`) or BeepBlaster mode (`BB_Beep`).
 The card runs the BeepBlaster's own firmware on two AVR models, cycle for
 cycle, and turns their PWM duty into the line output the board's resistors
 and capacitors make of it. Both MCUs run the same program on the same input;

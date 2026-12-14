@@ -63,8 +63,8 @@ lockstep: obj_mcu/tb_mcu bb_fw.mem bb_fw.hex phrase.ev stress1.ev stress2.ev
 	./obj_mcu/tb_mcu stress2.ev 80000000 0x06 | tail -1 | tee lock.log; grep -q PASS lock.log
 
 listen: obj_core/tb_core bb_fw.mem phrase.ev
-	./obj_core/tb_core phrase.ev 7.5 1 && python3 check_core.py bb_bblaster.wav
-	./obj_core/tb_core phrase.ev 7.5 0 && python3 check_core.py bb_bbtable.wav
+	./obj_core/tb_core phrase.ev 7.5 1 && python3 check_core.py bb_BB_Beep.wav
+	./obj_core/tb_core phrase.ev 7.5 0 && python3 check_core.py bb_BB_BTS.wav
 
 clean:
 	rm -rf obj_core obj_mcu build_core.log build_mcu.log lock.log bb_fw.mem bb_fw.hex *.ev out.raw steps1.bin steps2.bin bb_*.wav

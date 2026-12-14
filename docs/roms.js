@@ -16,8 +16,8 @@ export const PERSONAS = [
 // Personas with nothing to upload: the BeepBlaster 2.0 runs its own firmware,
 // which is in the bitstream. They only get a switch button.
 export const ENGINE_PERSONAS = [
-  { id: 'bblaster', label: 'BeepBlaster', version: '2.0, BeepBlaster mode' },
-  { id: 'bbtable',  label: 'Beeptable',   version: '2.0, Beeptable mode' },
+  { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0, Beeptable mode' },
+  { id: 'BB_Beep', label: 'BB_Beep', version: 'BeepBlaster 2.0, BeepBlaster mode' },
 ];
 
 export const REFERENCE_ROMS = [

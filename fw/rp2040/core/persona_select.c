@@ -6,7 +6,7 @@
 //
 // The cycle is keyed on manifest names, not indices, so its order holds
 // whatever the manifest record order: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-// bblaster, bbtable, then any unrecognized names in manifest order. An image with fewer
+// BB_BTS, BB_Beep, then any unrecognized names in manifest order. An image with fewer
 // personas yields a shorter cycle.
 // =============================================================================
 #include "persona_select.h"
@@ -17,10 +17,10 @@
 // Keep in step with status.h's STATUS_PERSONA_*: the LED table is keyed on
 // these same numbers.
 static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k",
-                                          "bblaster", "bbtable" };
+                                          "BB_BTS", "BB_Beep" };
 static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1,
                                   PSEL_KIND_MK2, PSEL_KIND_GS2K,
-                                  PSEL_KIND_BBLASTER, PSEL_KIND_BBTABLE };
+                                  PSEL_KIND_BB_BTS, PSEL_KIND_BB_BEEP };
 
 static int cycle[RL_MAX_PERSONAS];     // manifest indices in cycle order
 static int n_cycle;
@@ -34,10 +34,13 @@ static char    st_name[9];
 static uint8_t  btn_stable, btn_raw_last;
 static uint32_t btn_raw_since;
 
+// Names match whatever their case: ROLLIN.COM sends them lowercased, and
+// BB_BTS / BB_Beep are mixed case in the manifest.
+static char lc(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
 static int name_eq(const char *name, const char *want)
 {
     for (int i = 0; i < 9; i++) {
-        if (name[i] != want[i]) return 0;
+        if (lc(name[i]) != lc(want[i])) return 0;
         if (name[i] == 0)       return 1;
     }
     return 0;

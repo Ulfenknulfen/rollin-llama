@@ -275,25 +275,28 @@ int main(void)
 
     // ---- seven personas (manifest v6): the BeepBlaster pair cycles after gs2k
     {
-        const char *seven[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "bblaster", "bbtable" };
+        const char *seven[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "BB_BTS", "BB_Beep" };
         make_manifest(seven, 7);
         eq("v6-count", psel_init(), 7);
-        eq("v6-kind-bblaster", psel_kind(5), PSEL_KIND_BBLASTER);
-        eq("v6-kind-bbtable", psel_kind(6), PSEL_KIND_BBTABLE);
+        eq("v6-kind-BB_BTS", psel_kind(5), PSEL_KIND_BB_BTS);
+        eq("v6-kind-BB_Beep", psel_kind(6), PSEL_KIND_BB_BEEP);
         for (int k = 0; k < 4; k++) psel_advance();
         eq("v6-cycle-gs2k", psel_current(), 4);
-        eq("v6-cycle-bblaster", psel_advance(), 5);
-        eq("v6-cycle-bbtable", psel_advance(), 6);
+        eq("v6-cycle-BB_BTS", psel_advance(), 5);
+        eq("v6-cycle-BB_Beep", psel_advance(), 6);
         eq("v6-cycle-wraps", psel_advance(), 0);
-        uint8_t b[16]; int n = rl_syx(b, 0x01, "bbtable");
+        uint8_t b[16]; int n = rl_syx(b, 0x01, "BB_Beep");
         psel_sysex_filter(b, (uint16_t)n);
-        eq("v6-syx-bbtable", psel_take_pending(), 6);
+        eq("v6-syx-BB_Beep", psel_take_pending(), 6);
+        n = rl_syx(b, 0x01, "bb_bts");                 // ROLLIN.COM sends names lowercased
+        psel_sysex_filter(b, (uint16_t)n);
+        eq("v6-syx-lowercase", psel_take_pending(), 5);
         // the v6 RLPH table sits behind RLFT: its entries reach the records
         uint8_t *tb = flash_img + RL_PUSH_TBL_OFF_V6;
         put32(tb, RL_PUSH_TBL_MAGIC); put32(tb + 4, 7);
         for (int p = 0; p < 7; p++) { put32(tb + 8 + 8 * p, 0x1000u + (uint32_t)p); put32(tb + 12 + 8 * p, 0); }
         rl_manifest_load();
-        eq("v6-rlph-bbtable", (int)rl_manifest_persona(6)->push_hash, 0x1006);
+        eq("v6-rlph-BB_Beep", (int)rl_manifest_persona(6)->push_hash, 0x1006);
         eq("v6-rlph-mt32", (int)rl_manifest_persona(0)->push_hash, 0x1000);
     }
 

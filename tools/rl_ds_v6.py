@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Eivind Bøhler
 """rl_ds_v6.py: turn the manifest-v5 data sector (five personas) into the v6
-one (seven: + bblaster, bbtable) WITHOUT the ROMs.
+one (seven: + BB_BTS, BB_Beep) WITHOUT the ROMs.
 
 The data sector (build/v8-data-sector.hex) is what tools/rl_mkflash.py
 --data-sector builds the release UF2s from; `make release` rewrites it from
@@ -10,9 +10,9 @@ the canonical ROMs. Adding the BeepBlaster personas changes it, and every
 value it needs can be had from the v5 sector alone:
 
   - the five old records and their RLPH, RLSH and RLFT entries stay as they
-    are; so does their RLRM entry, because bblaster and bbtable add nothing
+    are; so does their RLRM entry, because BB_BTS and BB_Beep add nothing
     to the cold fill (no PSRAM data: rl_mkflash.py resident_map, persona.c);
-  - bblaster and bbtable push nothing (RLPH 0, RLFT none), sit at PSRAM base
+  - BB_BTS and BB_Beep push nothing (RLPH 0, RLFT none), sit at PSRAM base
     0 with extent 0, and their warm and solo fills are base writes only;
   - their cold-fill hash is the hash of the old fill followed by one base
     write. The fill's own hash is not stored, but gs2k's cold hash is that
@@ -99,7 +99,7 @@ def convert(src, dst):
     out = bytearray(b'\xFF' * 0x1000)
     out[0:12] = struct.pack('<III', M.MAGIC, 6, 7)
     out[12:12 + 5 * 80] = sec[12:12 + 5 * 80]
-    for i, (name, selv) in enumerate((('bblaster', M.SEL_BBLASTER), ('bbtable', M.SEL_BBTABLE))):
+    for i, (name, selv) in enumerate((('BB_BTS', M.SEL_BB_BTS), ('BB_Beep', M.SEL_BB_BEEP))):
         b = name.encode().ljust(8, b'\0') + struct.pack('<III', M.BB_BIT_OFF, 0, 0) + b'\0' * 48
         b += struct.pack('<IHBB', M.SEL_REG_HW, selv, M.FMT_BB, M.CODEC_STORED) + struct.pack('<I', 0)
         assert len(b) == 80
@@ -122,7 +122,7 @@ def convert(src, dst):
     img = bytearray(b'\xFF' * (M.MANIFEST_OFF + 0x1000))
     img[M.MANIFEST_OFF:] = out
     M.write_data_sector(dst, img)
-    print(f"bblaster/bbtable: cold {cold:016x} warm {warm:016x} solo {solo_bb:016x}")
+    print(f"BB_BTS/BB_Beep: cold {cold:016x} warm {warm:016x} solo {solo_bb:016x}")
 
 
 def selftest():
@@ -136,7 +136,7 @@ def selftest():
             ('sc55mk1', [im(0x20000, 0x6000, 0), im(0x30000, 0x1000, M.ROM1_WINDOW_HW)], M.SEL_REG_HW),
             ('sc55mk2', [im(0x40000, 0x5000, 0), im(0x50000, 0x1000, M.ROM1_WINDOW_HW), im(0x58000, 0x200, M.ROMSM_WINDOW_HW)], M.SEL_REG_HW),
             ('gs2k', [im(0x60000, 0x9000, 0)], M.SEL_HW_GS2K)]
-    seven = five + [('bblaster', [], M.SEL_REG_HW), ('bbtable', [], M.SEL_REG_HW)]
+    seven = five + [('BB_BTS', [], M.SEL_REG_HW), ('BB_Beep', [], M.SEL_REG_HW)]
     r5, r7 = M.resident_map(five, img), M.resident_map(seven, img)
     assert r5 == r7[:5], "the BeepBlaster records changed an old persona's entry"
     s7 = M.solo_hashes(seven, r7, img)
@@ -146,7 +146,7 @@ def selftest():
     cold, warm, solo = bb_hashes(recs, bases, r5[4][2], r5[4][0])
     assert (r7[5][0], r7[5][1], r7[5][2], r7[5][3]) == (0, 0, cold, warm), (r7[5], cold, warm)
     assert r7[6] == r7[5] and s7[5] == s7[6] == solo, (s7[5:], solo)
-    print("selftest: derived bblaster/bbtable hashes match rl_mkflash, old entries unchanged")
+    print("selftest: derived BB_BTS/BB_Beep hashes match rl_mkflash, old entries unchanged")
 
 
 if __name__ == '__main__':

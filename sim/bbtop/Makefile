@@ -5,7 +5,7 @@
 # audio path, rl_uart), booted in each mode and played a short MIDI phrase
 # over the service UART. See tb_rl_top_bb.sv for the checks.
 #
-#   make run     both modes (bblaster, then bbtable)
+#   make run     both modes (BB_BTS, then BB_Beep)
 #   make record  the same without the hash check, printing the hashes
 #   make clean
 #

@@ -243,7 +243,7 @@ int main(void)
     // emulator smokes: skip straight to the USB loop). Boot restores
     // settings.last_persona if the manifest still has it, else the first
     // cycle entry. The button cycles in persona_select.c's order (mt32,
-    // cm32l, sc55mk1, sc55mk2, gs2k, bblaster, bbtable, then unknown names in manifest order),
+    // cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, BB_Beep, then unknown names in manifest order),
     // and the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank

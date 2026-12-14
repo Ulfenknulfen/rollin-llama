@@ -88,11 +88,11 @@ int main(void)
     status_persona_running(STATUS_PERSONA_MK2);
     steady("mk2-purple", 40, 0, 16, STATUS_RUNNING);
 
-    status_persona_running(STATUS_PERSONA_BBLASTER);
-    steady("bblaster-pink", 60, 0, 40, STATUS_RUNNING);
+    status_persona_running(STATUS_PERSONA_BB_BEEP);
+    steady("BB_Beep-rose", 60, 5, 12, STATUS_RUNNING);
 
-    status_persona_running(STATUS_PERSONA_BBTABLE);
-    steady("bbtable-lime", 24, 16, 0, STATUS_RUNNING);
+    status_persona_running(STATUS_PERSONA_BB_BTS);
+    steady("BB_BTS-yellow", 36, 16, 0, STATUS_RUNNING);
 
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 60, 16, 40, STATUS_RUNNING);

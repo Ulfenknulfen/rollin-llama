@@ -139,7 +139,7 @@ static int wait_boot_telemetry(uint8_t fmt, uint32_t timeout_ms)
 //   0x33/0x34 mt32/cm32l, 0x35/0x36 instrumented: signon_sticky, [4] bit 1
 //   0x51/0x52 sc55mk1/mk2, 0x53/0x54 instrumented: RX-enable latch, [37] bit 1
 //   0x60/0x61 gs2k: [37] bit 1, equal to boot_done (no synth firmware)
-//   0x70 bblaster/bbtable: [37] bit 1, both BeepBlaster MCUs up and settled
+//   0x70 BB_BTS/BB_Beep: [37] bit 1, both BeepBlaster MCUs up and settled
 // Any other format counts as ready at once (boot_done is its only signal).
 static int wait_fw_ready(uint8_t fmt, uint32_t timeout_ms)
 {
@@ -341,7 +341,7 @@ persona_status_t persona_boot(const rl_persona_t *p)
         if (mode == FILL_FULL) {
             for (int q = 0; q < rl_manifest_count(); q++) {
                 const rl_persona_t *pq = rl_manifest_persona(q);
-                // a persona with no PSRAM data (bblaster, bbtable: their
+                // a persona with no PSRAM data (BB_BTS, BB_Beep: their
                 // firmware is in the bitstream) adds nothing to the fill,
                 // not even its base write (rl_mkflash.py resident_map)
                 if (!has_psram(pq)) continue;

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Eivind Bøhler
-# build_bb.tcl — Rollin' Llama CARD bitstream, bblaster + bbtable personas
+# build_bb.tcl — Rollin' Llama CARD bitstream, BB_BTS + BB_Beep personas
 # (rl_top_bb: the BeepBlaster 2.0, hdl/bb). One bitstream for both: the
 # select register picks the mode.
 # XC7S50-2CSGA324, production pinout (board/rl_sc55_common.xdc).

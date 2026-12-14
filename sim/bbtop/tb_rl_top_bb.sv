@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Eivind Bøhler
 `timescale 1ns/1ps
 // =============================================================================
-// tb_rl_top_bb.sv: card-top gate, bblaster / bbtable personas (rl_top_bb).
+// tb_rl_top_bb.sv: card-top gate, BB_BTS / BB_Beep personas (rl_top_bb).
 //
 // rl_top_bb at the pins. The bulk BFM pushes a few halfwords through the
 // PSRAM write path (the cold-fill path every top must carry), writes the
-// select register (+mode=1 bblaster, 0 bbtable) and sends DONE. After
+// select register (+mode=1 BB_Beep, 0 BB_BTS) and sends DONE. After
 // boot_done a short MIDI phrase goes in over the service UART pins at the
 // RP2040's pacing (325 us per byte, 4.096 Mbaud), as the firmware's MIDI
 // drain sends it.
@@ -157,7 +157,7 @@ module tb_rl_top_bb #(
         push_hw(24'hFFFF06, mode[15:0]);                    // select register: the mode jumper
         frame_start(8'h5A, 24'h0); frame_end();
         wait (dut.boot_done);
-        $display("[%0t] boot_done, mode %0d (%s)", $time, mode, mode ? "bblaster" : "bbtable");
+        $display("[%0t] boot_done, mode %0d (%s)", $time, mode, mode ? "BB_Beep" : "BB_BTS");
         wait (dut.bb_ready);
         $display("[%0t] ready", $time);
         foreach (phrase[k]) begin uart_send(phrase[k]); #(325_000.0 - 10 * UBIT_NS); end

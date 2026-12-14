@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Eivind Bøhler
 // =============================================================================
-// rl_top_bb.sv: Rollin' Llama card top for the bblaster and bbtable personas,
+// rl_top_bb.sv: Rollin' Llama card top for the BB_BTS and BB_Beep personas,
 // the BeepBlaster 2.0 (hdl/bb/bb_core.sv). Both personas are this bitstream:
 // the select register picks the board's mode jumper, sel[0] = 1 BeepBlaster
-// mode (bblaster), 0 Beeptable mode (bbtable).
+// mode (BB_Beep), 0 Beeptable mode (BB_BTS).
 // =============================================================================
 // The shell is rl_top_gs2k's: rl_clkgen (40.96 system / 24.576 audio),
 // rl_bulk_rx, the rl_psram_bridge (write side only: the BeepBlaster keeps
