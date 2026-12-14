@@ -9,8 +9,8 @@
 //   RUNNING cm32l cyan
 //   RUNNING sc55mk1  green
 //   RUNNING gs2k  amber
-//   RUNNING BB_BTS  yellow, blinking 1 Hz
-//   RUNNING BB_Beep rose (light pink), blinking 1 Hz
+//   RUNNING BB_BTS  yellow, double blink
+//   RUNNING BB_Beep rose (light pink), double blink
 //   RUNNING other white          persona with an unrecognized manifest name
 //   ERROR         red, steady    config failure, telemetry loss, link errors
 //   HW_MISMATCH   red, 2 Hz      image built for a newer board revision
@@ -49,7 +49,11 @@ static int      have_baseline;
 #define LED_PURPLE  40,  0, 16   // reserved for the SC-55 mk2 persona
 #define LED_AMBER   60, 10,  0   // gs2k (PROVISIONAL: the red+green mix reads as two dies without a diffuser)
 #define LED_YELLOW  36, 16,  0   // BB_BTS  (PROVISIONAL: check on the card)
-#define LED_BB_HZ   1            // BeepBlaster personas: slow blink
+// BeepBlaster personas: double blink, 100 ms units, MSB first:
+// on 2, off 1, on 2, off 5 = one second per cycle.
+#define BB_BITS     0x360ull             // 1101100000
+#define BB_NBITS    10
+#define BB_UNIT_MS  100
 #define LED_ROSE    60,  5, 12   // BB_Beep (PROVISIONAL: red + a little green/blue, lighter than purple)
 
 // Bring-up blink: dimmer than the error red on purpose, so a card that is
@@ -81,11 +85,10 @@ static void show(void)
         case STATUS_PERSONA_CM32L: hal_led(LED_CYAN);  break;
         case STATUS_PERSONA_MK2:   hal_led(LED_PURPLE); break;
         case STATUS_PERSONA_GS2K:  hal_led(LED_AMBER); break;
-        // The BeepBlaster personas blink slowly: a steady red+green mix reads
-        // like gs2k amber on this LED, and 1 Hz is apart from the 2 Hz
-        // hardware-mismatch red and the 16 Hz bring-up blink.
-        case STATUS_PERSONA_BB_BEEP: hal_led_blink(LED_ROSE, LED_BB_HZ); break;
-        case STATUS_PERSONA_BB_BTS:  hal_led_blink(LED_YELLOW, LED_BB_HZ); break;
+        // The BeepBlaster personas double-blink: a steady red+green mix reads
+        // like gs2k amber on this LED, and no other state uses this rhythm.
+        case STATUS_PERSONA_BB_BEEP: hal_led_pattern(LED_ROSE, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
+        case STATUS_PERSONA_BB_BTS:  hal_led_pattern(LED_YELLOW, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
         // WHITE is now genuinely "persona I do not know about": mk2 shipped
         // as index 3 and fell through to it, because the colour was reserved
         // in the palette but never given a case.

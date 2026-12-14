@@ -89,10 +89,12 @@ int main(void)
     steady("mk2-purple", 40, 0, 16, STATUS_RUNNING);
 
     status_persona_running(STATUS_PERSONA_BB_BEEP);
-    blink("BB_Beep-rose-blinks", 60, 5, 12, 1, STATUS_RUNNING);
+    expect("BB_Beep-rose-double", 60, 5, 12, 2, 0, STATUS_RUNNING);
+    if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL bb-pattern\n"); failures++; }
 
     status_persona_running(STATUS_PERSONA_BB_BTS);
-    blink("BB_BTS-yellow-blinks", 36, 16, 0, 1, STATUS_RUNNING);
+    expect("BB_BTS-yellow-double", 36, 16, 0, 2, 0, STATUS_RUNNING);
+    if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL bb-pattern\n"); failures++; }
 
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 60, 16, 40, STATUS_RUNNING);
