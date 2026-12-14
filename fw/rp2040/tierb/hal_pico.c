@@ -647,22 +647,46 @@ uint32_t hal_flash_jedec_id(void)
     return ((uint32_t)rx[1] << 16) | ((uint32_t)rx[2] << 8) | rx[3];
 }
 
-// Settings sector write: erase + program one 4 KB sector. XIP is unusable
-// meanwhile, and core 1 runs TinyUSB from flash, so flash_safe_execute
-// parks core 1 (it registered multicore_lockout_victim_init) and masks
-// interrupts on this core for the ~50 ms an erase takes — the link DMA
-// ring keeps filling on its own and is drained afterwards.
+// Settings sector writes. XIP is unusable during an erase or a program, and
+// core 1 runs TinyUSB from flash, so flash_safe_execute parks core 1 (it
+// registered multicore_lockout_victim_init) and masks interrupts on this
+// core: ~50 ms for an erase + program of the sector, about 1 ms for one
+// page. The link DMA ring keeps filling on its own and is drained
+// afterwards. Before usb_core1_start (settings_compact at power-up) core 1
+// is still in the bootrom's launch wait and flash_safe_execute refuses with
+// PICO_ERROR_NOT_PERMITTED; masked interrupts alone are safe there, as in
+// upper_session_.
 static void flash_sector_op(void *p)
 {
     uint32_t *a = (uint32_t *)p;
     flash_range_erase(a[0], 4096);
     flash_range_program(a[0], (const uint8_t *)a[1], 4096);
 }
+static void flash_page_op(void *p)
+{
+    uint32_t *a = (uint32_t *)p;
+    flash_range_program(a[0], (const uint8_t *)a[1], FLASH_PAGE_SIZE);
+}
+static int flash_safe(void (*op)(void *), uint32_t *arg)
+{
+    if (multicore_lockout_victim_is_initialized(1))
+        return flash_safe_execute(op, arg, 2000) == PICO_OK ? 0 : -1;
+    uint32_t irq = save_and_disable_interrupts();
+    op(arg);
+    restore_interrupts(irq);
+    return 0;
+}
 int hal_flash_write_sector(uint32_t off, const uint8_t *buf)
 {
     if (off & 0xFFF) return -1;
     uint32_t arg[2] = { off, (uint32_t)buf };
-    return flash_safe_execute(flash_sector_op, arg, 2000) == PICO_OK ? 0 : -1;
+    return flash_safe(flash_sector_op, arg);
+}
+int hal_flash_program_page(uint32_t off, const uint8_t *buf)
+{
+    if (off & (FLASH_PAGE_SIZE - 1)) return -1;
+    uint32_t arg[2] = { off, (uint32_t)buf };
+    return flash_safe(flash_page_op, arg);
 }
 
 // ---- audio path -------------------------------------------------------------

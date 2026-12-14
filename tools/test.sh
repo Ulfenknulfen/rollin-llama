@@ -192,6 +192,8 @@ T fw-build quick "$FW" "" \
 T fw-rp2040js quick "$FW cmd:node cmd:npm" "" \
     "cmake -S fw/rp2040/tierb -B build/test/fw-rp2040js -DCMAKE_BUILD_TYPE=Release && cmake --build build/test/fw-rp2040js -j 8 && cd sim/rp2040js && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && node bulk_smoke.mjs ../../build/test/fw-rp2040js/rl_bulk_test.uf2" \
     "the bulk-link test firmware in the rp2040js emulator"
+T flasher-settings quick "cmd:make cmd:cc cmd:node" "" "make -C sim/rp2040 unitsettingsjs" \
+    "the web flasher's settings decoder on the firmware's settings-log sector images"
 T flasher-stubs quick "cmd:make cmd:arm-none-eabi-gcc cmd:cc cmd:xxd" "" "make -C docs/stub check" \
     "the web flasher's RP2040 stubs link, and the hash stub matches its formula"
 T mt32-hdl quick "$VL cmd:python3" "" \
