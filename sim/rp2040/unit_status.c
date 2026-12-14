@@ -89,10 +89,10 @@ int main(void)
     steady("mk2-purple", 40, 0, 16, STATUS_RUNNING);
 
     status_persona_running(STATUS_PERSONA_BB_BEEP);
-    steady("BB_Beep-rose", 60, 5, 12, STATUS_RUNNING);
+    blink("BB_Beep-rose-blinks", 60, 5, 12, 1, STATUS_RUNNING);
 
     status_persona_running(STATUS_PERSONA_BB_BTS);
-    steady("BB_BTS-orange", 60, 6, 0, STATUS_RUNNING);
+    blink("BB_BTS-yellow-blinks", 36, 16, 0, 1, STATUS_RUNNING);
 
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 60, 16, 40, STATUS_RUNNING);
