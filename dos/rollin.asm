@@ -5,8 +5,9 @@
 ;
 ;   ROLLIN <mode> [port]
 ;   ROLLIN /V<n>  [port]
-;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | bb_bts | bb_beep
-;           (any case; sent as the manifest spells it: BB_BTS, BB_Beep)
+;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | BB_Beep
+;           (any case: the name is sent lowercased, the card matches it either way)
+;           (as named in the manifest)
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
 ;     port: MPU-401 base in hex, default 330
 ;
@@ -84,9 +85,6 @@ start:
         cmp     byte [vmode], 0
         jne     .ok             ; volume: no name to validate
         ; ---- validate the persona name against the known set ----
-        ; The typed name is lowercased; the table holds each name as the
-        ; manifest spells it (the firmware compares case-sensitively), so
-        ; compare case-insensitively and send the table's spelling.
         mov     si, names
 .vloop: lodsb                   ; entry length, 0 = end of table
         or      al, al
@@ -96,21 +94,12 @@ start:
         cmp     cl, [namelen]
         jne     .vskip
         push    si
-        push    cx
         mov     di, namebuf
-.vcmp:  lodsb
-        call    lower
-        cmp     al, [di]
-        jne     .vne
-        inc     di
-        loop    .vcmp
-        pop     cx              ; match: copy the canonical spelling
+        repe    cmpsb
         pop     si
-        mov     di, namebuf
-        rep     movsb
-        jmp     .ok
-.vne:   pop     cx
-        pop     si
+        je      .ok
+        mov     cl, [si-1]      ; restore full length for the skip
+        xor     ch, ch
 .vskip: add     si, cx
         jmp     .vloop
 .ok:
@@ -355,8 +344,8 @@ names:      db 4, 'mt32'
             db 7, 'sc55mk1'
             db 7, 'sc55mk2'
             db 4, 'gs2k'
-            db 6, 'BB_BTS'          ; BeepBlaster personas (this fork)
-            db 7, 'BB_Beep'
+            db 6, 'bb_bts'          ; lowercase: the typed name is lowercased
+            db 7, 'bb_beep'         ; (the card matches names in any case)
             db 0
 
 msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
@@ -364,16 +353,15 @@ msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
             db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '             bb_bts, bb_beep', 0x0D, 0x0A
+            db '             BB_BTS, BB_Beep', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Example: ROLLIN cm32l', 0x0D, 0x0A
             db '         ROLLIN sc55mk1 300', 0x0D, 0x0A
-            db '         ROLLIN bb_beep', 0x0D, 0x0A
             db '         ROLLIN /V100', 0x0D, 0x0A, '$'
 msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '              bb_bts, bb_beep)', 0x0D, 0x0A, '$'
+            db '              BB_BTS, BB_Beep)', 0x0D, 0x0A, '$'
 msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
 msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'
 msg_nompu:  db 'MPU-401 not responding on that port', 0x0D, 0x0A, '$'
