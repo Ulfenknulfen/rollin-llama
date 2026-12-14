@@ -133,7 +133,7 @@ machine the card sits in, over the MPU-401 port (default 330, or give the
 base in hex as a second argument).
 
     ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-                          bb_bts, bb_beep (BeepBlaster; any case)
+                          bb_bts, bb_beep
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
