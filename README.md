@@ -132,7 +132,8 @@ volume and starts there on the next power-up.
 machine the card sits in, over the MPU-401 port (default 330, or give the
 base in hex as a second argument).
 
-    ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k
+    ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
+                          bb_bts, bb_beep (BeepBlaster; any case)
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
@@ -158,6 +159,8 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
+| `RollinLlama_BB_BTS.mid` | `BB_BTS` (BeepBlaster) | – |
+| `RollinLlama_BB_Beep.mid` | `BB_Beep` (BeepBlaster) | – |
 
 The choice is remembered across power cycles, as with the button.
 
