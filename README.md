@@ -166,8 +166,8 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
-| `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | yellow, double blink |
-| `RollinLlama_BB_Beep.mid` | `BB_Beep` (BeepBlaster mode) | light pink, double blink |
+| `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | green/orange, double blink |
+| `RollinLlama_BB_Beep.mid` | `BB_Beep` (BeepBlaster mode) | light purple, double blink |
 
 The choice is remembered across power cycles, as with the button.
 
