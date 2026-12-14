@@ -54,7 +54,11 @@ source $REPO/build/common/rom_check.tcl
 assert_rom_bram u_core/pd1_reg 8   ;# the firmware ROM (Vivado names its blocks after the read register pd1): 8 x RAMB36, initialised
 
 opt_design -directive ExploreArea
-place_design -directive AltSpreadLogic_high
+# Default placement, not AltSpreadLogic_high: spreading the logic over the
+# whole die touches more configuration frames, and the compressed bitstream
+# grew past the 1.5 MB slot with the OPL3 in it (1,601,568 bytes; Default
+# 1,174,115 bytes, WNS 0.621 ns, Vivado 2025.2).
+place_design -directive Default
 phys_opt_design
 route_design -directive AlternateCLBRouting
 phys_opt_design
