@@ -35,7 +35,7 @@ lo-fi wavetable board built from two ATmega328P, with its mode jumper as a
 switch: both MCUs run the BeepBlaster's own firmware on HDL models of the
 chips. The seventh, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
 era, playing General MIDI the way the Windows 9x Sound Blaster 16 FM driver
-did.
+did, or with the DMXOPL instruments at the flip of a switch.
 
 The Roland and MU2000 ROMs are not included. You supply ROM dumps from your
 own units through the web flasher; they never leave your browser. The
@@ -143,6 +143,13 @@ BB_BTS runs, the switch in the web flasher, `ROLLIN /B1` and `/B0`, or the
 two Beep mode files. It is not stored: after a power-up or a switch to
 another persona the BeepBlaster is back in BTS mode.
 
+The OPL3 starts with the instruments of the Windows 9x Sound Blaster 16 FM
+driver. Its second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL), is
+a switch the same way: a long press (1 s) on the button while OPL3 runs, the
+switch in the web flasher, `ROLLIN /D1` and `/D0`, or the two DMXOPL files.
+It switches live, without restarting the persona, and is not stored either:
+the OPL3 always starts with the Windows instruments.
+
 ## DOS utility: ROLLIN.COM
 
 `dos/ROLLIN.COM` switches the card's mode and sets its volume from the DOS
@@ -153,6 +160,8 @@ base in hex as a second argument).
                           BB_BTS, OPL3
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /B1            BB_BTS with Beep mode on (/B0: off)
+    ROLLIN /D1            OPL3 with the DMXOPL instruments (/D0: the
+                          Windows instruments)
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
 
@@ -181,9 +190,11 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_BB_Beep_on.mid` | `BB_BTS`, Beep mode on (BeepBlaster mode) | light purple, double blink |
 | `RollinLlama_BB_Beep_off.mid` | `BB_BTS`, Beep mode off (Beeptable mode) | green/orange, double blink |
 | `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
+| `RollinLlama_OPL3_DMX_on.mid` | `OPL3`, DMXOPL instruments | sky blue, double blink |
+| `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, Windows instruments | sky blue, double blink |
 
 The choice is remembered across power cycles, as with the button; Beep
-mode is not.
+mode and the DMXOPL bank are not.
 
 ## Releases
 
@@ -369,6 +380,12 @@ file sounds as it did in the Media Player of 1996, at the real card's pitch
 (the driver assumed 50 kHz, the card ran at 49.7 kHz, and the notes are
 computed to match). 18 two-operator voices, pan left, centre or right, no
 expression (CC 11) and a fixed two-semitone pitch bend, as in the original.
+The second bank is [DMXOPL](https://github.com/sneakernets/DMXOPL), a
+modern General MIDI set in the DMX GENMIDI format, played by its own driver:
+double-voice instruments, expression, a pitch-bend range (RPN 0). Its
+instruments do not fit the firmware next to the Windows ones, so they are a
+block in flash (0xF30000) that every release UF2 writes and the firmware
+checks before it uses them.
 `hdl/opl3/README.md` has the details.
 
 **What is the GS2K persona?**
@@ -528,6 +545,12 @@ of the "Windows OPL" synth of WinOPL3Driver, GPL-2.0-or-later.
 
     Copyright (C) 1994-1995 Apogee Software, Ltd. (the timbre format)
     Copyright (C) 2015-2016 Alexey Khokholov (Nuke.YKT)
+
+The OPL3's second bank, DMXOPL (`build/opl3-dmxopl.bin`, made by
+`tools/opl3_mkdmx.py` from its GENMIDI.op2), is under the MIT License; the
+block carries its notice.
+
+    Copyright (c) 2017 (DMXOPL, https://github.com/sneakernets/DMXOPL)
 
 The GS2K effects data and some of its voice-control rules derive from
 S-MU2000, which is under the BSD 3-Clause License.

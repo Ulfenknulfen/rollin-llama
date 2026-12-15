@@ -6,6 +6,7 @@
 ;   ROLLIN <mode> [port]
 ;   ROLLIN /V<n>  [port]
 ;   ROLLIN /B1 | /B0 [port]
+;   ROLLIN /D1 | /D0 [port]
 ;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | OPL3
 ;           (as named in the manifest, any case: the name is sent
 ;           lowercased, the card matches it either way; bb_beep still
@@ -13,6 +14,9 @@
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
 ;     /B1, /B0: the BeepBlaster's Beep mode (its mode jumper) on / off:
 ;           selects BB_BTS in that mode
+;     /D1, /D0: the OPL3's DMXOPL instruments on / off (off = the Windows
+;           9x SB16 FM driver's): selects the OPL3 with that bank; a
+;           running OPL3 switches live
 ;     port: MPU-401 base in hex, default 330
 ;
 ; Sends the card's vendor SysEx  F0 7D 'R' 'L' 01 <name> F7  (mode) or
@@ -173,6 +177,8 @@ start:
         call    lower
         cmp     al, 'b'
         je      .bsw
+        cmp     al, 'd'
+        je      .dsw
         cmp     al, 'v'
         jne     usage
         mov     byte [vmode], 1
@@ -222,6 +228,19 @@ start:
         je      .bset
         mov     dx, s_bts
         mov     cx, 6
+        cmp     al, '0'
+        jne     usage
+        jmp     .bset
+
+        ; ---- "/D1" / "/D0": the OPL3's DMXOPL bank on / off, sent as a
+        ; select of opl3_dmx / opl3 ----
+.dsw:   lodsb
+        mov     dx, s_dmx
+        mov     cx, 8
+        cmp     al, '1'
+        je      .bset
+        mov     dx, s_opl3
+        mov     cx, 4
         cmp     al, '0'
         jne     usage
 .bset:  mov     [namelen], cl
@@ -374,19 +393,24 @@ names:      db 4, 'mt32'
             db 6, 'bb_bts'          ; lowercase: the typed name is lowercased
             db 7, 'bb_beep'         ; (the card matches names in any case)
             db 4, 'opl3'
+            db 8, 'opl3_dmx'        ; the OPL3 with the DMXOPL bank
             db 0
 s_bts:      db 'bb_bts'             ; /B0
 s_beep:     db 'bb_beep'            ; /B1
+s_opl3:     db 'opl3'               ; /D0
+s_dmx:      db 'opl3_dmx'           ; /D1
 
 msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
             db '       ROLLIN /B1|/B0 [port]', 0x0D, 0x0A
+            db '       ROLLIN /D1|/D0 [port]', 0x0D, 0x0A
             db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
             db '             BB_BTS, OPL3', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       /B1, /B0: BB_BTS with Beep mode on / off', 0x0D, 0x0A
+            db '       /D1, /D0: OPL3 with DMXOPL instruments on / off', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Example: ROLLIN cm32l', 0x0D, 0x0A
