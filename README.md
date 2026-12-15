@@ -199,8 +199,9 @@ mode and the DMXOPL bank are not.
 ## Releases
 
 Each tagged release normally carries two files. Both hold the RP2040
-firmware and all six FPGA bitstreams (one serves the BeepBlaster, in
-both modes, and the OPL3), and neither holds ROM data.
+firmware, all six FPGA bitstreams (one serves the BeepBlaster, in
+both modes, and the OPL3) and the OPL3's DMXOPL bank, and neither holds ROM
+data.
 
 - `rollin-llama-vX.Y.Z.uf2` is the update file. It replaces the firmware
   and the bitstreams and leaves the ROMs and the settings alone. It is
@@ -547,10 +548,25 @@ of the "Windows OPL" synth of WinOPL3Driver, GPL-2.0-or-later.
     Copyright (C) 2015-2016 Alexey Khokholov (Nuke.YKT)
 
 The OPL3's second bank, DMXOPL (`build/opl3-dmxopl.bin`, made by
-`tools/opl3_mkdmx.py` from its GENMIDI.op2), is under the MIT License; the
-block carries its notice.
+`tools/opl3_mkdmx.py` from its GENMIDI.op2), is under the MIT License.
+[LICENSE-DMXOPL](LICENSE-DMXOPL) has its notice; the block in flash carries
+it too.
 
     Copyright (c) 2017 (DMXOPL, https://github.com/sneakernets/DMXOPL)
+
+The BeepBlaster persona runs the BeepBlaster 2.0 firmware
+(`hdl/bb/firmware/BeepBlaster.hex`, as `hdl/bb/bb_fw.mem` a ROM in the bb
+bitstream). It is not under the GPL: it extends Daniel Lehenbauer's
+arduino-midi-sound-module, which is under the MIT License, and the
+BeepBlaster's own additions are under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA
+4.0), so the firmware may not be used commercially.
+[LICENSE-BeepBlaster](LICENSE-BeepBlaster) has both licenses. The firmware
+is a separate program that runs on the bitstream's AVR models; its license
+covers the firmware image only, not the HDL around it.
+
+    Copyright (c) 2018 Daniel Lehenbauer (arduino-midi-sound-module)
+    BeepBlaster 2.0: https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0
 
 The GS2K effects data and some of its voice-control rules derive from
 S-MU2000, which is under the BSD 3-Clause License.
@@ -576,3 +592,10 @@ Corporation. Yamaha Corporation has no connection with this project. No
 Yamaha ROM data ships with the project; the GS2K's samples and voice data
 come from MU2000 ROMs you own. The firmware does carry a reverb and chorus
 program and effect parameters derived from the MU2000, by way of S-MU2000.
+YMF262 and OPL3 are Yamaha product names too; the OPL3 persona is a
+reverse-engineered model of the chip and contains no Yamaha code.
+
+Sound Blaster is a trademark of Creative Technology Ltd., and Windows a
+trademark of Microsoft Corporation. Neither has any connection with this
+project; the OPL3 persona plays MIDI as their FM driver did, from the
+independent re-implementation in WinOPL3Driver.
