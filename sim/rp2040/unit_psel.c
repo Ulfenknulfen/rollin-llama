@@ -356,6 +356,41 @@ int main(void)
         uint8_t b[16]; int n = rl_syx(b, 0x01, "opl3");   // ROLLIN.COM: lowercased
         psel_sysex_filter(b, (uint16_t)n);
         eq("v7-syx-opl3", psel_take_pending(), 7);
+        eq("v7-syx-opl3-bank-default", psel_take_pending_dmx(), 0);
+        eq("v7-syx-pending-dmx-clears", psel_take_pending_dmx(), -1);
+        n = rl_syx(b, 0x01, "opl3_dmx");                         // the OPL3 with DMXOPL
+        psel_sysex_filter(b, (uint16_t)n);
+        eq("v7-syx-opl3_dmx", psel_take_pending(), 7);
+        eq("v7-syx-opl3_dmx-bank", psel_take_pending_dmx(), 1);
+        n = rl_syx(b, 0x01, "cm32l");
+        psel_sysex_filter(b, (uint16_t)n);
+        psel_take_pending();
+        eq("v7-syx-other-no-bank", psel_take_pending_dmx(), -1);
+        // the bank: a switch of the OPL3 only, off on any persona switch
+        psel_set(0);
+        eq("v7-dmx-not-on-mt32", psel_set_dmx(1), -1);
+        eq("v7-dmx-off-mt32", psel_dmx(), 0);
+        psel_set(7);
+        eq("v7-dmx-starts-off", psel_dmx(), 0);
+        eq("v7-dmx-set", psel_set_dmx(1), 1);
+        eq("v7-dmx-on", psel_dmx(), 1);
+        eq("v7-dmx-current-stays-OPL3", psel_current(), 7);
+        {
+            unsigned rb = replies;
+            psel_report(7, PSEL_STATE_RUNNING);
+            eq("v7-dmx-report", replies - rb == 1 && reply_n == 15 && memcmp(reply + 6, "OPL3_DMX", 8) == 0, 1);
+            psel_set_dmx(0);
+            psel_report(7, PSEL_STATE_RUNNING);
+            eq("v7-dmx-report-off", reply_n == 11 && memcmp(reply + 6, "OPL3", 4) == 0, 1);
+        }
+        psel_set_dmx(1);
+        eq("v7-dmx-set-again-clears", (psel_set(7), psel_dmx()), 0);
+        psel_set_dmx(1);
+        psel_advance();
+        eq("v7-dmx-advance-clears", psel_dmx(), 0);
+        psel_set(7); psel_set_dmx(1);
+        psel_init();
+        eq("v7-dmx-init-clears", psel_dmx(), 0);
         uint8_t *tb = flash_img + RL_PUSH_TBL_OFF_V6;
         put32(tb, RL_PUSH_TBL_MAGIC); put32(tb + 4, 8);
         for (int p = 0; p < 8; p++) { put32(tb + 8 + 8 * p, 0x2000u + (uint32_t)p); put32(tb + 12 + 8 * p, 0); }

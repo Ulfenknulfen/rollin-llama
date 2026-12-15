@@ -24,6 +24,7 @@ same slot and differ in the select value.
     0xD60000  gs2k control tables          256 KB  read by the firmware in place
     0xDA0000  bb bitstream                 1.5 MB  BB_BTS, BB_Beep and OPL3
     0xF20000  sc55mk2 rom1 (32 KB) and rom_sm (4 KB at 0xF28000)
+    0xF30000  OPL3 DMXOPL bank               8 KB  read by the firmware in place
   upper 16 MB: read once per power-up with 4-byte-address commands
     0x1000000 sc55mk2 wave ROMs + rom2     3.5 MB
     0x1380000 gs2k samples                   8 MB
@@ -42,7 +43,10 @@ version 6 on: seven or eight records run past its old place at 0x020200).
 BB_BTS, BB_Beep and OPL3 carry no data images (the BeepBlaster firmware is in
 the bitstream, the OPL3's instruments in the RP2040 firmware): they push
 nothing, take no PSRAM, and add nothing to the cold fill, not even a base
-write (persona.c does the same).
+write (persona.c does the same). The OPL3's second bank, DMXOPL
+(build/opl3-dmxopl.bin, tools/opl3_mkdmx.py, MIT License), is a fixed block
+at 0xF30000 outside the manifest that the firmware checks itself; both builds
+place it and every UF2 carries it.
 
 Two builds:
 
@@ -99,6 +103,9 @@ GS2K_CTL_SLOT    = 0x040000          # 256 KB (the tables are 217 KB); was 512 K
 MK2_ROM1_OFF     = 0xF20000          # 32 KB
 MK2_ROMSM_OFF    = 0xF28000          # 4 KB, slot ends at 0xF30000
 MK2_ROM_SLOT     = 0x008000
+OPL3_DMX_OFF     = 0xF30000          # the OPL3's DMXOPL bank (fw opl3_dmx.h), after the mk2 ROMs
+OPL3_DMX_SLOT    = 0x002000
+OPL3_DMX_MAGIC   = 0x58444C52        # 'RLDX'
 MK2_UPPER_OFF    = 0x1000000         # sc55mk2 wave ROMs + rom2
 MK2_UPPER_SLOT   = 0x380000
 GS2K_SAMPLES_OFF = 0x1380000
@@ -545,6 +552,14 @@ def place_firmware(a, place):
     place(FW_OFF, fw, 'firmware', FW_SLOT)
 
 
+def place_opl3_dmx(a, place):
+    blk = open(a.opl3_dmx, 'rb').read()
+    magic, fmt, n, plen, crc = struct.unpack_from('<5I', blk, 0)
+    if magic != OPL3_DMX_MAGIC or fmt != 1 or len(blk) < 0x20 + plen or zlib.crc32(blk[0x20:0x20 + plen]) != crc:
+        sys.exit(f"{a.opl3_dmx}: not an OPL3 bank block (tools/opl3_mkdmx.py)")
+    place(OPL3_DMX_OFF, blk, 'OPL3 DMXOPL', OPL3_DMX_SLOT)
+
+
 def build_romfree(a, img, place):
     """--data-sector: the release UF2s from firmware + bitstreams alone."""
     if a.emit_data_sector:
@@ -554,6 +569,7 @@ def build_romfree(a, img, place):
     if magic != MAGIC or ver != MANIFEST_VER or n != len(PERSONAS):
         sys.exit(f"{a.data_sector}: not a v8 {len(PERSONAS)}-persona (manifest v{MANIFEST_VER}) sector")
     place_firmware(a, place)
+    place_opl3_dmx(a, place)
     for i in range(n):
         r = REC_OFF + i * REC_LEN
         name = bytes(sec[r:r + 8]).rstrip(b'\0').decode()
@@ -604,6 +620,8 @@ def main():
                          'select register after the push ([2:0] piece, [3] demo, '
                          '[4] live). Default 0x0010, live MIDI. The image holds no '
                          'test pieces, so other values select pieces that are not there')
+    ap.add_argument('--opl3-dmx', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'opl3-dmxopl.bin'),
+                    help='the OPL3 DMXOPL bank block (default build/opl3-dmxopl.bin, tools/opl3_mkdmx.py)')
     ap.add_argument('-o', '--out', required=True, help='the 32 MB .img')
     ap.add_argument('--version', default=None,
                     help='release version string for the RLVR block (default: '
@@ -640,6 +658,7 @@ def main():
             sys.exit(f"--{need.replace('_', '-')} is required (or --data-sector for a build without ROMs)")
 
     place_firmware(a, place)
+    place_opl3_dmx(a, place)
 
     bits = {b: read_bit(getattr(a, b + '_bit')) for b in BITSTREAMS}
     place(SC55MK1_BIT_OFF, bits['sc55mk1'], 'sc55mk1 bitstream', BIT_SLOT)
@@ -817,13 +836,15 @@ def emit_uf2s(a, img):
 
     A release UF2 carries the firmware, the manifest sector (forced, so the
     version block and records land whole and a stale manifest never
-    survives) and the six bitstream slots. It never carries a data slot:
+    survives), the six bitstream slots and the OPL3's DMXOPL bank (forced,
+    so no stale block survives either). It never carries a data slot:
     those hold Roland ROMs."""
     release_ranges = [(FW_OFF, FW_SLOT, False),
                       (MANIFEST_OFF, MANIFEST_OFF + 0x1000, True)] \
                    + [(off, off + BIT_SLOT, False) for off in
                       (MT32_BIT_OFF, CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF)] \
-                   + [(BB_BIT_OFF, BB_BIT_OFF + BB_BIT_SLOT, False)]
+                   + [(BB_BIT_OFF, BB_BIT_OFF + BB_BIT_SLOT, False),
+                      (OPL3_DMX_OFF, OPL3_DMX_OFF + OPL3_DMX_SLOT, True)]
     if a.uf2_release:
         # The update artifact: the card keeps its ROM data and settings. A
         # card without ROM data boots to the red "no ROM data" state until

@@ -35,8 +35,8 @@ C_SRCS := $(abspath hal_sim.c fw_tests.c \
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
-run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
 	cc -Wall -o obj_unit_vol unit_vol.c $(FW)/volume.c && ./obj_unit_vol
@@ -62,6 +62,10 @@ unitfwcrc:
 # The OPL3 persona's GM driver against a register file (no chip).
 unitopl3:
 	cc -Wall -o obj_unit_opl3 unit_opl3.c $(FW)/opl3_ctl.c -lm && ./obj_unit_opl3
+
+# The DMXOPL driver on the flash block (build/opl3-dmxopl.bin).
+unitopl3dmx:
+	cc -Wall -o obj_unit_opl3dmx unit_opl3dmx.c $(FW)/opl3_dmx.c $(FW)/fw_check.c -lm -lz && ./obj_unit_opl3dmx
 
 unitstatus:
 	cc -Wall -o obj_unit_st unit_status.c $(FW)/status.c && ./obj_unit_st
@@ -110,4 +114,4 @@ $(SC55MK1_DATA):
 	ln -sf ../sc55mk1top/$@ $@
 
 clean:
-	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw obj_unit_opl3 obj_settings_img $(SC55MK1_DATA)
+	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw obj_unit_opl3 obj_unit_opl3dmx obj_settings_img $(SC55MK1_DATA)

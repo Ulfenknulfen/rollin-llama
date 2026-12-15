@@ -26,6 +26,7 @@
 #include "../core/persona_select.h"
 #include "../core/synth_ctl.h"
 #include "../core/opl3_ctl.h"
+#include "../core/opl3_dmx.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -173,6 +174,42 @@ static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
     return fwtab_state[idx] == 1;
 }
 
+// The OPL3's two banks (persona_select.c psel_dmx): the default driver with
+// the Windows 9x SB16 FM timbres in the firmware, or DMXOPL from its flash
+// block. The block is checked once (magic, sizes, CRC); without it the OPL3
+// stays on the default bank.
+static int dmx_block = -1;             // -1 unchecked, 0 missing or damaged, 1 good
+static const uint8_t *dmx_blk(void) { return (const uint8_t *)(XIP_BASE + RL_FLASH_OPL3_DMX_OFF); }
+static int dmx_ok(void)
+{
+    if (dmx_block < 0) dmx_block = opl3_dmx_check(dmx_blk(), RL_FLASH_OPL3_DMX_SLOT);
+    return dmx_block;
+}
+
+static void opl3_start(void)
+{
+    midi_merge_set_sink(0);
+    if (psel_dmx() && dmx_ok()) {
+        opl3_dmx_init(dmx_blk());
+        midi_merge_set_sink(opl3_dmx_byte);
+    } else {
+        psel_set_dmx(0);
+        opl3_ctl_init();
+        midi_merge_set_sink(opl3_ctl_byte);
+    }
+}
+
+// The running OPL3 to the other bank, live: its notes end, the other driver
+// takes the chip from a clean init. Reported either way, so the host sees
+// the bank it got (the default one if the DMXOPL block is missing).
+static void opl3_switch(int on)
+{
+    if (psel_dmx()) opl3_dmx_all_off(); else opl3_ctl_all_off();
+    psel_set_dmx(on && dmx_ok());
+    opl3_start();
+    psel_report(running, PSEL_STATE_RUNNING);
+}
+
 // bring up the cycle's current persona; on failure the LED goes red and the
 // next button press / SysEx select retries from there
 static void boot_current(void)
@@ -202,11 +239,10 @@ static void boot_current(void)
         midi_merge_set_sink(0);
         int synth_ok = 1;                  // gs2k: only with its control tables checked and loaded
         if (psel_kind(idx) == PSEL_KIND_OPL3) {
-            // OPL3: the GM driver (core/opl3_ctl.c) runs HERE as gs2k's does
-            // and writes the chip's registers; its instruments are in the
-            // firmware (opl3_bank.h), so there is nothing to check first.
-            opl3_ctl_init();
-            midi_merge_set_sink(opl3_ctl_byte);
+            // OPL3: the GM driver runs HERE as gs2k's does and writes the
+            // chip's registers: core/opl3_ctl.c with its timbres in the
+            // firmware, or with DMXOPL on core/opl3_dmx.c (opl3_start).
+            opl3_start();
         }
         if (psel_kind(idx) == PSEL_KIND_GS2K) {
             synth_ok = 0;
@@ -401,18 +437,32 @@ int main(void)
             if (t4 - t3 > loop_max[3]) loop_max[3] = (uint32_t)(t4 - t3);
 
             // button (active low on the pulled-up GP26): a short press cycles;
-            // a long one (PSEL_LONG_MS) switches the BeepBlaster's Beep mode,
-            // and cycles on any other persona. A SysEx direct-select in the
-            // same tick wins over the button.
+            // a long one (PSEL_LONG_MS) switches the BeepBlaster's Beep mode
+            // or the OPL3's bank (DMXOPL, live), and cycles on any other
+            // persona. A SysEx direct-select in the same tick wins over the
+            // button.
             int want = -1;
             int btn = psel_button(!hal_persona_sw(), hal_millis());
-            if (btn == PSEL_BTN_LONG)
+            if (btn == PSEL_BTN_LONG) {
                 want = psel_toggle_beep();
+                if (want < 0 && running >= 0 && psel_kind(running) == PSEL_KIND_OPL3 && dmx_ok()) {
+                    opl3_switch(!psel_dmx());
+                    btn = PSEL_BTN_NONE;
+                }
+            }
             if (btn == PSEL_BTN_SHORT || (btn == PSEL_BTN_LONG && want < 0))
                 want = psel_advance();
             int req = psel_take_pending();
-            if (req >= 0)
+            int req_dmx = psel_take_pending_dmx();
+            if (req >= 0 && req == running && psel_kind(req) == PSEL_KIND_OPL3) {
+                if (req_dmx >= 0 && req_dmx != psel_dmx())
+                    opl3_switch(req_dmx);  // the bank only: no new boot
+                want = -1;
+            } else if (req >= 0) {
                 want = (req == running) ? -1 : psel_set(req);
+                if (want >= 0 && req_dmx == 1)
+                    psel_set_dmx(1);       // OPL3_DMX: boot the OPL3 with DMXOPL
+            }
             if (want >= 0)
                 boot_current();
         }

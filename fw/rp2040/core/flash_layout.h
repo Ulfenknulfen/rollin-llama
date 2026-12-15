@@ -35,6 +35,9 @@
 //                                                or the OPL3)
 //   0xF20000  sc55mk2 rom1                 32 KB
 //   0xF28000  sc55mk2 rom_sm                4 KB
+//   0xF30000  OPL3 DMXOPL bank              8 KB  read in place by core/opl3_dmx.c
+//                                                (tools/opl3_mkdmx.py), in every
+//                                                release UF2
 //   upper 16 MB (4-byte-address commands only, hal_pico.c)
 //   0x1000000 sc55mk2 wave ROMs + rom2    3.5 MB
 //   0x1380000 gs2k    samples               8 MB
@@ -54,6 +57,8 @@
 
 #define RL_FLASH_MANIFEST_OFF   0x020000u
 #define RL_FLASH_SETTINGS_OFF   0x021000u   /* settings.h record, own sector */
+#define RL_FLASH_OPL3_DMX_OFF   0xF30000u   /* the OPL3's DMXOPL bank (opl3_dmx.h) */
+#define RL_FLASH_OPL3_DMX_SLOT  0x002000u
 
 /* Expected bulk-push hashes: 'RLPH', u32 count, then one u64 per persona in
  * manifest order. Past the 80-byte records but inside the same 4 KB manifest

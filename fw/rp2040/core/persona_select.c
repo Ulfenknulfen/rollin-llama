@@ -15,6 +15,13 @@
 // mode is on psel_current() names the BB_Beep record instead of BB_BTS.
 // Beep mode is not saved: it starts off, and goes off on any switch to
 // another persona.
+//
+// The OPL3 has two instrument banks, the Windows 9x SB16 FM driver's
+// (default, opl3_ctl.c) and DMXOPL (opl3_dmx.c). The bank is a switch of the
+// OPL3 persona too, kept here as `dmx`; main.c changes it live, without a
+// new boot. The SysEx name OPL3_DMX selects the OPL3 with DMXOPL, OPL3 with
+// the default bank, and while DMXOPL plays the persona reports itself as
+// OPL3_DMX. Not saved either: it starts off and goes off on any switch.
 // =============================================================================
 #include "persona_select.h"
 #include "flash_layout.h"
@@ -42,6 +49,10 @@ static char    st_name[9];
 
 static int beep;                       // BeepBlaster Beep mode (BB_Beep record) on
 static int bb_bts_idx, bb_beep_idx;    // their manifest indices, -1 = absent
+static int dmx;                        // OPL3 with the DMXOPL bank
+static int opl3_idx;                   // its manifest index, -1 = absent
+static int pending_dmx;                // SysEx-latched bank: -1 none, 0 default, 1 DMXOPL
+static const char dmx_name[] = "OPL3_DMX";
 
 static uint8_t  btn_stable, btn_raw_last, btn_long_sent;
 static uint32_t btn_raw_since, btn_press_ms;
@@ -71,8 +82,9 @@ int psel_kind(int manifest_idx)
 int psel_init(void)
 {
     int n = rl_manifest_count();
-    bb_bts_idx = bb_beep_idx = -1;
+    bb_bts_idx = bb_beep_idx = opl3_idx = -1;
     for (int i = 0; i < n; i++) {
+        if (psel_kind(i) == PSEL_KIND_OPL3    && opl3_idx    < 0) opl3_idx    = i;
         if (psel_kind(i) == PSEL_KIND_BB_BTS  && bb_bts_idx  < 0) bb_bts_idx  = i;
         if (psel_kind(i) == PSEL_KIND_BB_BEEP && bb_beep_idx < 0) bb_beep_idx = i;
     }
@@ -89,7 +101,9 @@ int psel_init(void)
             cycle[n_cycle++] = i;
     cur_pos = 0;
     pending = -1;
+    pending_dmx = -1;
     beep = 0;
+    dmx = 0;
     btn_stable = btn_raw_last = btn_long_sent = 0;
     btn_raw_since = btn_press_ms = 0;
     return n_cycle;
@@ -118,9 +132,22 @@ int psel_toggle_beep(void)
     return psel_current();
 }
 
+int psel_dmx(void)
+{
+    return dmx && n_cycle && opl3_idx >= 0 && cycle[cur_pos] == opl3_idx;
+}
+
+int psel_set_dmx(int on)
+{
+    if (!n_cycle || opl3_idx < 0 || cycle[cur_pos] != opl3_idx) return -1;
+    dmx = on != 0;
+    return dmx;
+}
+
 int psel_advance(void)
 {
     beep = 0;
+    dmx = 0;
     if (n_cycle)
         cur_pos = (cur_pos + 1) % n_cycle;
     return psel_current();
@@ -137,6 +164,7 @@ int psel_set(int manifest_idx)
         if (cycle[i] == manifest_idx) {
             cur_pos = i;
             beep = want_beep;
+            dmx = 0;
         }
     return psel_current();
 }
@@ -183,6 +211,7 @@ void psel_report(int manifest_idx, int state)
     st_name[0] = 0;
     if (state != PSEL_STATE_NONE && manifest_idx >= 0 && manifest_idx < rl_manifest_count()) {
         const char *name = rl_manifest_persona(manifest_idx)->name;
+        if (manifest_idx == opl3_idx && psel_dmx()) name = dmx_name;
         int i = 0;
         for (; i < 8 && name[i]; i++)
             st_name[i] = name[i];
@@ -243,13 +272,25 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         for (int i = 0; i < n; i++)
             name[i] = (char)syx[5 + i];
         name[n] = 0;
-        for (int i = 0; i < rl_manifest_count(); i++)
-            if (name_eq(rl_manifest_persona(i)->name, name)) {
-                pending = i;
-                break;
-            }
+        if (opl3_idx >= 0 && name_eq(dmx_name, name)) {
+            pending = opl3_idx;        // the OPL3 with DMXOPL
+            pending_dmx = 1;
+        } else
+            for (int i = 0; i < rl_manifest_count(); i++)
+                if (name_eq(rl_manifest_persona(i)->name, name)) {
+                    pending = i;
+                    pending_dmx = i == opl3_idx ? 0 : -1;
+                    break;
+                }
     }
     return 1;                          // ours: consumed even if unrecognized
+}
+
+int psel_take_pending_dmx(void)
+{
+    int d = pending_dmx;
+    pending_dmx = -1;
+    return d;
 }
 
 int psel_take_pending(void)

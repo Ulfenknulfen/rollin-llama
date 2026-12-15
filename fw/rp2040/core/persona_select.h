@@ -38,6 +38,10 @@ int  psel_set(int manifest_idx);      // jump the cycle (SysEx path); returns in
 int  psel_toggle_beep(void);          // BB_BTS selected: flip Beep mode, return the
                                       // index to boot; else -1, nothing changes
 int  psel_beep(void);                 // Beep mode on (BB_BTS selected)
+// The OPL3's bank: 0 the default (opl3_ctl.c), 1 DMXOPL (opl3_dmx.c).
+// main.c switches it live; psel_report names the OPL3 OPL3_DMX while it is on.
+int  psel_dmx(void);                  // DMXOPL on (OPL3 selected)
+int  psel_set_dmx(int on);            // OPL3 selected: set it, return it; else -1
 
 // Debounced button. Feed the raw level every loop iteration (pressed = 1).
 // Returns PSEL_BTN_LONG once while a press is held PSEL_LONG_MS, else
@@ -51,11 +55,13 @@ int  psel_button(int pressed, uint32_t now_ms);
 // manager's SysEx subspace  F0 7D 52 4C ... F7  ("RL" under the educational
 // manufacturer ID) and never forwards it to the persona core. Command 0x01 =
 // select persona by manifest name:  F0 7D 52 4C 01 <ascii name> F7
-// (any case; BB_Beep = the BeepBlaster with Beep mode on, BB_BTS = off).
+// (any case; BB_Beep = the BeepBlaster with Beep mode on, BB_BTS = off;
+// OPL3_DMX = the OPL3 with DMXOPL, OPL3 = with the default bank).
 // A recognized name is latched for psel_take_pending(); anything else in the
 // subspace is consumed and ignored. Non-RL SysEx passes through untouched.
 int  psel_sysex_filter(const uint8_t *syx, uint16_t len);
 int  psel_take_pending(void);          // latched manifest index or -1; clears
+int  psel_take_pending_dmx(void);      // the bank latched with it: 1 OPL3_DMX, 0 OPL3, -1 other; clears
 
 // Persona state for the web flasher. Command 0x07 queries it; the reply is
 //   F0 7D 52 4C 07 <state> <ascii name> F7
