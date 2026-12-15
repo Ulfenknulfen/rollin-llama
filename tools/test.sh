@@ -201,6 +201,8 @@ T fw-rp2040js quick "$FW cmd:node cmd:npm" "" \
     "the bulk-link test firmware in the rp2040js emulator"
 T flasher-settings quick "cmd:make cmd:cc cmd:node" "" "make -C sim/rp2040 unitsettingsjs" \
     "the web flasher's settings decoder on the firmware's settings-log sector images"
+T flasher-i18n quick "cmd:node" "" "node tools/flasher_i18n_check.mjs" \
+    "every text of the web flasher has its German translation"
 T flasher-stubs quick "cmd:make cmd:arm-none-eabi-gcc cmd:cc cmd:xxd" "" "make -C docs/stub check" \
     "the web flasher's RP2040 stubs link, and the hash stub matches its formula"
 T mt32-hdl quick "$VL cmd:python3" "" \

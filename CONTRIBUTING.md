@@ -110,7 +110,7 @@ changed:
 | `hdl/card/`, the parts all personas share | `roms` and `fpga` |
 | `fw/rp2040/` | `fw-sim` |
 | `tools/`, the image and UF2 builders | `make uf2` with a set of bitstreams |
-| `docs/` | `flasher-stubs`, part of `quick` |
+| `docs/` | `flasher-stubs` and `flasher-i18n`, part of `quick` |
 | a submodule | see below |
 
 Run the `long` tier for a change that moves timing at the clock edges, such as

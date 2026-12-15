@@ -22,6 +22,7 @@ import { hashPersona, blockErase, ledPulse, forgetStubs,
          flash4Reset, flash4Erase, flash4Write, flash4Read, flash4Hash } from './stubs.js';
 import { buildGs2kPack } from './gs2kpack.js';
 import { zipFiles } from './zip.js';
+import { tr, errText, lazy, num, dec, setText, setTitle, textOf, translate, onLanguage } from './i18n.js';
 
 const VER_BLK_OFF = 0x020300;      // RLVR: magic + fmt + ver[32] git[24] date[16] (+ min board rev, fmt 2)
 const VER_BLK_LEN = 0x58;
@@ -103,7 +104,7 @@ const MIDI_NAME = "Rollin' Llama";
 
 const $ = id => document.getElementById(id);
 const setStatus = (id, msg, cls = '') => {
-  const el = $(id); el.textContent = msg; el.className = 'status ' + cls;
+  const el = $(id); setText(el, msg); el.className = 'status ' + cls;
 };
 
 // ---- capability check -------------------------------------------------------
@@ -127,9 +128,9 @@ function slowStatus(id, msg) {
 }
 async function midiOut(statusId) {
   if (!midiAccess) {
-    const done = slowStatus(statusId,
+    const done = slowStatus(statusId, tr(
       'Requesting MIDI access — if nothing happens, look for a permission ' +
-      'icon at the right end of the address bar.');
+      'icon at the right end of the address bar.'));
     try {
       midiAccess = await Promise.race([
         navigator.requestMIDIAccess({ sysex: true }),
@@ -156,9 +157,9 @@ function midiIn() {
 $('btn-bootsel').addEventListener('click', async () => {
   if (picoboot) {
     if (linkBusy) {
-      showError('Board busy',
-        '<p>A read or write operation is in progress — wait for it to ' +
-        'finish before leaving BOOTSEL mode.</p>');
+      showError(tr('Board busy'),
+        tr('<p>A read or write operation is in progress — wait for it to ' +
+        'finish before leaving BOOTSEL mode.</p>'));
       return;
     }
     expectReboot = true;
@@ -170,19 +171,19 @@ $('btn-bootsel').addEventListener('click', async () => {
     if (!out) {
       // Not in normal mode — maybe already in BOOTSEL; let the user proceed.
       setStatus('connect-status',
-        `No "${MIDI_NAME}" MIDI device found. If the board is already in ` +
-        `BOOTSEL mode, just press Connect.`);
+        tr('No "{name}" MIDI device found. If the board is already in BOOTSEL mode, just press Connect.',
+          { name: MIDI_NAME }));
       $('btn-connect').disabled = false;
       return;
     }
     out.send(DOORBELL);
     setStatus('connect-status',
-      'BOOTSEL request sent — the board is re-enumerating. Press Connect ' +
-      'and pick "RP2 Boot" in the browser popup.', 'ok');
+      tr('BOOTSEL request sent — the board is re-enumerating. Press Connect ' +
+      'and pick "RP2 Boot" in the browser popup.'), 'ok');
     $('btn-bootsel').disabled = true;
     $('btn-connect').disabled = false;
   } catch (e) {
-    setStatus('connect-status', 'MIDI access failed: ' + e.message, 'err');
+    setStatus('connect-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err');
   }
 });
 
@@ -202,7 +203,7 @@ $('btn-connect').addEventListener('click', async () => {
     const dev = await navigator.usb.requestDevice({
       filters: [{ vendorId: RPI_VID, productId: RPI_BOOT_PID }],
     });
-    setStatus('connect-status', 'Connecting over PICOBOOT…');
+    setStatus('connect-status', tr('Connecting over PICOBOOT…'));
     picoboot = await openPicoboot(dev);
     // Before anything reads the flash: a session cut off in the middle of an
     // upper-half access could have left the flash's upper-half addressing
@@ -215,9 +216,9 @@ $('btn-connect').addEventListener('click', async () => {
     forgetStubs();
     let upperErr = null;
     try { await flash4Reset(picoboot); } catch (err) { upperErr = err; }
-    setStatus('connect-status', 'Connected (BOOTSEL / PICOBOOT).', 'ok');
+    setStatus('connect-status', tr('Connected (BOOTSEL / PICOBOOT).'), 'ok');
     $('btn-connect').disabled = true;
-    $('btn-bootsel').textContent = 'Put board in MIDI mode';
+    setText($('btn-bootsel'), tr('Put board in MIDI mode'));
     $('btn-bootsel').disabled = false;
     resetRomCards();
     $('firmware').classList.remove('hidden');
@@ -240,9 +241,9 @@ $('btn-connect').addEventListener('click', async () => {
       console.warn('upper-flash reset on connect: ' + upperErr.message);
       if (boardRev.flash !== 'W25Q128')
         setStatus('connect-status',
-          'Connected, but the board’s flash did not answer as expected — what ' +
+          tr('Connected, but the board’s flash did not answer as expected — what ' +
           'this page reads from it may be wrong. Unplug the board, put it back ' +
-          'in BOOTSEL mode and connect again.', 'err');
+          'in BOOTSEL mode and connect again.'), 'err');
     }
     await showVersion();
     await showSettings();
@@ -250,11 +251,11 @@ $('btn-connect').addEventListener('click', async () => {
   } catch (e) {
     if (e instanceof ClaimBlockedError) {
       setStatus('connect-status',
-        'The board answered, but this computer would not hand over the ' +
-        'PICOBOOT interface — see the driver note.', 'err');
-      showError('Windows needs a driver for this board', DRIVER_HELP);
+        tr('The board answered, but this computer would not hand over the ' +
+        'PICOBOOT interface — see the driver note.'), 'err');
+      showError(tr('Windows needs a driver for this board'), DRIVER_HELP);
     } else {
-      setStatus('connect-status', 'Connect failed: ' + e.message, 'err');
+      setStatus('connect-status', tr('Connect failed: {e}', { e: errText(e) }), 'err');
     }
     $('btn-connect').disabled = false;
   } finally {
@@ -266,7 +267,14 @@ $('btn-connect').addEventListener('click', async () => {
 // the RP2350's, carries no MS OS descriptors, so Windows never binds WinUSB
 // to its PICOBOOT interface on its own — the same reason picotool asks
 // Windows users for Zadig. macOS and Linux need none of this.
-const DRIVER_HELP =
+const DRIVER_SHELL =
+  '<span class="mono">$d = Get-PnpDevice | Where-Object { $_.InstanceId ' +
+  '-like \'USB\\VID_2E8A&amp;PID_0003&amp;MI_01*\' }</span>' +
+  '<span class="mono">New-ItemProperty -Path ' +
+  '"HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\$($d.InstanceId)\\Device ' +
+  'Parameters" -Name DeviceInterfaceGUIDs -PropertyType MultiString -Value ' +
+  '\'{86DFF346-1BBA-47A0-B5CA-18CBB02BEF80}\' -Force</span>';
+const DRIVER_HELP = tr(
   '<p>The board is in BOOTSEL mode and answering, but Windows will not let ' +
   'the browser use its <b>PICOBOOT</b> interface. Windows attaches no driver ' +
   'to that interface by itself. This is a one-time setup, per computer.</p>' +
@@ -282,25 +290,21 @@ const DRIVER_HELP =
   '<b>WinUsb Device</b>. That attaches the driver but not the device ' +
   'interface GUID an application needs, so also run these two lines in an ' +
   '<b>administrator</b> PowerShell:</p>' +
-  '<span class="mono">$d = Get-PnpDevice | Where-Object { $_.InstanceId ' +
-  '-like \'USB\\VID_2E8A&amp;PID_0003&amp;MI_01*\' }</span>' +
-  '<span class="mono">New-ItemProperty -Path ' +
-  '"HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\$($d.InstanceId)\\Device ' +
-  'Parameters" -Name DeviceInterfaceGUIDs -PropertyType MultiString -Value ' +
-  '\'{86DFF346-1BBA-47A0-B5CA-18CBB02BEF80}\' -Force</span>' +
+  '{shell}' +
   '<p>Then replug the board in BOOTSEL mode, close every Chrome window, and ' +
   'connect again. Flashing firmware by dragging a <code>.uf2</code> onto the ' +
   'RPI-RP2 drive needs none of this — only ROM uploads and settings go ' +
-  'through PICOBOOT.</p>';
+  'through PICOBOOT.</p>', { shell: DRIVER_SHELL });
 
 // Windows-only pointer to the driver setup, so a first-time user meets it
 // before a failed connect rather than after one.
 {
   const plat = navigator.userAgentData?.platform ?? navigator.platform ?? '';
   if (/win/i.test(plat)) $('win-note').classList.remove('hidden');
-  $('win-help').addEventListener('click', e => {
+  $('win-note').addEventListener('click', e => {      // the link itself is replaced with the language
+    if (e.target.id !== 'win-help') return;
     e.preventDefault();
-    showError('Windows needs a driver for this board', DRIVER_HELP);
+    showError(tr('Windows needs a driver for this board'), DRIVER_HELP);
   });
 }
 
@@ -321,14 +325,14 @@ navigator.usb?.addEventListener('disconnect', e => {
   $('btn-flash-fw').disabled = false;
   $('btn-erase-roms').disabled = true;
   $('btn-zip').disabled = true;
-  $('btn-bootsel').textContent = 'Put board in BOOTSEL mode';
+  setText($('btn-bootsel'), tr('Put board in BOOTSEL mode'));
   $('btn-bootsel').disabled = false;
   $('btn-connect').disabled = true;
   if (expectReboot) {
     expectReboot = false;
-    setStatus('connect-status', 'Board rebooted into normal (MIDI) mode.', 'ok');
+    setStatus('connect-status', tr('Board rebooted into normal (MIDI) mode.'), 'ok');
   } else {
-    setStatus('connect-status', 'Board disconnected — plug it back in and start over.', 'err');
+    setStatus('connect-status', tr('Board disconnected — plug it back in and start over.'), 'err');
   }
 });
 
@@ -338,7 +342,7 @@ navigator.usb?.getDevices().then(devs => {
   if (d) {
     $('btn-connect').disabled = false;
     setStatus('connect-status',
-      'A board in BOOTSEL mode is already authorized — press Connect.');
+      tr('A board in BOOTSEL mode is already authorized — press Connect.'));
   }
 });
 
@@ -353,7 +357,7 @@ function versionText(dv) {
     return new TextDecoder().decode(b.subarray(0, end < 0 ? len : end));
   };
   const ver = str(8, 32), git = str(40, 24), date = str(64, 16);
-  return `${ver || 'unknown'}${git ? ' (' + git + ')' : ''}${date ? ' · ' + date : ''}`;
+  return `${ver || tr('unknown')}${git ? ' (' + git + ')' : ''}${date ? ' · ' + date : ''}`;
 }
 // The version block inside a parsed UF2, if the file carries the manifest sector.
 function uf2VersionText(ranges) {
@@ -375,12 +379,12 @@ async function showBoardRev() {
     boardRev = await readBoardRev(picoboot);
     // the LED pulses amber from here until the board reboots (stubs.js)
     try { await ledPulse(picoboot); } catch (e) { console.warn('LED stub: ' + e.message); }
-    $('board-rev').textContent = boardRev.rev
-      ? `${revText(boardRev.rev)} (${boardRev.desc})`
-      : `unknown (flash id ${boardRev.jedec.toString(16).padStart(6, '0')})`;
+    setText($('board-rev'), boardRev.rev
+      ? lazy(() => `${revText(boardRev.rev)} (${tr(boardRev.desc)})`)
+      : tr('unknown (flash id {id})', { id: boardRev.jedec.toString(16).padStart(6, '0') }));
   } catch (e) {
     boardRev = { jedec: 0, rev: 0, flash: null, desc: null };
-    $('board-rev').textContent = 'not determined: ' + e.message;
+    setText($('board-rev'), tr('not determined: {e}', { e: errText(e) }));
   }
 }
 // The minimum board revision a parsed UF2 asks for (its RLVR block, fmt 2), else 0.
@@ -395,27 +399,27 @@ async function showVersion() {
   try {
     const dv = await picoboot.read(FLASH_BASE + VER_BLK_OFF, VER_BLK_LEN);
     installedVersion = versionText(dv);
-    $('fw-version').textContent = installedVersion ?? 'none (blank or pre-release image)';
+    setText($('fw-version'), installedVersion ?? tr('none (blank or pre-release image)'));
   } catch (e) {
     installedVersion = null;
-    $('fw-version').textContent = 'read failed: ' + e.message;
+    setText($('fw-version'), tr('read failed: {e}', { e: errText(e) }));
   }
   // Firmware integrity: the whole slot is read back and CRC-checked the way
   // the firmware checks itself at boot.
   const el = $('fw-check');
   el.className = 'mono';
   try {
-    el.textContent = 'checking…';
+    setText(el, tr('checking…'));
     const r = fwCheck(await readFlash(0, FW_SLOT));
     if (r.state === 'ok') {
-      el.textContent = `verified (${r.len.toLocaleString()} bytes, CRC-32 ${hex8(r.crc)})`;
+      setText(el, tr('verified ({n} bytes, CRC-32 {crc})', { n: num(r.len), crc: hex8(r.crc) }));
       el.classList.add('ok');
     } else if (r.state === 'corrupt') {
-      el.textContent = `CORRUPT — reflash the firmware (expected ${hex8(r.crc)}, computed ${hex8(r.got)})`;
+      setText(el, tr('CORRUPT — reflash the firmware (expected {want}, computed {got})', { want: hex8(r.crc), got: hex8(r.got) }));
       el.classList.add('err');
-    } else el.textContent = 'not available (this firmware predates the self-check)';
+    } else setText(el, tr('not available (this firmware predates the self-check)'));
   } catch (e) {
-    el.textContent = 'read failed: ' + e.message;
+    setText(el, tr('read failed: {e}', { e: errText(e) }));
   }
 }
 
@@ -436,23 +440,23 @@ async function showSettings() {
     settings = await readSettingsSector();
     $('set-vendor').checked = !!(settings.flags & FLAG_USB_VENDOR);
     $('set-audio').checked = !!(settings.flags & FLAG_USB_AUDIO);
-    $('set-volume-note').textContent =
-      `Stored volume: ${volumeLabel(settings.volume)} — set it live from the ` +
-      'Volume card once the board is back in MIDI mode; saving here keeps it.';
+    setText($('set-volume-note'),
+      tr('Stored volume: {v} — set it live from the Volume card once the board ' +
+         'is back in MIDI mode; saving here keeps it.', { v: volumeLabel(settings.volume) }));
     $('btn-save-settings').disabled = false;
   } catch (e) {
     settings = null;
     $('btn-save-settings').disabled = true;
-    setStatus('settings-status', 'read failed: ' + e.message, 'err');
+    setStatus('settings-status', tr('read failed: {e}', { e: errText(e) }), 'err');
   }
 }
 
 $('btn-save-settings').addEventListener('click', async () => {
   if (!picoboot || !settings) return;
   if (linkBusy) {
-    showError('Board busy',
-      '<p>A read or write operation is in progress — wait for it to ' +
-      'finish before saving settings.</p>');
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before saving settings.</p>'));
     return;
   }
   const flags = ($('set-vendor').checked ? FLAG_USB_VENDOR : 0) |
@@ -475,9 +479,9 @@ $('btn-save-settings').addEventListener('click', async () => {
       if (b[i] !== rec[i]) throw new Error('verify failed');
     settings = { flags, lastPersona: cur.lastPersona, volume: cur.volume, valid: true };
     setStatus('settings-status',
-      'Saved — takes effect when the board leaves BOOTSEL mode.', 'ok');
+      tr('Saved — takes effect when the board leaves BOOTSEL mode.'), 'ok');
   } catch (err) {
-    if (picoboot) setStatus('settings-status', 'Save failed: ' + err.message, 'err');
+    if (picoboot) setStatus('settings-status', tr('Save failed: {e}', { e: errText(err) }), 'err');
   } finally {
     linkBusy = false;
     $('btn-save-settings').disabled = !picoboot;
@@ -502,7 +506,7 @@ const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS];
 const isBeep = id => id === BB_BEEP_ID;
 const isDmx = id => id === OPL3_DMX_ID;
 const buttonId = id => isBeep(id) ? 'BB_BTS' : isDmx(id) ? 'OPL3' : id;
-const personaLabel = id => isBeep(id) ? 'BB_BTS (Beep mode)'
+const personaLabel = id => isBeep(id) ? tr('BB_BTS (Beep mode)')
   : isDmx(id) ? 'OPL3 (DMXOPL)'
   : SWITCH_PERSONAS.find(p => p.id === id)?.label ?? id;
 const needsRoms = id => PERSONAS.some(p => p.id === id);
@@ -546,16 +550,16 @@ function showPersona() {
   if (!personaKnown) return;
   const name = personaLabel(persona.id);
   if (st === PSTATE_STARTING)
-    setStatus('persona-status', `Starting ${name}…`);
+    setStatus('persona-status', tr('Starting {name}…', { name }));
   else if (st === PSTATE_RUNNING)
-    setStatus('persona-status', `${name} is running.`, 'ok');
+    setStatus('persona-status', tr('{name} is running.', { name }), 'ok');
   else if (st === PSTATE_FAILED)
     setStatus('persona-status', needsRoms(persona.id)
-      ? `${name} did not start. Its ROMs may be missing. Check them in BOOTSEL mode, or pick another persona.`
-      : `${name} did not start. Its sound engine may be missing from the installed firmware: update it, or pick another persona.`, 'err');
+      ? tr('{name} did not start. Its ROMs may be missing. Check them in BOOTSEL mode, or pick another persona.', { name })
+      : tr('{name} did not start. Its sound engine may be missing from the installed firmware: update it, or pick another persona.', { name }), 'err');
   else
     setStatus('persona-status',
-      'The board cannot start a persona. Put it in BOOTSEL mode and check the firmware.', 'err');
+      tr('The board cannot start a persona. Put it in BOOTSEL mode and check the firmware.'), 'err');
 }
 
 $('bb-beep').addEventListener('change', e => selectPersona(e.target.checked ? BB_BEEP_ID : 'BB_BTS'));
@@ -566,8 +570,8 @@ async function selectPersona(id) {
     const out = await midiOut('persona-status');
     if (!out) {
       setStatus('persona-status',
-        `No "${MIDI_NAME}" MIDI device found. The board must be plugged in ` +
-        'and in normal (MIDI) mode, not BOOTSEL.', 'err');
+        tr('No "{name}" MIDI device found. The board must be plugged in ' +
+           'and in normal (MIDI) mode, not BOOTSEL.', { name: MIDI_NAME }), 'err');
       return;
     }
     out.send(PERSONA_SYX(id));
@@ -579,7 +583,7 @@ async function selectPersona(id) {
     clearTimeout(personaTimer);
     personaTimer = setTimeout(() => out.send(PERSONA_QUERY), 2000);
   } catch (e) {
-    setStatus('persona-status', 'MIDI access failed: ' + e.message, 'err');
+    setStatus('persona-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err');
   }
 }
 
@@ -666,7 +670,7 @@ for (const s of SYNTHS) {
 async function synthSend(msg) {
   const out = await midiOut('synth-status');
   if (!out) {
-    setStatus('synth-status', `No "${MIDI_NAME}" MIDI device found. The board must be in normal (MIDI) mode.`, 'err');
+    setStatus('synth-status', tr('No "{name}" MIDI device found. The board must be in normal (MIDI) mode.', { name: MIDI_NAME }), 'err');
     return null;
   }
   out.send(msg);
@@ -722,6 +726,8 @@ async function sendOriginals(s, vals, only) {
 
 async function querySynth() { try { await synthSend(SYNTH_QUERY(synthTab.kind)); } catch (e) { /* no MIDI */ } }
 
+// The parameter tables are English, and so is the CSV file; the page shows
+// them through tr().
 function renderSynth() {
   for (const b of $('synth-tabs').children) b.classList.toggle('active', b.textContent === synthTab.label);
   const box = $('synth-params');
@@ -730,38 +736,38 @@ function renderSynth() {
   $('btn-synth-export').disabled = !synthSupported;
   $('btn-synth-import').disabled = !synthSupported;
   $('btn-synth-save').disabled = !synthUnsaved;
-  $('btn-synth-save').textContent = synthUnsaved ? 'Save (unsaved changes)' : 'Save';
+  setText($('btn-synth-save'), synthUnsaved ? tr('Save (unsaved changes)') : tr('Save'));
   for (const p of synthTab.params) {
-    if (p.h) { const h = document.createElement('h3'); h.textContent = p.h; box.append(h); continue; }
+    if (p.h) { const h = document.createElement('h3'); h.textContent = tr(p.h); box.append(h); continue; }
     const cur = synthVals?.[p.i];
     const set = !!cur?.set;
-    const lab = document.createElement('label'); lab.textContent = p.label;
+    const lab = document.createElement('label'); lab.textContent = tr(p.label);
     let ctl;
     if (p.options) {
       ctl = document.createElement('select');
-      p.options.forEach((o, k) => { const op = document.createElement('option'); op.value = k; op.textContent = o; ctl.append(op); });
+      p.options.forEach((o, k) => { const op = document.createElement('option'); op.value = k; op.textContent = tr(o); ctl.append(op); });
     } else {
       ctl = document.createElement('input'); ctl.type = 'range'; ctl.min = p.min; ctl.max = p.max; ctl.step = 1;
     }
     ctl.value = set ? cur.value : p.start;
     ctl.disabled = !synthVals;
     const val = document.createElement('span'); val.className = 'val' + (set ? ' set' : '');
-    const text = v => p.options ? 'set' : (p.fmt ? p.fmt(+v) : String(v));
-    const defv = p.defText ?? (p.options ? p.options[p.start] : text(p.start));
-    const orig = 'Original (' + defv + ')';
+    const text = v => p.options ? tr('set') : (p.fmt ? dec(tr(p.fmt(+v))) : String(v));
+    const defv = p.defText ?? (p.options ? tr(p.options[p.start]) : text(p.start));
+    const orig = tr('Original ({v})', { v: defv });
     val.textContent = set ? text(ctl.value) : orig;
-    const rst = document.createElement('button'); rst.textContent = 'Default (' + defv + ')';
-    rst.title = 'Back to the original value, ' + defv + ', live';
+    const rst = document.createElement('button'); rst.textContent = tr('Default ({v})', { v: defv });
+    rst.title = tr('Back to the original value, {v}, live', { v: defv });
     rst.className = set ? '' : 'off';
     ctl.addEventListener('input', () => { val.textContent = text(ctl.value); val.className = 'val set'; });
     ctl.addEventListener('change', async () => {
       synthVals[p.i] = { set: 1, value: +ctl.value };
       synthUnsaved = true;
       if (synthTab.startOnly)
-        setStatus('synth-status', `${synthTab.label}: applies the next time it starts (power-up, or switched to from another persona).`, 'ok');
+        setStatus('synth-status', tr('{name}: applies the next time it starts (power-up, or switched to from another persona).', { name: synthTab.label }), 'ok');
       rst.className = ''; val.className = 'val set'; val.textContent = text(ctl.value);
-      $('btn-synth-save').disabled = false; $('btn-synth-save').textContent = 'Save (unsaved changes)';
-      try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+      $('btn-synth-save').disabled = false; setText($('btn-synth-save'), tr('Save (unsaved changes)'));
+      try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
     });
     rst.addEventListener('click', async () => {
       synthVals[p.i] = { set: 0, value: 0 };
@@ -771,8 +777,8 @@ function renderSynth() {
         await synthSend(SYNTH_SYX(synthTab.kind, p.i, 0, 0));
         await sendOriginals(synthTab, synthVals, p.i);
         setStatus('synth-status', p.noLive && synthIsRunning(synthTab)
-          ? 'The GS2K reverb is back to its MU2000 state with the next reset or start.' : '');
-      } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+          ? tr('The GS2K reverb is back to its MU2000 state with the next reset or start.') : '');
+      } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
     });
     box.append(lab, ctl, val, rst);
   }
@@ -785,8 +791,8 @@ $('btn-synth-restore').addEventListener('click', async () => {
     await sendOriginals(synthTab, synthVals, -1);
     synthUnsaved = true;
     renderSynth();
-    setStatus('synth-status', `${synthTab.label}: every parameter original. Save keeps it.`, 'ok');
-  } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+    setStatus('synth-status', tr('{name}: every parameter original. Save keeps it.', { name: synthTab.label }), 'ok');
+  } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
 });
 // ---- presets as CSV: export what the board holds now (RAM), import into its
 // RAM (Save keeps it). One row per parameter of every synth:
@@ -821,8 +827,10 @@ $('btn-synth-export').addEventListener('click', async () => {
     a.download = 'rollin-llama-synth-defaults.csv';
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    setStatus('synth-status', 'Exported the values the board holds now' + (synthUnsaved ? ' (including unsaved changes).' : '.'), 'ok');
-  } catch (e) { setStatus('synth-status', 'Export failed: ' + e.message, 'err'); }
+    setStatus('synth-status', synthUnsaved
+      ? tr('Exported the values the board holds now (including unsaved changes).')
+      : tr('Exported the values the board holds now.'), 'ok');
+  } catch (e) { setStatus('synth-status', tr('Export failed: {e}', { e: errText(e) }), 'err'); }
 });
 
 function parseCsv(text) {
@@ -893,18 +901,19 @@ $('synth-file').addEventListener('change', async e => {
     await synthReadAll();
     synthVals = synthCache[synthTab.kind].map(x => ({ ...x }));
     renderSynth();
-    setStatus('synth-status', `Imported ${n} values from ${f.name}. Press Save to keep them on the board.`, 'ok');
-  } catch (e) { setStatus('synth-status', 'Import failed: ' + e.message, 'err'); }
+    setStatus('synth-status', tr('Imported {n} values from {file}. Press Save to keep them on the board.', { n, file: f.name }), 'ok');
+  } catch (e) { setStatus('synth-status', tr('Import failed: {e}', { e: errText(e) }), 'err'); }
 });
 
 $('btn-synth-save').addEventListener('click', async () => {
   try {
     await synthSend(SYNTH_SAVE);
-    setStatus('synth-status', 'Saved on the board.', 'ok');
+    setStatus('synth-status', tr('Saved on the board.'), 'ok');
     setTimeout(querySynth, 200);       // the reply confirms: nothing unsaved
-  } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+  } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
 });
 renderSynth();
+onLanguage(renderSynth);
 
 // ---- volume (live, MIDI mode) ----------------------------------------------
 // 128 steps of 0.5 dB, 127 = 0 dB, 0 = mute; the board persists the last
@@ -914,12 +923,12 @@ renderSynth();
 // again whenever the board (re)appears as a MIDI device. Until a reply
 // arrives the readout says so instead of guessing.
 function volumeLabel(v) {
-  return v === 0 ? '0 · mute' : `${v} · ${(-0.5 * (VOLUME_MAX - v)).toFixed(1)} dB`;
+  return v === 0 ? tr('0 · mute') : dec(`${v} · ${(-0.5 * (VOLUME_MAX - v)).toFixed(1)} dB`);
 }
 let volumeKnown = false, stageKnown = false;
 function showVolume() {
   const v = +$('vol-slider').value;
-  $('vol-value').textContent = volumeKnown ? volumeLabel(v) : `${volumeLabel(v)} (not read)`;
+  setText($('vol-value'), volumeKnown ? volumeLabel(v) : tr('{v} (not read)', { v: volumeLabel(v) }));
 }
 $('vol-slider').addEventListener('input', showVolume);
 showVolume();
@@ -992,7 +1001,7 @@ async function queryLive() {
     $('stage-mt').disabled = true; $('stage-sc').disabled = true;
     clearTimeout(queryTimer);
     readingDone();
-    readingDone = slowStatus('volume-status', 'Reading the current level…');
+    readingDone = slowStatus('volume-status', tr('Reading the current level…'));
     let tries = 0;
     const tick = () => {
       if (volumeKnown) {
@@ -1007,9 +1016,9 @@ async function queryLive() {
       if (tries++ >= QUERY_TRIES) {
         readingDone();
         setStatus('volume-status',
-          'No answer from the board — its firmware may predate the volume control.', 'err');
+          tr('No answer from the board — its firmware may predate the volume control.'), 'err');
         setStatus('persona-status',
-          'No answer from the board. Check that it is plugged in and in normal (MIDI) mode.', 'err');
+          tr('No answer from the board. Check that it is plugged in and in normal (MIDI) mode.'), 'err');
         return;
       }
       out.send(VOLUME_QUERY);
@@ -1051,10 +1060,11 @@ async function sendStage(box) {
     if (!out) { box.checked = !box.checked; return; }
     out.send(STAGE_SYX((mt ? 1 : 0) | (sc ? 2 : 0)));
     setStatus('stage-status',
-      `MT-32 / CM-32L ${mt ? 'on' : 'off'}, SC-55 ${sc ? 'on' : 'off'} — the board stores it after a few idle seconds.`, 'ok');
+      tr('MT-32 / CM-32L {mt}, SC-55 {sc} — the board stores it after a few idle seconds.',
+        { mt: mt ? tr('on') : tr('off'), sc: sc ? tr('on') : tr('off') }), 'ok');
   } catch (e) {
     box.checked = !box.checked;
-    setStatus('stage-status', 'MIDI access failed: ' + e.message, 'err');
+    setStatus('stage-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err');
   }
 }
 $('stage-mt').addEventListener('change', e => sendStage(e.target));
@@ -1067,8 +1077,8 @@ $('btn-set-volume').addEventListener('click', async () => {
     const out = await midiOut('volume-status');
     if (!out) {
       setStatus('volume-status',
-        `No "${MIDI_NAME}" MIDI device found — the board must be plugged in ` +
-        'and in normal (MIDI) mode, not BOOTSEL.', 'err');
+        tr('No "{name}" MIDI device found. The board must be plugged in ' +
+           'and in normal (MIDI) mode, not BOOTSEL.', { name: MIDI_NAME }), 'err');
       return;
     }
     const inp = midiIn();
@@ -1080,10 +1090,10 @@ $('btn-set-volume').addEventListener('click', async () => {
     volumeKnown = true;                 // what we just sent is the level now
     showVolume();
     setStatus('volume-status',
-      `Volume ${volumeLabel(v)} sent — the board stores it after a few idle seconds.`, 'ok');
+      tr('Volume {v} sent — the board stores it after a few idle seconds.', { v: volumeLabel(v) }), 'ok');
     watchArrivals();                    // permission is granted from here on
   } catch (e) {
-    setStatus('volume-status', 'MIDI access failed: ' + e.message, 'err');
+    setStatus('volume-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err');
   } finally {
     $('btn-set-volume').disabled = false;
   }
@@ -1092,9 +1102,9 @@ $('btn-set-volume').addEventListener('click', async () => {
 // ---- firmware flash (M4) ----------------------------------------------------
 $('btn-flash-fw').addEventListener('click', () => {
   if (linkBusy) {
-    showError('Board busy',
-      '<p>A read or write operation is in progress — wait for it to ' +
-      'finish before flashing firmware.</p>');
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before flashing firmware.</p>'));
     return;
   }
   $('fw-file').click();
@@ -1104,9 +1114,9 @@ $('fw-file').addEventListener('change', async e => {
   if (!f) return;
   e.target.value = '';
   if (linkBusy) {     // an operation started while the file picker was open
-    showError('Board busy',
-      '<p>A read or write operation is in progress — wait for it to ' +
-      'finish before flashing firmware.</p>');
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before flashing firmware.</p>'));
     return;
   }
   const bar = $('fw-progress');
@@ -1116,15 +1126,15 @@ $('fw-file').addEventListener('change', async e => {
     const hits = (lo, hi) => ranges.some(r => r.addr < hi && r.addr + r.data.length > lo);
     const wipesRoms = romExtents().some(([lo, hi]) => hits(FLASH_BASE + lo, FLASH_BASE + hi));
     const wipesSettings = hits(FLASH_BASE + SETTINGS_OFF, FLASH_BASE + SETTINGS_OFF + SECTOR);
-    const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const file = escHtml(f.name);
     // A UF2 reaches the first 16 MB only (the bootloader's 3-byte
     // addresses); refuse anything else before a single sector is erased,
     // rather than fail half way through.
     if (ranges.some(r => r.addr < FLASH_BASE || r.addr + r.data.length > FLASH_BASE + UPPER_BASE)) {
-      showError('This file cannot be flashed',
-        `<p><b>${esc(f.name)}</b> writes outside the part of the flash a firmware ` +
-        'file can reach. Nothing was written. Use a release file.</p>');
-      setStatus('fw-status', 'Refused — the file writes outside the firmware area.', 'err');
+      showError(tr('This file cannot be flashed'),
+        tr('<p><b>{file}</b> writes outside the part of the flash a firmware ' +
+           'file can reach. Nothing was written. Use a release file.</p>', { file }));
+      setStatus('fw-status', tr('Refused — the file writes outside the firmware area.'), 'err');
       return;
     }
     // Board-revision gate: an image that needs a newer board than this one
@@ -1135,68 +1145,70 @@ $('fw-file').addEventListener('change', async e => {
     const fwImg = uf2Firmware(ranges);
     const fileCheck = fwImg ? fwCheck(fwImg) : { state: 'none' };
     if (fileCheck.state === 'corrupt') {
-      showError('This file is damaged',
-        `<p>The firmware inside <b>${esc(f.name)}</b> fails its integrity check ` +
-        `(expected CRC-32 ${hex8(fileCheck.crc)}, computed ${hex8(fileCheck.got)}).</p>` +
-        '<p>Nothing was written. Download the release file again.</p>');
-      setStatus('fw-status', 'Refused — the file is damaged.', 'err');
+      showError(tr('This file is damaged'),
+        tr('<p>The firmware inside <b>{file}</b> fails its integrity check ' +
+           '(expected CRC-32 {want}, computed {got}).</p>' +
+           '<p>Nothing was written. Download the release file again.</p>',
+          { file, want: hex8(fileCheck.crc), got: hex8(fileCheck.got) }));
+      setStatus('fw-status', tr('Refused — the file is damaged.'), 'err');
       return;
     }
     const needHw = uf2MinHw(ranges);
     if (needHw && boardRev.rev && boardRev.rev < needHw) {
-      showError('This image does not fit this board',
-        `<p><b>${esc(f.name)}</b> needs board revision ${revText(needHw)} or newer. ` +
-        `This board is revision ${revText(boardRev.rev)} (${boardRev.desc}).</p>` +
-        '<p>Nothing was written. Use a release made for your board revision.</p>');
-      setStatus('fw-status', 'Refused — image needs a newer board revision.', 'err');
+      showError(tr('This image does not fit this board'),
+        tr('<p><b>{file}</b> needs board revision {need} or newer. ' +
+           'This board is revision {rev} ({desc}).</p>' +
+           '<p>Nothing was written. Use a release made for your board revision.</p>',
+          { file, need: revText(needHw), rev: revText(boardRev.rev), desc: tr(boardRev.desc) }));
+      setStatus('fw-status', tr('Refused — image needs a newer board revision.'), 'err');
       return;
     }
     const versions =
       '<table class="vers">' +
-      `<tr><td>Installed now</td><td class="mono">${esc(installedVersion ?? 'none (blank or pre-release image)')}</td></tr>` +
-      `<tr><td>In this file</td><td class="mono">${esc(uf2VersionText(ranges) ?? 'no version block')}</td></tr>` +
-      (fileCheck.state === 'ok' ? `<tr><td>File check</td><td class="mono">firmware verified (CRC-32 ${hex8(fileCheck.crc)})</td></tr>` : '') +
-      (needHw ? `<tr><td>Needs board</td><td class="mono">${esc(revText(needHw))}` +
-                (boardRev.rev ? ` — this board: ${esc(revText(boardRev.rev))}` : ' — this board: unknown') +
+      `<tr><td>${tr('Installed now')}</td><td class="mono">${escHtml(installedVersion ?? tr('none (blank or pre-release image)'))}</td></tr>` +
+      `<tr><td>${tr('In this file')}</td><td class="mono">${escHtml(uf2VersionText(ranges) ?? tr('no version block'))}</td></tr>` +
+      (fileCheck.state === 'ok' ? `<tr><td>${tr('File check')}</td><td class="mono">${tr('firmware verified (CRC-32 {crc})', { crc: hex8(fileCheck.crc) })}</td></tr>` : '') +
+      (needHw ? `<tr><td>${tr('Needs board')}</td><td class="mono">${escHtml(revText(needHw))}` +
+                tr(' — this board: {rev}', { rev: boardRev.rev ? revText(boardRev.rev) : tr('unknown') }) +
                 '</td></tr>' : '') +
       '</table>';
     let ok;
     if (wipesRoms || wipesSettings) {
-      ok = await confirmDialog('This is the full recovery image',
-        `<p><b>${esc(f.name)}</b> rewrites the whole flash, not just the firmware.</p>` +
+      ok = await confirmDialog(tr('This is the full recovery image'),
+        tr('<p><b>{file}</b> rewrites the whole flash, not just the firmware.</p>', { file }) +
         versions +
-        (wipesRoms ? '<p><b>Every ROM you have uploaded will be erased</b> ' +
-          'and has to be uploaded again afterwards.</p>' : '') +
-        (wipesSettings ? '<p>Settings — USB interfaces, volume, the remembered ' +
-          'mode — go back to their defaults.</p>' : '') +
-        '<p>The normal update file (without <code>-full</code>) keeps ROMs ' +
-        'and settings. Only use this one for a card in an unknown state.</p>',
-        'Flash the full image');
+        (wipesRoms ? tr('<p><b>Every ROM you have uploaded will be erased</b> ' +
+          'and has to be uploaded again afterwards.</p>') : '') +
+        (wipesSettings ? tr('<p>Settings — USB interfaces, volume, the remembered ' +
+          'mode — go back to their defaults.</p>') : '') +
+        tr('<p>The normal update file (without <code>-full</code>) keeps ROMs ' +
+           'and settings. Only use this one for a card in an unknown state.</p>'),
+        tr('Flash the full image'));
     } else {
-      ok = await confirmDialog('Flash this firmware?',
-        `<p><b>${esc(f.name)}</b> updates the firmware and the sound ` +
-        'engines. Your uploaded ROMs and your settings are kept.</p>' + versions +
-        '<p>The board reboots when the flash has been verified.</p>',
-        'Flash');
+      ok = await confirmDialog(tr('Flash this firmware?'),
+        tr('<p><b>{file}</b> updates the firmware and the sound ' +
+           'engines. Your uploaded ROMs and your settings are kept.</p>', { file }) + versions +
+        tr('<p>The board reboots when the flash has been verified.</p>'),
+        tr('Flash'));
     }
-    if (!ok) { setStatus('fw-status', 'Cancelled — nothing was written.'); return; }
+    if (!ok) { setStatus('fw-status', tr('Cancelled — nothing was written.')); return; }
     setStatus('fw-status',
-      `${f.name}: ${ranges.length} region(s), ${total.toLocaleString()} flash bytes`);
+      tr('{file}: {n} region(s), {bytes} flash bytes', { file: f.name, n: ranges.length, bytes: num(total) }));
     bar.classList.remove('hidden');
     $('btn-flash-fw').disabled = true;
     linkBusy = true;
     await flashUf2(picoboot, ranges, (frac, label) => {
       bar.value = Math.round(frac * 100);
-      setStatus('fw-status', `${label}… ${Math.round(frac * 100)}%`);
+      setStatus('fw-status', tr('{what}… {p}%', { what: tr(label), p: Math.round(frac * 100) }));
     }, (a, n, f) => blockErase(picoboot, a, n, f));
-    setStatus('fw-status', 'Flashed and verified — rebooting the board.', 'ok');
+    setStatus('fw-status', tr('Flashed and verified — rebooting the board.'), 'ok');
     expectReboot = true;
     await picoboot.reboot();
     bar.classList.add('hidden');
   } catch (err) {
     bar.classList.add('hidden');
     $('btn-flash-fw').disabled = false;
-    setStatus('fw-status', 'Flash failed: ' + err.message, 'err');
+    setStatus('fw-status', tr('Flash failed: {e}', { e: errText(err) }), 'err');
   } finally {
     linkBusy = false;
   }
@@ -1214,8 +1226,10 @@ fetch('build.json', { cache: 'no-cache' }).then(r => r.json()).then(b => {
   const a = document.createElement('a');
   a.href = `https://github.com/eivindbohler/rollin-llama/commit/${sha}`;
   a.textContent = sha.slice(0, 7);
-  a.title = `Deployed from commit ${sha}`;
-  el.append('Flasher build ', a);
+  setTitle(a, tr('Deployed from commit {sha}', { sha }));
+  const label = document.createElement('span');
+  setText(label, tr('Flasher build'));
+  el.append(label, ' ', a);
   if (b.built) el.append(` · ${b.built}`);
 }).catch(() => {});
 
@@ -1352,15 +1366,15 @@ function buildRomTable() {
   for (const p of PERSONAS) {
     const card = document.createElement('div');
     card.className = 'subcard';
-    let rows = '<tr><th>ROM</th><th style="text-align:right">Size</th>' +
-               '<th>Reference SHA-1</th><th></th></tr>';
+    let rows = '<tr><th>ROM</th><th style="text-align:right" data-i18n>Size</th>' +
+               '<th data-i18n>Reference SHA-1</th><th></th></tr>';
     for (const r of REFERENCE_ROMS.filter(r => r.set === p.set)) {
       rows +=
         `<tr><td><span class="dot" data-dot="${r.name}"></span>${r.label}` +
-        (ROW_NOTES[r.name] ? `<span class="rnote">${ROW_NOTES[r.name]}</span>` : '') + `</td>` +
-        `<td class="mono">${r.size.toLocaleString()}</td>` +
+        (ROW_NOTES[r.name] ? `<span class="rnote" data-i18n>${ROW_NOTES[r.name]}</span>` : '') + `</td>` +
+        `<td class="mono" data-num="${r.size}"></td>` +
         `<td class="mono">${r.sha1}</td>` +
-        `<td><button data-upload="${r.name}" disabled>Upload…</button></td></tr>`;
+        `<td><button data-upload="${r.name}" disabled data-i18n>Upload…</button></td></tr>`;
     }
     card.innerHTML =
       `<div class="phead"><b>${p.label} <span class="pver">(${p.version})</span></b>` +
@@ -1370,16 +1384,19 @@ function buildRomTable() {
     list.appendChild(card);
   }
   list.onclick = onRomListClick;
+  list.querySelectorAll('[data-num]').forEach(td => setText(td, num(+td.dataset.num)));
+  translate(list);
   renderGs2kNote();
 }
 buildRomTable();
+onLanguage(renderGs2kNote);
 
 // Back to "checking…" — done the moment the section is shown on connect,
 // so a reconnect never shows the previous session's dots.
 function resetRomCards() {
   document.querySelectorAll('.dot').forEach(d => d.className = 'dot');
   document.querySelectorAll('[data-persona-status]').forEach(el => {
-    el.textContent = 'checking…'; el.className = 'mono pstatus';
+    setText(el, tr('checking…')); el.className = 'mono pstatus';
   });
 }
 
@@ -1392,7 +1409,7 @@ async function renderRomTable() {
     pushTable = parsePushTable(pdv);
     fwTables = parseFwTables(await picoboot.read(FLASH_BASE + FWTAB_TBL_OFF, 128));
   } catch (e) {
-    setStatus('rom-status', 'could not read the board’s ROM layout: ' + e.message, 'err');
+    setStatus('rom-status', tr('could not read the board’s ROM layout: {e}', { e: errText(e) }), 'err');
   }
   await verifyAll();
   setUploadsEnabled(true);
@@ -1420,13 +1437,13 @@ function setUploadsEnabled(on) {
 const verifyBar = {
   show() {
     $('verify-progress').value = 0;
-    $('verify-label').textContent = 'Verifying ROMs…';
+    setText($('verify-label'), tr('Verifying ROMs…'));
     $('verify-wrap').classList.remove('hidden');
   },
   set(frac) {
     const pct = Math.round(100 * Math.min(Math.max(frac, 0), 1));
     $('verify-progress').value = pct;
-    $('verify-label').textContent = `Verifying ROMs… ${pct}%`;
+    setText($('verify-label'), tr('Verifying ROMs… {p}%', { p: pct }));
   },
   hide() { $('verify-wrap').classList.add('hidden'); },
 };
@@ -1455,9 +1472,9 @@ async function verifyAll() {
         // Read failed (timeout / unplug): stop the cascade, mark what's left.
         document.querySelectorAll('.dot.busy').forEach(d => d.className = 'dot err');
         const el = document.querySelector(`[data-persona-status="${p.id}"]`);
-        if (el) { el.textContent = ''; el.className = 'mono pstatus'; }
+        if (el) { setText(el, ''); el.className = 'mono pstatus'; }
         if (picoboot)   // disconnect handler already explains the unplug case
-          setStatus('rom-status', 'Verification aborted: ' + e.message, 'err');
+          setStatus('rom-status', tr('Verification aborted: {e}', { e: errText(e) }), 'err');
         return;
       }
       before += mine;
@@ -1500,7 +1517,7 @@ async function verifyPersona(id, onFrac = () => {}) {
   const rec = personaRecord(id);
   if (id === GS2K) return verifyGs2k(rec, onFrac);
   if (!rec || !rec.images.length) {
-    el.textContent = 'not supported by the installed firmware';
+    setText(el, tr('not supported by the installed firmware'));
     el.className = 'mono pstatus err';
     files.forEach(r => dot(r.name).className = 'dot err');
     return;
@@ -1512,7 +1529,7 @@ async function verifyPersona(id, onFrac = () => {}) {
   // read as if the uploaded file had vanished).
   const blank = await blankFiles(id, rec);
   if (blank === files.length) {
-    el.textContent = 'ROMs missing — upload below';
+    setText(el, tr('ROMs missing — upload below'));
     el.className = 'mono pstatus err';
     files.forEach(r => dot(r.name).className = 'dot err');
     return;
@@ -1527,18 +1544,18 @@ async function verifyPersona(id, onFrac = () => {}) {
   const expect = expectedHash(rec);
   if (blank === 0 && expect !== null && expect !== 0n) {
     files.forEach(r => dot(r.name).className = 'dot busy');
-    el.textContent = 'verifying…';
+    setText(el, tr('verifying…'));
     await new Promise(res => setTimeout(res));
     let got = null;
     try {
       got = await hashImages(pushedImages(rec), f => {
-        el.textContent = `verifying… ${Math.round(100 * f)}%`;
+        setText(el, tr('verifying… {p}%', { p: Math.round(100 * f) }));
         onFrac(f);
       });
     } catch (e) { console.warn(`hash stub (${id}): ${e.message}; reading back instead`); }
     if (got === expect) {
       files.forEach(r => dot(r.name).className = 'dot ok');
-      el.textContent = ''; el.className = 'mono pstatus';
+      setText(el, ''); el.className = 'mono pstatus';
       onFrac(1);
       return;
     }
@@ -1557,18 +1574,17 @@ async function verifyPersona(id, onFrac = () => {}) {
     await new Promise(res => setTimeout(res));   // paint the spinner
     const len = plan[r.name].parts.reduce((a, pt) => a + pt.len, 0);
     const good = await readAndCheckFile(rec, r, plan[r.name], f => {
-      el.textContent =
-        `verifying… ${Math.round(100 * (done + f * len) / grand)}%`;
+      setText(el, tr('verifying… {p}%', { p: Math.round(100 * (done + f * len) / grand) }));
       onFrac((done + f * len) / grand);
     });
     done += len;
     dot(r.name).className = 'dot ' + (good === true ? 'ok' : good === 'half' ? 'half' : 'err');
-    dot(r.name).title = good === 'half'
-      ? 'First half in place (shared with the MT-32 PCM ROM). Upload this ROM for the rest.' : '';
+    setTitle(dot(r.name), good === 'half'
+      ? tr('First half in place (shared with the MT-32 PCM ROM). Upload this ROM for the rest.') : '');
     if (good === true) ok++;
   }
   const all = ok === files.length;
-  el.textContent = all ? '' : `${ok}/${files.length} verified`;
+  setText(el, all ? '' : tr('{n}/{all} verified', { n: ok, all: files.length }));
   el.className = 'mono pstatus ' + (all ? '' : 'err');
 }
 
@@ -1645,11 +1661,11 @@ $('rom-file').addEventListener('change', async e => {
   if (f && name) await uploadRom(name, f);
 });
 
-const escHtml = s => s.replace(/[<>&]/g,
+const escHtml = s => String(s).replace(/[<>&]/g,
   c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
 
 function showError(title, html) {
-  $('rom-error-title').textContent = title;
+  setText($('rom-error-title'), title);
   $('rom-error-msg').innerHTML = html;
   $('rom-error').showModal();
 }
@@ -1665,7 +1681,7 @@ $('btn-erase-roms').addEventListener('click', async () => {
   if (!picoboot || linkBusy) return;
   let spans;
   try { spans = romEraseSpans(manifest); } catch (err) {
-    showError('Nothing was erased', `<p>The ROM areas on this board could not be told apart from the rest: ${escHtml(err.message)}.</p>`);
+    showError(tr('Nothing was erased'), tr('<p>The ROM areas on this board could not be told apart from the rest: {e}.</p>', { e: escHtml(errText(err)) }));
     return;
   }
   const total = spans.reduce((a, [lo, hi]) => a + hi - lo, 0);
@@ -1675,31 +1691,31 @@ $('btn-erase-roms').addEventListener('click', async () => {
       .map(r => document.querySelector(`[data-dot="${r.name}"]`)?.className ?? '');
     if (dots.some(c => c.includes('ok'))) present.push(p.label);
   }
-  const ok = await confirmDialog('Erase all ROMs?',
-    '<p>This erases <b>every ROM uploaded to the board</b>' +
-    (present.length ? ` (${present.map(escHtml).join(', ')})` : '') +
-    '. No persona will start until its ROMs are uploaded again.</p>' +
-    '<p>Firmware, the sound engines and your settings are kept.</p>',
-    'Erase all ROMs');
-  if (!ok) { setStatus('rom-status', 'Cancelled — nothing was erased.'); return; }
+  const ok = await confirmDialog(tr('Erase all ROMs?'),
+    tr('<p>This erases <b>every ROM uploaded to the board</b>{which}. ' +
+       'No persona will start until its ROMs are uploaded again.</p>' +
+       '<p>Firmware, the sound engines and your settings are kept.</p>',
+      { which: present.length ? ` (${present.map(escHtml).join(', ')})` : '' }),
+    tr('Erase all ROMs'));
+  if (!ok) { setStatus('rom-status', tr('Cancelled — nothing was erased.')); return; }
   setUploadsEnabled(false);
   linkBusy = true;
   document.querySelectorAll('.dot').forEach(d => d.className = 'dot busy');
-  document.querySelectorAll('[data-persona-status]').forEach(el => { el.textContent = 'erasing…'; el.className = 'mono pstatus'; });
+  document.querySelectorAll('[data-persona-status]').forEach(el => { setText(el, tr('erasing…')); el.className = 'mono pstatus'; });
   try {
     let done = 0;
     for (const [lo, hi] of spans) {
       await eraseFlash(lo, hi - lo,
-        f => setStatus('rom-status', `Erasing ROMs… ${Math.round(100 * (done + f * (hi - lo)) / total)}%`));
+        f => setStatus('rom-status', tr('Erasing ROMs… {p}%', { p: Math.round(100 * (done + f * (hi - lo)) / total) })));
       done += hi - lo;
     }
     gs2kOk = false;
     gs2kRetry = gs2kAllHeld();
-    setStatus('rom-status', 'All ROMs erased.', 'ok');
+    setStatus('rom-status', tr('All ROMs erased.'), 'ok');
   } catch (err) {
     if (picoboot)      // an unplug is already reported by the disconnect handler
-      setStatus('rom-status', 'Erase failed: ' + err.message +
-        ' — the ROM area may be partly erased; upload the ROMs again.', 'err');
+      setStatus('rom-status', tr('Erase failed: {e} — the ROM area may be partly erased; upload the ROMs again.',
+        { e: errText(err) }), 'err');
   } finally {
     linkBusy = false;
   }
@@ -1722,20 +1738,20 @@ $('zip-file').addEventListener('change', async e => {
   e.target.value = '';
   if (!f) return;
   if (linkBusy) {
-    showError('Board busy',
-      '<p>A read or write operation is in progress — wait for it to ' +
-      'finish before uploading ROMs.</p>');
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before uploading ROMs.</p>'));
     return;
   }
   if (!picoboot || !manifest) {
-    showError('Not connected',
-      '<p>The board is not connected (or has no firmware yet — flash ' +
-      'firmware first). Nothing was written.</p>');
+    showError(tr('Not connected'),
+      tr('<p>The board is not connected (or has no firmware yet — flash ' +
+      'firmware first). Nothing was written.</p>'));
     return;
   }
   const dotOk = name => (document.querySelector(`[data-dot="${name}"]`)?.className ?? '').includes('ok');
   setUploadsEnabled(false);
-  setStatus('rom-status', `Reading ${f.name}…`);
+  setStatus('rom-status', tr('Reading {file}…', { file: f.name }));
   const matches = new Map();       // reference name → { entry, data }
   const skipped = [];
   let scanned = 0;
@@ -1743,13 +1759,13 @@ $('zip-file').addEventListener('change', async e => {
     const files = await zipFiles(new Uint8Array(await f.arrayBuffer()));
     const sizes = new Set(REFERENCE_ROMS.map(r => r.size));
     for (const en of files) {
-      if (en.skip) { skipped.push(`${en.name} (${en.skip})`); continue; }
+      if (en.skip) { skipped.push(`${en.name} (${errText({ message: en.skip })})`); continue; }
       if (!sizes.has(en.size)) continue;
       let data;
-      try { data = await en.data(); } catch (err) { skipped.push(`${en.name} (${err.message})`); continue; }
+      try { data = await en.data(); } catch (err) { skipped.push(`${en.name} (${errText(err)})`); continue; }
       if (data.length !== en.size) continue;
       scanned++;
-      setStatus('rom-status', `Reading ${f.name}… ${scanned} candidate file(s) hashed`);
+      setStatus('rom-status', tr('Reading {file}… {n} candidate file(s) hashed', { file: f.name, n: scanned }));
       const h = await sha1hex(data);
       for (const r of REFERENCE_ROMS)
         if (r.sha1 === h && !matches.has(r.name)) matches.set(r.name, { entry: en.name, data });
@@ -1757,7 +1773,7 @@ $('zip-file').addEventListener('change', async e => {
   } catch (err) {
     setStatus('rom-status', '');
     setUploadsEnabled(true);
-    showError('Could not read the zip', `<p><b>${escHtml(f.name)}</b>: ${escHtml(err.message)}</p>`);
+    showError(tr('Could not read the zip'), `<p><b>${escHtml(f.name)}</b>: ${escHtml(errText(err))}</p>`);
     return;
   }
 
@@ -1774,32 +1790,37 @@ $('zip-file').addEventListener('change', async e => {
     const earlier = refs.filter(r => !matches.has(r.name) && !dotOk(r.name) && gs2kFiles.has(r.name));
     const miss = refs.filter(r => !matches.has(r.name) && !dotOk(r.name) && !gs2kFiles.has(r.name));
     todo.push(...up.map(r => r.name));
+    const names = list => list.map(r => r.label).join(', ');
+    const dim = html => `<span class="dim">${html}</span>`;
     rows += `<li><b>${p.label}</b>: ` +
-      (up.length ? `upload ${up.map(r => r.label).join(', ')}` : '<span class="dim">nothing to upload</span>') +
-      (have.length ? `<span class="dim"> · already on the board: ${have.map(r => r.label).join(', ')}</span>` : '') +
-      (earlier.length ? `<span class="dim"> · added earlier: ${earlier.map(r => r.label).join(', ')}</span>` : '') +
-      (miss.length ? `<span class="dim"> · not in the zip: ${miss.map(r => r.label).join(', ')}</span>` : '') +
+      (up.length ? tr('upload {roms}', { roms: names(up) }) : dim(tr('nothing to upload'))) +
+      (have.length ? dim(tr(' · already on the board: {roms}', { roms: names(have) })) : '') +
+      (earlier.length ? dim(tr(' · added earlier: {roms}', { roms: names(earlier) })) : '') +
+      (miss.length ? dim(tr(' · not in the zip: {roms}', { roms: names(miss) })) : '') +
       (p.id === GS2K && up.length && miss.length
-        ? '<span class="dim"> — the MU2000 ROMs are written together, once all six are here</span>' : '') +
+        ? dim(tr(' — the MU2000 ROMs are written together, once all six are here')) : '') +
       '</li>';
   }
   const skipNote = skipped.length
-    ? `<p class="tag">Skipped: ${skipped.map(escHtml).join('; ')}</p>` : '';
+    ? `<p class="tag">${tr('Skipped: {files}', { files: skipped.map(escHtml).join('; ') })}</p>` : '';
+  const counts = { file: escHtml(f.name), n: matches.size, all: REFERENCE_ROMS.length };
   if (!todo.length) {
     setStatus('rom-status', '');
     setUploadsEnabled(true);
-    showError(matches.size ? 'Nothing to upload' : 'No ROMs found in the zip',
-      `<p><b>${escHtml(f.name)}</b>: ${matches.size} of ${REFERENCE_ROMS.length} reference ROMs matched` +
-      (matches.size ? ', all of them already on the board.' : ' — no file inside has a matching SHA-1.') +
+    showError(matches.size ? tr('Nothing to upload') : tr('No ROMs found in the zip'),
+      '<p>' + (matches.size
+        ? tr('<b>{file}</b>: {n} of {all} reference ROMs matched, all of them already on the board.', counts)
+        : tr('<b>{file}</b>: {n} of {all} reference ROMs matched — no file inside has a matching SHA-1.', counts)) +
       `</p><ul class="found">${rows}</ul>${skipNote}`);
     return;
   }
-  const ok = await confirmDialog(`Upload ${todo.length} ROM${todo.length > 1 ? 's' : ''} from the zip?`,
-    `<p><b>${escHtml(f.name)}</b> holds ${matches.size} of the ${REFERENCE_ROMS.length} reference ROMs ` +
-    '(matched by SHA-1, file names do not matter).</p>' +
+  const ok = await confirmDialog(
+    todo.length > 1 ? tr('Upload {n} ROMs from the zip?', { n: todo.length }) : tr('Upload 1 ROM from the zip?'),
+    tr('<p><b>{file}</b> holds {n} of the {all} reference ROMs ' +
+       '(matched by SHA-1, file names do not matter).</p>', counts) +
     `<ul class="found">${rows}</ul>${skipNote}`,
-    `Upload ${todo.length} ROM${todo.length > 1 ? 's' : ''}`);
-  if (!ok) { setStatus('rom-status', 'Cancelled — nothing was written.'); setUploadsEnabled(true); return; }
+    todo.length > 1 ? tr('Upload {n} ROMs', { n: todo.length }) : tr('Upload 1 ROM'));
+  if (!ok) { setStatus('rom-status', tr('Cancelled — nothing was written.')); setUploadsEnabled(true); return; }
 
   batchUpload = true;
   let done = 0, failed = [], held = 0;
@@ -1812,14 +1833,15 @@ $('zip-file').addEventListener('change', async e => {
       const m = matches.get(name);
       // MU2000: matched by SHA-1 above; held here and written together below
       if (r.set === GS2K) { holdGs2k(name, m.data); continue; }
-      setStatus('rom-status', `Uploading ${done + failed.length + 1}/${todo.length - gsTodo.length}: ${p.label} ${r.label}…`);
+      setStatus('rom-status', tr('Uploading {i}/{n}: {rom}…',
+        { i: done + failed.length + 1, n: todo.length - gsTodo.length, rom: `${p.label} ${r.label}` }));
       await uploadRom(name, new File([m.data], `${f.name}/${m.entry}`));
       if (dotOk(name)) done++; else failed.push(`${p.label} ${r.label}`);
     }
     if (gsTodo.length && picoboot) {
       if (!gs2kAllHeld()) held = gsTodo.length;
       else {
-        setStatus('rom-status', 'Writing the MU2000 ROMs…');
+        setStatus('rom-status', tr('Writing the MU2000 ROMs…'));
         await writeGs2k();
         if (gs2kOk) done += gsTodo.length; else failed.push('GS2K');
       }
@@ -1830,27 +1852,32 @@ $('zip-file').addEventListener('change', async e => {
   }
   if (!picoboot) return;
   // MU2000 ROMs held until the set is complete: say what is still needed
-  const heldNote = held
-    ? `${held} MU2000 ROM${held > 1 ? 's' : ''}${done || failed.length ? '' : ` from ${f.name}`} ` +
-      'kept in this browser tab — still needed: ' +
-      gs2kRoms().filter(r => !gs2kFiles.has(r.name)).map(r => r.label).join(', ') + '.'
-    : '';
+  const heldVars = {
+    n: held,
+    from: done || failed.length ? '' : tr(' from {file}', { file: f.name }),
+    roms: gs2kRoms().filter(r => !gs2kFiles.has(r.name)).map(r => r.label).join(', '),
+  };
+  const heldNote = !held ? '' : held > 1
+    ? tr('{n} MU2000 ROMs{from} kept in this browser tab — still needed: {roms}.', heldVars)
+    : tr('{n} MU2000 ROM{from} kept in this browser tab — still needed: {roms}.', heldVars);
+  const withNote = msg => lazy(() => msg + (held ? ' ' + heldNote : ''));
   if (failed.length)
-    setStatus('rom-status', `${done}/${todo.length - held} ROMs uploaded from ${f.name}; failed: ` +
-      `${failed.join(', ')}.${heldNote ? ' ' + heldNote : ''}`, 'err');
+    setStatus('rom-status', withNote(tr('{n}/{all} ROMs uploaded from {file}; failed: {roms}.',
+      { n: done, all: todo.length - held, file: f.name, roms: failed.join(', ') })), 'err');
   else if (!done && held)
     setStatus('rom-status', heldNote);
   else
-    setStatus('rom-status', `${done} ROM${done !== 1 ? 's' : ''} uploaded from ${f.name}.` +
-      (heldNote ? ' ' + heldNote : ''), 'ok');
+    setStatus('rom-status', withNote(done === 1
+      ? tr('1 ROM uploaded from {file}.', { file: f.name })
+      : tr('{n} ROMs uploaded from {file}.', { n: done, file: f.name })), 'ok');
 });
 
 // Modal yes/no; resolves true only on the confirming button (Esc = cancel).
 function confirmDialog(title, html, okLabel) {
   const dlg = $('confirm');
-  $('confirm-title').textContent = title;
+  setText($('confirm-title'), title);
   $('confirm-msg').innerHTML = html;
-  $('confirm-ok').textContent = okLabel;
+  setText($('confirm-ok'), okLabel);
   return new Promise(res => {
     dlg.addEventListener('close', () => res(dlg.returnValue === 'ok'), { once: true });
     dlg.returnValue = '';
@@ -1860,15 +1887,14 @@ function confirmDialog(title, html, okLabel) {
 
 // The refusal for a file that is not the reference dump (size or SHA-1).
 async function refuseFile(file, r, p, data) {
-  showError('File not accepted',
-    `<p><b>${escHtml(file.name)}</b> is not the supported ${r.label} ` +
-    `dump for ${p.label}. The board's boot-time integrity check is ` +
-    `keyed to the reference dump, so a different one would fail to ` +
-    `boot. Nothing was written.</p>` +
-    `<span class="mono">expected: ${r.size.toLocaleString()} bytes, ` +
-    `SHA-1 ${r.sha1}</span>` +
-    `<span class="mono">got: &nbsp;&nbsp;&nbsp;&nbsp; ` +
-    `${data.length.toLocaleString()} bytes, SHA-1 ${await sha1hex(data)}</span>`);
+  showError(tr('File not accepted'),
+    tr('<p><b>{file}</b> is not the supported {rom} dump for {persona}. ' +
+       'The board\'s boot-time integrity check is keyed to the reference dump, ' +
+       'so a different one would fail to boot. Nothing was written.</p>',
+      { file: escHtml(file.name), rom: r.label, persona: p.label }) +
+    `<span class="mono">${tr('expected: {n} bytes, SHA-1 {sha}', { n: num(r.size), sha: r.sha1 })}</span>` +
+    `<span class="mono">${tr('got: &nbsp;&nbsp;&nbsp;&nbsp; {n} bytes, SHA-1 {sha}',
+      { n: num(data.length), sha: await sha1hex(data) })}</span>`);
 }
 
 async function uploadRom(name, file) {
@@ -1877,18 +1903,18 @@ async function uploadRom(name, file) {
   if (p.id === GS2K) return acceptGs2k(r, p, file);
   const el = document.querySelector(`[data-persona-status="${p.id}"]`);
   const dot = document.querySelector(`[data-dot="${name}"]`);
-  const say = msg => { el.textContent = msg; el.className = 'mono pstatus'; };
+  const say = msg => { setText(el, msg); el.className = 'mono pstatus'; };
   if (linkBusy) {     // an operation started while the file picker was open
-    showError('Board busy',
-      '<p>A read or write operation is in progress — wait for it to ' +
-      'finish before uploading a ROM.</p>');
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before uploading a ROM.</p>'));
     return;
   }
   const rec = personaRecord(p.id);
   if (!picoboot || !rec) {
-    showError('Not connected',
-      '<p>The board is not connected (or has no firmware yet — flash ' +
-      'firmware first). Nothing was written.</p>');
+    showError(tr('Not connected'),
+      tr('<p>The board is not connected (or has no firmware yet — flash ' +
+      'firmware first). Nothing was written.</p>'));
     return;
   }
 
@@ -1918,17 +1944,17 @@ async function uploadRom(name, file) {
       const off = im.flashOff + pt.off;
       const part = derived.subarray(src, src + pt.len);
       src += pt.len;
-      say('checking…');
+      say(tr('checking…'));
       if (await partInPlace(im, pt, part)) { done += pt.len; continue; }
       // Block erase through a stub (stubs.js), 256K per EXEC so each ack
       // stays well under its timeout; file extents are 4K-aligned and never
       // share sectors.
       touched = true;
-      say(`erasing… ${Math.round(100 * done / total)}%`);
+      say(tr('erasing… {p}%', { p: Math.round(100 * done / total) }));
       await eraseFlash(off, pt.len,
-        f => say(`erasing… ${Math.round(100 * (done + f * pt.len) / total)}%`));
+        f => say(tr('erasing… {p}%', { p: Math.round(100 * (done + f * pt.len) / total) })));
       await writeFlash(off, part,
-        f => say(`writing… ${Math.round(100 * (done + f * pt.len) / total)}%`));
+        f => say(tr('writing… {p}%', { p: Math.round(100 * (done + f * pt.len) / total) })));
       done += pt.len;
     }
 
@@ -1936,7 +1962,7 @@ async function uploadRom(name, file) {
     // of the whole persona against the manifest's RLPH entry (every file of
     // the persona must be in place for it to match); only a mismatch or a
     // table-less image pays for the file read-back, which pinpoints.
-    say('verifying…');
+    say(tr('verifying…'));
     let good = false, viaHash = false;
     const expect = expectedHash(rec);
     // The whole-persona hash can only match once every file is in place;
@@ -1945,31 +1971,31 @@ async function uploadRom(name, file) {
     if (expect !== null && expect !== 0n && await blankFiles(p.id, rec) === 0) {
       try {
         good = (await hashImages(pushedImages(rec),
-          f => say(`verifying… ${Math.round(100 * f)}%`))) === expect;
+          f => say(tr('verifying… {p}%', { p: Math.round(100 * f) })))) === expect;
         viaHash = good;        // only a MATCH proves the other files; a
                                // read-back below verifies this file alone
       } catch (e) { console.warn(`hash stub: ${e.message}; reading back instead`); }
     }
     if (!good)
       good = (await readAndCheckFile(rec, r, plan,
-        f => say(`verifying… ${Math.round(100 * f)}%`))) === true;
+        f => say(tr('verifying… {p}%', { p: Math.round(100 * f) })))) === true;
     if (good && viaHash)               // the whole persona verified at once
       REFERENCE_ROMS.filter(x => x.set === p.set).forEach(x =>
         { const d = document.querySelector(`[data-dot="${x.name}"]`); if (d) d.className = 'dot ok'; });
     dot.className = 'dot ' + (good ? 'ok' : 'err');
     say('');
     if (!good)
-      showError('Verification failed',
-        '<p>The ROM was written, but reading it back did not reproduce the ' +
-        'file. Try the upload again.</p>');
+      showError(tr('Verification failed'),
+        tr('<p>The ROM was written, but reading it back did not reproduce the ' +
+        'file. Try the upload again.</p>'));
   } catch (err) {
     dot.className = touched ? 'dot err' : prevDot;
     say('');
     if (picoboot)      // an unplug is already reported by the disconnect handler
-      showError('Upload failed',
-        `<p>${escHtml(err.message)}</p>` +
-        (touched ? '<p>The ROM’s flash area may be partially written — ' +
-                   'upload it again before rebooting the board.</p>' : ''));
+      showError(tr('Upload failed'),
+        `<p>${escHtml(errText(err))}</p>` +
+        (touched ? tr('<p>The ROM’s flash area may be partially written — ' +
+                      'upload it again before rebooting the board.</p>') : ''));
   } finally {
     linkBusy = false;
     setUploadsEnabled(true);
@@ -1996,8 +2022,8 @@ function showGs2kDots(state) {
     if (!d) continue;
     const held = state !== 'ok' && state !== 'busy' && gs2kFiles.has(r.name);
     d.className = 'dot ' + (state === 'ok' || state === 'busy' ? state : held ? 'held' : 'err');
-    d.title = held ? 'Added — kept in this browser tab and written together with the ' +
-                     'others once all six MU2000 ROMs are here.' : '';
+    setTitle(d, held ? tr('Added — kept in this browser tab and written together with the ' +
+                          'others once all six MU2000 ROMs are here.') : '');
   }
   renderGs2kNote();
 }
@@ -2013,15 +2039,15 @@ function renderGs2kNote() {
   if (gs2kOk) html = '';
   else if (!need.length)
     html = gs2kRetry && uploadsOn
-      ? 'All six ROMs are here, kept in this browser tab. <button data-gs2k-write>Write to board</button>'
+      ? tr('All six ROMs are here, kept in this browser tab. <button data-gs2k-write>Write to board</button>')
       : '';                        // the automatic write is starting or running
   else if (need.length === roms.length)
-    html = 'The six MU2000 ROMs are combined on this page and written to the board ' +
-           'together, once all six are here.';
+    html = tr('The six MU2000 ROMs are combined on this page and written to the board ' +
+              'together, once all six are here.');
   else
-    html = `${roms.length - need.length} of ${roms.length} ROMs added — still needed: ` +
-           `${need.map(r => r.label).join(', ')}. The ones added so far are kept in ` +
-           'this browser tab; all six are written together.';
+    html = tr('{n} of {all} ROMs added — still needed: {roms}. The ones added so far are kept in ' +
+              'this browser tab; all six are written together.',
+      { n: roms.length - need.length, all: roms.length, roms: need.map(r => r.label).join(', ') });
   el.innerHTML = html;
 }
 
@@ -2062,29 +2088,29 @@ async function gs2kCtlInPlace(im, built = gs2kCtl, progress) {
 // Connect-time check (from verifyPersona). `onFrac` 0..1 as elsewhere.
 async function verifyGs2k(rec, onFrac = () => {}) {
   const el = document.querySelector(`[data-persona-status="${GS2K}"]`);
-  const show = (text, err = false) => { el.textContent = text; el.className = 'mono pstatus' + (err ? ' err' : ''); };
+  const show = (text, err = false) => { setText(el, text); el.className = 'mono pstatus' + (err ? ' err' : ''); };
   const { samples, ctl } = gs2kImages(rec);
   gs2kOk = false;
   if (!samples || !ctl) {
-    show('not supported by the installed firmware', true);
+    show(tr('not supported by the installed firmware'), true);
     showGs2kDots(null); onFrac(1);
     return;
   }
   const blankS = await regionBlank(samples.flashOff, samples.bytes);
   const blankC = await regionBlank(ctl.flashOff, ctl.bytes);
   if (blankS && blankC) {
-    show('ROMs missing — upload below', true);
+    show(tr('ROMs missing — upload below'), true);
     showGs2kDots(null); onFrac(1);
     return;
   }
-  showGs2kDots('busy'); show('verifying…');
+  showGs2kDots('busy'); show(tr('verifying…'));
   await new Promise(res => setTimeout(res));
   const expect = expectedHash(rec);
   let good = false;
   if (!blankS && !blankC && expect !== null && expect !== 0n) {
     try {
       good = await hashImages([samples], f => {
-        show(`verifying… ${Math.round(100 * f)}%`);
+        show(tr('verifying… {p}%', { p: Math.round(100 * f) }));
         onFrac(f * samples.bytes / (samples.bytes + ctl.bytes));
       }) === expect;
     } catch (e) { console.warn(`hash stub (${GS2K}): ${e.message}`); }
@@ -2093,7 +2119,7 @@ async function verifyGs2k(rec, onFrac = () => {}) {
   gs2kOk = good;
   gs2kRetry = !good && gs2kAllHeld();
   showGs2kDots(good ? 'ok' : null);
-  show(good ? '' : blankS || blankC ? 'incomplete — upload below' : 'not verified — upload below', !good);
+  show(good ? '' : blankS || blankC ? tr('incomplete — upload below') : tr('not verified — upload below'), !good);
   onFrac(1);
 }
 
@@ -2101,20 +2127,20 @@ async function verifyGs2k(rec, onFrac = () => {}) {
 // sixth one starts the write.
 async function acceptGs2k(r, p, file) {
   if (linkBusy) {     // an operation started while the file picker was open
-    showError('Board busy',
-      '<p>A read or write operation is in progress — wait for it to ' +
-      'finish before uploading a ROM.</p>');
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before uploading a ROM.</p>'));
     return;
   }
   if (!picoboot) {
-    showError('Not connected', '<p>The board is not connected. Nothing was written.</p>');
+    showError(tr('Not connected'), tr('<p>The board is not connected. Nothing was written.</p>'));
     return;
   }
   const { samples, ctl } = gs2kImages(personaRecord(GS2K));
   if (!samples || !ctl) {
-    showError('GS2K not supported yet',
-      '<p>The firmware installed on this board has no GS2K persona. Flash a newer ' +
-      'firmware release first, then upload the MU2000 ROMs. Nothing was written.</p>');
+    showError(tr('GS2K not supported yet'),
+      tr('<p>The firmware installed on this board has no GS2K persona. Flash a newer ' +
+      'firmware release first, then upload the MU2000 ROMs. Nothing was written.</p>'));
     return;
   }
   setUploadsEnabled(false);
@@ -2147,18 +2173,18 @@ async function hashInPlace(im, want, progress) {
 async function writeGs2k() {
   if (!picoboot || !gs2kAllHeld()) return;
   if (linkBusy) {
-    showError('Board busy',
-      '<p>A read or write operation is in progress — wait for it to ' +
-      'finish before writing the MU2000 ROMs.</p>');
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before writing the MU2000 ROMs.</p>'));
     return;
   }
   const el = document.querySelector(`[data-persona-status="${GS2K}"]`);
-  const say = (msg, cls = '') => { el.textContent = msg; el.className = 'mono pstatus' + (cls ? ' ' + cls : ''); };
+  const say = (msg, cls = '') => { setText(el, msg); el.className = 'mono pstatus' + (cls ? ' ' + cls : ''); };
   const pct = f => Math.round(100 * f);
   const rec = personaRecord(GS2K);
   const { samples: sIm, ctl: cIm } = gs2kImages(rec);
   if (!sIm || !cIm) return;
-  const was = { ok: gs2kOk, text: el.textContent, cls: el.className };
+  const was = { ok: gs2kOk, text: textOf(el), cls: el.className };
   setUploadsEnabled(false);
   linkBusy = true;
   gs2kOk = false;
@@ -2167,7 +2193,7 @@ async function writeGs2k() {
   let touched = false;           // true once an erase begins
   let refused = false;           // the pre-check said this firmware expects other data: a retry cannot help
   try {
-    say('converting…');
+    say(tr('converting…'));
     await new Promise(res => setTimeout(res));   // paint before the converter holds the thread
     const pack = await buildGs2kPack(Object.fromEntries(gs2kFiles));
     // The board's layout and its expected hash were made for one converter
@@ -2184,43 +2210,43 @@ async function writeGs2k() {
                       'this board expects. Update the firmware, then try again. Nothing was written.');
     }
 
-    say('checking…');
-    if (!await hashInPlace(sIm, want, f => say(`checking… ${pct(f)}%`))) {
+    say(tr('checking…'));
+    if (!await hashInPlace(sIm, want, f => say(tr('checking… {p}%', { p: pct(f) })))) {
       touched = true;
-      await eraseFlash(sIm.flashOff, roundUpSector(sIm.bytes), f => say(`erasing… ${pct(f)}%`));
-      await writeFlash(sIm.flashOff, pack.samples, f => say(`writing… ${pct(f)}%`));
+      await eraseFlash(sIm.flashOff, roundUpSector(sIm.bytes), f => say(tr('erasing… {p}%', { p: pct(f) })));
+      await writeFlash(sIm.flashOff, pack.samples, f => say(tr('writing… {p}%', { p: pct(f) })));
     }
     if (!await gs2kCtlInPlace(cIm, pack.ctl)) {
       touched = true;
-      say('writing…');
+      say(tr('writing…'));
       await eraseFlash(cIm.flashOff, roundUpSector(cIm.bytes));
       await writeFlash(cIm.flashOff, pack.ctl);
     }
     gs2kCtl = pack.ctl;          // what the board holds now: the connect-time check compares with it
 
-    say('verifying…');
+    say(tr('verifying…'));
     let good = false;
     try {
-      good = await hashImages([sIm], f => say(`verifying… ${pct(f)}%`)) === target;
+      good = await hashImages([sIm], f => say(tr('verifying… {p}%', { p: pct(f) }))) === target;
     } catch (e) { console.warn(`hash stub (${GS2K}): ${e.message}`); }
     if (good) good = await gs2kCtlInPlace(cIm, pack.ctl);
     gs2kOk = good;
     gs2kRetry = !good;
     showGs2kDots(good ? 'ok' : null);
-    say(good ? '' : 'not verified — write again', good ? '' : 'err');
+    say(good ? '' : tr('not verified — write again'), good ? '' : 'err');
     if (!good)
-      showError('Verification failed',
-        '<p>The GS2K data was written, but reading it back did not match. ' +
-        'Write it again with the Write to board button under GS2K.</p>');
+      showError(tr('Verification failed'),
+        tr('<p>The GS2K data was written, but reading it back did not match. ' +
+        'Write it again with the Write to board button under GS2K.</p>'));
   } catch (err) {
     gs2kRetry = !refused;
-    if (touched) { gs2kOk = false; showGs2kDots(null); say('not verified — write again', 'err'); }
-    else { gs2kOk = was.ok; if (was.ok) gs2kRetry = false; showGs2kDots(was.ok ? 'ok' : null); el.textContent = was.text; el.className = was.cls; }
+    if (touched) { gs2kOk = false; showGs2kDots(null); say(tr('not verified — write again'), 'err'); }
+    else { gs2kOk = was.ok; if (was.ok) gs2kRetry = false; showGs2kDots(was.ok ? 'ok' : null); setText(el, was.text); el.className = was.cls; }
     if (picoboot)      // an unplug is already reported by the disconnect handler
-      showError('Upload failed',
-        `<p>${escHtml(err.message)}</p>` +
-        (touched ? '<p>The GS2K data on the board may be partly written — write it ' +
-                   'again before rebooting the board.</p>' : ''));
+      showError(tr('Upload failed'),
+        `<p>${escHtml(errText(err))}</p>` +
+        (touched ? tr('<p>The GS2K data on the board may be partly written — write it ' +
+                      'again before rebooting the board.</p>') : ''));
   } finally {
     linkBusy = false;
     setUploadsEnabled(true);

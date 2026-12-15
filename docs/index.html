@@ -30,7 +30,9 @@
     padding: 2.2rem 1rem 1.6rem; margin-bottom: .4rem;
     border-bottom: 1px solid var(--line);
   }
-  header .theme-switch { position: absolute; top: 0; right: 0; }
+  header .switches { position: absolute; top: 0; right: 0; display: flex; gap: .5rem; }
+  /* until i18n.js has put the saved language in, so no English flashes by */
+  :root.i18n-wait main { visibility: hidden; }
   header .hero { display: inline-flex; flex-direction: column; align-items: center; }
   header h1 { margin: 0; }
   header img { width: min(440px, 82vw); height: auto; display: block; }
@@ -119,15 +121,15 @@
                  color: var(--dim); min-width: 8.5rem; text-align: right; }
   #settings .opt input { margin-right: .5rem; vertical-align: -1px; }
   #settings p { margin: .9rem 0 0; }
-  .theme-switch {
+  .theme-switch, .lang-switch {
     display: flex;
     border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
   }
-  .theme-switch button {
+  .theme-switch button, .lang-switch button {
     background: none; color: var(--dim); font-weight: 400;
     padding: .2rem .55rem; border: 0; border-radius: 0;
   }
-  .theme-switch button.active {
+  .theme-switch button.active, .lang-switch button.active {
     background: var(--line); color: var(--text); cursor: default;
   }
   .hidden { display: none; }
@@ -211,6 +213,19 @@
     try { t = localStorage.getItem('theme'); } catch (e) { /* private mode */ }
     document.documentElement.dataset.theme = (t === 'light') ? 'light' : 'dark';
   })();
+  // Language: saved choice, else the browser's. The page itself is English;
+  // i18n.js translates it, and the timer shows it if that never loads.
+  (function () {
+    const root = document.documentElement;
+    let l = null;
+    try { l = localStorage.getItem('lang'); } catch (e) { /* private mode */ }
+    if (l !== 'en' && l !== 'de') l = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+    root.lang = l;
+    if (l !== 'en') {
+      root.classList.add('i18n-wait');
+      setTimeout(() => root.classList.remove('i18n-wait'), 1500);
+    }
+  })();
 </script>
 </head>
 <body>
@@ -219,45 +234,51 @@
     <div class="hero">
       <h1><img id="logo" src="logo.svg" alt="Rollin' Llama"></h1>
       <div class="subtitle"><span>Web Flasher</span></div>
-      <div class="version" title="Firmware &amp; ROM flasher">Version 1.0</div>
+      <div class="version" title="Firmware &amp; ROM flasher" data-i18n-title>Version 2.0</div>
     </div>
-    <div class="theme-switch">
-      <button type="button" data-set-theme="dark" title="Dark mode">☾</button>
-      <button type="button" data-set-theme="light" title="Light mode">☀</button>
+    <div class="switches">
+      <div class="lang-switch">
+        <button type="button" data-set-lang="en" lang="en" title="English">EN</button>
+        <button type="button" data-set-lang="de" lang="de" title="Deutsch">DE</button>
+      </div>
+      <div class="theme-switch">
+        <button type="button" data-set-theme="dark" title="Dark mode" data-i18n-title>☾</button>
+        <button type="button" data-set-theme="light" title="Light mode" data-i18n-title>☀</button>
+      </div>
     </div>
   </header>
 
-  <p>
+  <p data-i18n>
     Flash firmware releases and upload your own ROM dumps to the Rollin'
     Llama wavetable board — entirely in the browser. ROM files are verified
     and converted locally; nothing is uploaded anywhere.
   </p>
 
-  <section id="chrome-warning" class="hidden">
+  <section id="chrome-warning" class="hidden" data-i18n>
     This page needs WebMIDI and WebUSB — use Chrome or a Chromium-based
     browser.
   </section>
 
   <section id="connect">
-    <h2>1 · Connect</h2>
-    <button id="btn-bootsel">Put board in BOOTSEL mode</button>
-    <button id="btn-connect" disabled>Connect to board</button>
+    <h2 data-i18n>1 · Connect</h2>
+    <button id="btn-bootsel" data-i18n>Put board in BOOTSEL mode</button>
+    <button id="btn-connect" disabled data-i18n>Connect to board</button>
     <span id="verify-wrap" class="hidden">
       <progress id="verify-progress" value="0" max="100"></progress>
-      <span class="tag" id="verify-label">Verifying ROMs…</span>
+      <span class="tag" id="verify-label" data-i18n>Verifying ROMs…</span>
     </span>
-    <div class="status" id="connect-status">
+    <div class="status" id="connect-status" data-i18n>
       Plug the board in over USB, then press the button.
     </div>
-    <p class="tag hidden" id="win-note">
+    <p class="tag hidden" id="win-note" data-i18n>
       On Windows, the browser needs a one-time driver step before it can talk
       to the board — <a href="#" id="win-help">how to set that up</a>.
     </p>
   </section>
 
   <section id="persona" class="hidden">
-    <h2>Persona</h2>
-    <p class="tag">
+    <h2 data-i18n>Persona</h2>
+    <p class="tag" data-i18n>
       Switches persona live while the board is in normal (MIDI) mode, the
       same as the button on the board. The board starts the last persona
       again on the next power-up.
@@ -266,14 +287,14 @@
       <span id="persona-buttons"></span>
     </div>
     <label class="opt hidden" id="bb-beep-opt"><input type="checkbox" id="bb-beep" disabled>
-      BeepBlaster: Beep mode
-      <span class="tag sub">The board's mode jumper: off = Beeptable mode (BTS),
+      <span data-i18n>BeepBlaster: Beep mode</span>
+      <span class="tag sub" data-i18n>The board's mode jumper: off = Beeptable mode (BTS),
       on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its
       start mode under "Synth defaults" is Beep. A long press (1 s) on the
       board's button switches it too.</span></label>
     <label class="opt hidden" id="opl3-dmx-opt"><input type="checkbox" id="opl3-dmx" disabled>
-      OPL3: DMXOPL instruments
-      <span class="tag sub">Off = the SB16 Windows Instruments (the Windows 9x
+      <span data-i18n>OPL3: DMXOPL instruments</span>
+      <span class="tag sub" data-i18n>Off = the SB16 Windows Instruments (the Windows 9x
       Sound Blaster 16 FM driver's), on = the DMXOPL bank. Switches live,
       without a restart. The OPL3 starts with the SB16 Windows Instruments
       unless its start bank under "Synth defaults" is DMXOPL. A long press
@@ -282,8 +303,8 @@
   </section>
 
   <section id="synth" class="hidden">
-    <h2>Synth defaults</h2>
-    <p class="tag">
+    <h2 data-i18n>Synth defaults</h2>
+    <p class="tag" data-i18n>
       The starting values of each synth, for the parameters the originals
       take over MIDI. The board sends them after the persona starts and again
       after every reset a game or MIDI file sends (GS Reset, GM System On, an
@@ -299,17 +320,17 @@
     </p>
     <div id="synth-tabs"></div>
     <div id="synth-params"></div>
-    <p><button id="btn-synth-save" disabled>Save</button>
-       <button id="btn-synth-restore" disabled>Restore defaults</button>
-       <button id="btn-synth-export" disabled>Export CSV</button>
-       <button id="btn-synth-import" disabled>Import CSV</button>
+    <p><button id="btn-synth-save" disabled data-i18n>Save</button>
+       <button id="btn-synth-restore" disabled data-i18n>Restore defaults</button>
+       <button id="btn-synth-export" disabled data-i18n>Export CSV</button>
+       <button id="btn-synth-import" disabled data-i18n>Import CSV</button>
        <input type="file" id="synth-file" accept=".csv,text/csv" hidden></p>
     <div class="status" id="synth-status"></div>
   </section>
 
   <section id="volume">
-    <h2>Volume</h2>
-    <p class="tag">
+    <h2 data-i18n>Volume</h2>
+    <p class="tag" data-i18n>
       Headphone / line-out level, set live while the board is in normal
       (MIDI) mode. The board stores the value a few seconds after the last
       change and restores it on power-up.
@@ -317,14 +338,14 @@
     <div class="row">
       <input type="range" id="vol-slider" min="0" max="127" value="127" step="1">
       <span class="val" id="vol-value">127 · 0.0 dB</span>
-      <button id="btn-set-volume">Set</button>
+      <button id="btn-set-volume" data-i18n>Set</button>
     </div>
     <div class="status" id="volume-status"></div>
   </section>
 
   <section id="stage">
-    <h2>Vintage output stage</h2>
-    <p class="tag">
+    <h2 data-i18n>Vintage output stage</h2>
+    <p class="tag" data-i18n>
       Reproduces the frequency response of the original units' DAC and
       analog output stage, per synth family. Switches live while the board
       is in normal (MIDI) mode; the board remembers each choice. Off =
@@ -332,24 +353,24 @@
     </p>
     <label class="opt"><input type="checkbox" id="stage-mt" disabled>
       MT-32 / CM-32L
-      <span class="tag sub">Presence lift: +4 to +5 dB around 12 kHz, then a
+      <span class="tag sub" data-i18n>Presence lift: +4 to +5 dB around 12 kHz, then a
       steep roll-off. Clearly audible.</span></label>
     <label class="opt"><input type="checkbox" id="stage-sc" disabled>
       SC-55 mk1 / mk2
-      <span class="tag sub">Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz.
+      <span class="tag sub" data-i18n>Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz.
       Subtle.</span></label>
     <div class="status" id="stage-status"></div>
   </section>
 
   <section id="firmware" class="hidden">
-    <h2>2 · Firmware</h2>
+    <h2 data-i18n>2 · Firmware</h2>
     <div class="facts">
-      <span>Currently installed firmware:</span><span id="fw-version" class="mono">reading…</span>
-      <span>Firmware check:</span><span id="fw-check" class="mono">reading…</span>
-      <span>Board revision:</span><span id="board-rev" class="mono">reading…</span>
+      <span data-i18n>Currently installed firmware:</span><span id="fw-version" class="mono" data-i18n>reading…</span>
+      <span data-i18n>Firmware check:</span><span id="fw-check" class="mono" data-i18n>reading…</span>
+      <span data-i18n>Board revision:</span><span id="board-rev" class="mono" data-i18n>reading…</span>
     </div>
     <p>
-      <button id="btn-flash-fw">Load firmware (.uf2)</button>
+      <button id="btn-flash-fw" data-i18n>Load firmware (.uf2)</button>
       <input type="file" id="fw-file" accept=".uf2" class="hidden">
     </p>
     <progress id="fw-progress" value="0" max="100" class="hidden"></progress>
@@ -357,8 +378,8 @@
   </section>
 
   <section id="roms" class="hidden">
-    <h2>3 · ROMs</h2>
-    <p class="tag">
+    <h2 data-i18n>3 · ROMs</h2>
+    <p class="tag" data-i18n>
       Supply dumps from your own units. Each file is checked against the
       reference SHA-1 before anything is written.
     </p>
@@ -366,39 +387,39 @@
     <input type="file" id="rom-file" class="hidden">
     <div class="status" id="rom-status"></div>
     <p class="rom-tools">
-      <button id="btn-zip" disabled>Upload from zip…</button>
-      <span class="tag">Pick a zip of ROM dumps: every file inside whose
+      <button id="btn-zip" disabled data-i18n>Upload from zip…</button>
+      <span class="tag" data-i18n>Pick a zip of ROM dumps: every file inside whose
       SHA-1 matches a ROM above is uploaded, whatever it is called; the
       rest is ignored.</span>
     </p>
     <p class="rom-tools">
-      <button id="btn-erase-roms" class="danger" disabled>Erase all ROMs…</button>
-      <span class="tag">Wipes every uploaded ROM from the board. Firmware
+      <button id="btn-erase-roms" class="danger" disabled data-i18n>Erase all ROMs…</button>
+      <span class="tag" data-i18n>Wipes every uploaded ROM from the board. Firmware
       and settings are kept.</span>
     </p>
     <input type="file" id="zip-file" accept=".zip,application/zip" class="hidden">
   </section>
 
   <section id="settings" class="hidden">
-    <h2>4 · Settings</h2>
-    <p class="tag">
+    <h2 data-i18n>4 · Settings</h2>
+    <p class="tag" data-i18n>
       Which USB interfaces the board presents, and how the output sounds.
       Changes take effect on the next boot.
     </p>
     <label class="opt"><input type="checkbox" id="set-vendor">
-      USB Audio Capture Interface <span class="tag">(bit-exact stream for
+      <span data-i18n>USB Audio Capture Interface</span> <span class="tag" data-i18n>(bit-exact stream for
       capturing and debugging)</span></label>
     <label class="opt"><input type="checkbox" id="set-audio">
-      USB Audio Interface <span class="tag">(48 kHz resampled audio for
+      <span data-i18n>USB Audio Interface</span> <span class="tag" data-i18n>(48 kHz resampled audio for
       listening on a computer)</span></label>
     <p class="tag" id="set-volume-note"></p>
-    <p><button id="btn-save-settings" disabled>Save settings</button></p>
+    <p><button id="btn-save-settings" disabled data-i18n>Save settings</button></p>
     <div class="status" id="settings-status"></div>
   </section>
 
   <section>
-    <h2>Releases</h2>
-    <p>
+    <h2 data-i18n>Releases</h2>
+    <p data-i18n>
       Firmware releases live on the
       <a href="https://github.com/eivindbohler/rollin-llama/releases">GitHub
       releases page</a>. Download a <code>.uf2</code> there, then flash it
@@ -411,7 +432,7 @@
   </footer>
 </main>
 <dialog id="rom-error">
-  <h2 id="rom-error-title">File not accepted</h2>
+  <h2 id="rom-error-title" data-i18n>File not accepted</h2>
   <div id="rom-error-msg"></div>
   <form method="dialog"><button>OK</button></form>
 </dialog>
@@ -419,7 +440,7 @@
   <h2 id="confirm-title"></h2>
   <div id="confirm-msg"></div>
   <form method="dialog">
-    <button value="cancel" class="secondary">Cancel</button>
+    <button value="cancel" class="secondary" data-i18n>Cancel</button>
     <button value="ok" id="confirm-ok"></button>
   </form>
 </dialog>
@@ -447,7 +468,7 @@
   // unfilled placeholder): a per-load value, i.e. no module caching. A new
   // module must be added to MODS.
   (function () {
-    const MODS = ['roms.js', 'manifest.js', 'transforms.js', 'picoboot.js', 'settings.js', 'boardrev.js', 'stubs.js', 'gs2kpack.js', 'zip.js'];
+    const MODS = ['roms.js', 'manifest.js', 'transforms.js', 'picoboot.js', 'settings.js', 'boardrev.js', 'stubs.js', 'gs2kpack.js', 'zip.js', 'i18n.js'];
     const start = v => {
       const im = document.createElement('script');
       im.type = 'importmap';

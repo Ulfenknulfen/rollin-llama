@@ -491,6 +491,12 @@ on localhost, because WebUSB needs a secure context:
 
     python3 -m http.server -d docs 8000
 
+The page is in English and German. The English texts stand in `index.html`
+and `app.js`, the German ones in `docs/i18n.js`, keyed by the English text. A
+text without a translation shows in English. After changing a text, run
+`node tools/flasher_i18n_check.mjs`: it lists missing and leftover
+translations.
+
 The machine code the flasher runs on the RP2040 is in `docs/stub`.
 `make -C docs/stub` builds it and prints the hex for `docs/stubs.js` and
 `docs/boardrev.js`. `make -C docs/stub check` also tests the hash code on
