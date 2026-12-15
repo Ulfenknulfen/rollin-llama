@@ -13,6 +13,18 @@ export const PERSONAS = [
   { id: 'gs2k',    label: 'GS2K',      version: 'MU2000 v2.01',     set: 'gs2k' },
 ];
 
+// Personas with nothing to upload: the BeepBlaster 2.0 runs its own firmware,
+// which is in the bitstream, and the OPL3's instruments are in the RP2040
+// firmware. They only get a switch button.
+// The BeepBlaster is one persona, BB_BTS; its Beep mode (the board's mode
+// jumper) is the manifest's BB_Beep record, which the board reports while the
+// mode is on and starts when it is selected by name.
+export const BB_BEEP_ID = 'BB_Beep';
+export const ENGINE_PERSONAS = [
+  { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0 (Beep mode: a switch)' },
+  { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM as the Windows 9x SB16 FM driver' },
+];
+
 export const REFERENCE_ROMS = [
   { set: 'mt32',     name: 'MT32_CONTROL.ROM', label: 'Control ROM',     size: 65536,   sha1: 'b083518fffb7f66b03c23b7eb4f868e62dc5a987' },
   { set: 'mt32',     name: 'MT32_PCM.ROM', label: 'PCM ROM',         size: 524288,  sha1: 'f6b1eebc4b2d200ec6d3d21d51325d5b48c60252' },
