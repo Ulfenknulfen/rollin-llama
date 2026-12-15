@@ -3,7 +3,8 @@
 // unit_synthdef.c: host test of core/synthdef.c, the synths' user
 // defaults: the DT1 and CC messages per persona (addresses, Roland
 // checksums, runs of 40 01 3x in one DT1, the GS master tune nibbles), the
-// reset detection, the card-manager commands 08..0A and the restart.
+// reset detection, the card-manager commands 08..0B and the live return
+// to the reset values.
 #include "../../fw/rp2040/core/synthdef.h"
 #include "../../fw/rp2040/core/persona_select.h"
 #include <stdio.h>
@@ -13,6 +14,8 @@
 static uint8_t out[4096]; static int out_n, units;
 void midi_merge_inject(int src, const uint8_t *b, uint16_t n) { (void)src; memcpy(out + out_n, b, n); out_n += n; units++; }
 static uint8_t reply[64]; static unsigned reply_n;
+static int fx_resets;
+void synth_ctl_fx_reset(void) { fx_resets++; }
 void hal_midi_reply(const uint8_t *m, unsigned n) { reply_n = n; memcpy(reply, m, n); }
 
 static int fails;
@@ -91,32 +94,50 @@ int main(void)
     synthdef_running(PSEL_KIND_OPL3); clear(); synthdef_apply(0);
     { uint8_t r[] = { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }; synthdef_post(0, r, sizeof r); CHECK(units == 0, "OPL3: nothing sent"); }
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 0, 0, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
-    CHECK(synthdef_get(PSEL_KIND_OPL3, 0) == -1 && synthdef_take_restart() == -1 && units == 0, "OPL3 start mode back to original: no restart");
+    CHECK(synthdef_get(PSEL_KIND_OPL3, 0) == -1 && units == 0, "OPL3 start mode back to original: nothing sent");
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(c, sizeof c); }
-    CHECK(synthdef_take_restart() == -1, "0A on the OPL3: no restart");
+    CHECK(units == 0, "0A on the OPL3: nothing sent");
 
-    // commands: 08 set while running -> that value now; 08 unset -> restart; 09 query; 0A
+    // commands: 08 set while running -> that value now; 08 unset -> the reset value now; 09 query; 0A
     synthdef_running(PSEL_KIND_SC55MK1); clear();
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 7, 1, 64, 0xF7 }; synthdef_cmd(c, sizeof c); }
     CHECK(units == 1 && synthdef_get(PSEL_KIND_SC55MK1, 7) == 64 && synthdef_dirty(), "08 set: one DT1, unsaved");
-    CHECK(synthdef_take_restart() == -1, "08 set: no restart");
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 4, 1, 2, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
     CHECK(units == 2 && out[7] == 0x30 && out[8] == 2 && out[11 + 7] == 0x33 && out[11 + 8] == 64, "08 reverb macro: the macro, then the level again (%d units)", units);
-    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 4, 0, 0, 0xF7 }; synthdef_cmd(c, sizeof c); synthdef_take_restart(); }
-    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 7, 0, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
-    CHECK(synthdef_get(PSEL_KIND_SC55MK1, 7) == -1 && synthdef_take_restart() == PSEL_KIND_SC55MK1, "08 unset: original, restart");
-    CHECK(synthdef_take_restart() == -1, "restart taken once");
+    // macro back to original: the reset macro 4, then the user's level 64 again
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 4, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+    CHECK(all_valid() && units == 2 && out[7] == 0x30 && out[8] == 4 && out[11 + 7] == 0x33 && out[11 + 8] == 64, "08 unset macro: macro 4 then the level (%d units)", units);
+    // level back to original: the macro (reset one) restores it, no level sent
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 7, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+    CHECK(synthdef_get(PSEL_KIND_SC55MK1, 7) == -1 && units == 1 && out[7] == 0x30 && out[8] == 4 && out[9] != 64, "08 unset level: the reset macro alone");
+    // an independent one: chorus send back to 0 on all channels
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 19, 1, 50, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_SC55MK1, 19, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+    { uint8_t m[] = { 0xB5, 93, 0 }; CHECK(units == 16 && has(m, 3), "08 unset chorus send: CC 93 = 0 on all channels"); }
+    // MT-32: reverb mode back to original: room (0)
+    synthdef_running(PSEL_KIND_MT32);
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_MT32, 1, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+    { uint8_t m[] = { 0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0x00, 0x01, 0x00 }; CHECK(units == 1 && has(m, sizeof m), "MT unset reverb mode: room"); }
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_MT32, 1, 1, 1, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    // GS2K: an effect back to original goes through synth_ctl's fx reset, then the user's effects
+    synthdef_set(PSEL_KIND_GS2K, 12, 99); synthdef_set(PSEL_KIND_GS2K, 8, 50);
+    synthdef_running(PSEL_KIND_GS2K); fx_resets = 0;
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_GS2K, 8, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+    { uint8_t m[] = { 0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x01, 0x3A, 99 }; CHECK(fx_resets == 1 && has(m, sizeof m) && all_valid(), "GS2K unset reverb time: fx reset, the user's chorus level again"); }
+    synthdef_set(PSEL_KIND_GS2K, 12, -1);
+    synthdef_running(PSEL_KIND_SC55MK1);
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_GS2K, 7, 1, 10, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
-    CHECK(units == 0 && synthdef_take_restart() == -1 && synthdef_get(PSEL_KIND_GS2K, 7) == 10, "08 for a persona not running: stored only");
+    CHECK(units == 0 && synthdef_get(PSEL_KIND_GS2K, 7) == 10, "08 for a persona not running: stored only");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_MK2, 0xF7 }; synthdef_cmd(q, sizeof q); }
     CHECK(reply_n == 9 + 40 && reply[4] == 0x09 && reply[5] == PSEL_KIND_MK2 && reply[6] == 1 && reply[7] == 20 && reply[48] == 0xF7, "09 reply frame, unsaved (%u)", reply_n);
     CHECK(reply[8] == 1 && reply[9] == 74 && reply[10] == 0 && reply[8 + 2 * 19] == 1 && reply[9 + 2 * 19] == 30, "09 reply values");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(q, sizeof q); }
     CHECK(reply_n == 9 + 2 && reply[7] == 1, "09 for the OPL3: its start mode");
     synthdef_running(PSEL_KIND_MK2);
-    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MK2, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MK2, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
     int any = 0; for (int i = 0; i < 20; i++) any |= synthdef_get(PSEL_KIND_MK2, i) >= 0;
-    CHECK(!any && synthdef_take_restart() == PSEL_KIND_MK2, "0A: all original, restart");
+    // the reset state: tune, volume, shift, pan, both macros, both sends on 16 channels
+    { uint8_t m[] = { 0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00 }; CHECK(!any && all_valid() && has(m, sizeof m) && units == 4 + 2 + 32, "0A: all original, the reset values sent (%d units)", units); }
     CHECK(synthdef_get(PSEL_KIND_MT32, 1) == 1, "0A leaves the other personas alone");
 
     // save: RAM into the record only on 0B, and only when something changed

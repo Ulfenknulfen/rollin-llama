@@ -17,11 +17,11 @@
 // card-manager SysEx (persona_select.h):
 //   F0 7D 52 4C 08 <kind> <param> <set> <value> F7   set (set 1) or back
 //        to original (set 0); a running persona gets the value at once, or
-//        restarts for the original
+//        for the original the value a reset leaves (no restart)
 //   F0 7D 52 4C 09 <kind> F7    query -> F0 7D 52 4C 09 <kind> <unsaved>
 //        <n> { <set> <value> } x n F7   (<unsaved> 1: RAM differs from flash)
 //   F0 7D 52 4C 0A <kind> F7    every parameter of that persona back to
-//        original; restarts it if it runs
+//        original; a running one gets the reset values at once
 //   F0 7D 52 4C 0B F7           save: the RAM copy into the settings record
 // <kind> is the persona kind (persona_select.h PSEL_KIND_*); kinds
 // without parameters answer with n = 0. The start modes of BB_BTS and OPL3
@@ -51,6 +51,5 @@ void synthdef_apply(int src);                // the running persona's values, qu
 void synthdef_post(int src, const uint8_t *syx, uint16_t len);
 // card-manager commands 08..0B (len and F7 checked by the caller's frame)
 void synthdef_cmd(const uint8_t *syx, uint16_t len);
-int  synthdef_take_restart(void);            // a kind to restart, or -1; clears
 int  synthdef_take_save(void);               // 1: the record changed, write it now; clears
 #endif

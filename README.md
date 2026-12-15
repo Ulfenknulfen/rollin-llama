@@ -178,9 +178,13 @@ the SC-55's chorus is rarely heard unless a song asks for it; a default
 send of, say, 30 brings it in for every song. Changes apply live while the
 persona runs, but the board writes them to its flash only when you press
 *Save*: trying values out costs no flash writes, and unsaved changes are
-gone after a power-off. ↺ next to a parameter, or *Restore defaults* for the
-whole synth, sets parameters back to original; the persona restarts if it
-runs, so the ROM's values are back (press *Save* to keep that too).
+gone after a power-off. Each parameter shows its original value (the one a
+reset leaves: the GS Reset values; for the MT-32 and CM-32L the power-up
+state, room reverb, time 6, level 3, volume 100, 440 Hz). *Default* next to
+a parameter, or *Restore defaults* for the whole synth, sets it back to
+original and sends that value at once, without restarting the persona
+(press *Save* to keep that too). The GS2K's reverb resets to an MU2000
+state that no GS reverb type gives; its effects go back to that state.
 *Export CSV* downloads the values the board holds for every synth as a CSV
 file (`synth,index,parameter,value,meaning`, one row per parameter, value a
 number or `original`); *Import CSV* loads such a file back into the board,

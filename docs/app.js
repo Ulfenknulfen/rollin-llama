@@ -586,7 +586,7 @@ async function selectPersona(id) {
 // ---- synth defaults (live, MIDI mode) -----------------------------------------
 // The user's starting values per synth (fw/rp2040/core/synthdef.h): SysEx
 // 08 <kind> <param> <set> <value> sets one (set 0 = back to the ROM's
-// value; the board restarts the persona if it runs), 09 <kind> reads them
+// value; a running synth gets the reset value at once), 09 <kind> reads them
 // (reply 09 <kind> <unsaved> <n> {<set> <value>} x n), 0A <kind> sets all of
 // a persona back, 0B saves. Edits live in the board's RAM until 0B: only
 // Save writes the flash. <kind> is the firmware's persona kind. The section
@@ -598,7 +598,8 @@ const SYNTH_SAVE = [0xF0, 0x7D, 0x52, 0x4C, 0x0B, 0xF7];
 const sgn = x => (x > 0 ? '+' : '') + x;
 const MT_PARAMS = [
   { h: 'System' },
-  { i: 0, label: 'Master tune', min: 0, max: 127, start: 74, fmt: v => (432.1 + v * 25.5 / 127).toFixed(1) + ' Hz' },
+  // 64 = 440 Hz, how the reset leaves it (the ROM writes 74, but a bug never applies it; Munt)
+  { i: 0, label: 'Master tune', min: 0, max: 127, start: 64, fmt: v => (440 * 2 ** ((v - 64) / 1536)).toFixed(1) + ' Hz' },
   { i: 4, label: 'Master volume', min: 0, max: 100, start: 100 },
   { h: 'Reverb' },
   { i: 1, label: 'Reverb mode', options: ['Room', 'Hall', 'Plate', 'Tap delay'], start: 0 },
@@ -636,7 +637,9 @@ const SYNTHS = [
   { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: MT_PARAMS },
   { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: GS_PARAMS },
   { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: GS_PARAMS },
-  { kind: 4, id: 'gs2k',    label: 'GS2K',       params: GS_PARAMS.filter(p => p.gs2k !== false) },
+  // the GS2K's reverb resets to an MU2000 state that no GS reverb type gives
+  { kind: 4, id: 'gs2k',    label: 'GS2K',       params: GS_PARAMS.filter(p => p.gs2k !== false)
+      .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000' } : p) },
   // the switches' start values: nothing sent, no restart; used the next time the persona starts
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
@@ -671,9 +674,6 @@ async function synthSend(msg) {
 }
 async function querySynth() { try { await synthSend(SYNTH_QUERY(synthTab.kind)); } catch (e) { /* no MIDI */ } }
 
-const synthRunning = () => !synthTab.startOnly && personaKnown && persona.state === PSTATE_RUNNING &&
-  buttonId(persona.id).toLowerCase() === synthTab.id.toLowerCase();
-
 function renderSynth() {
   for (const b of $('synth-tabs').children) b.classList.toggle('active', b.textContent === synthTab.label);
   const box = $('synth-params');
@@ -699,8 +699,11 @@ function renderSynth() {
     ctl.disabled = !synthVals;
     const val = document.createElement('span'); val.className = 'val' + (set ? ' set' : '');
     const text = v => p.options ? 'set' : (p.fmt ? p.fmt(+v) : String(v));
-    val.textContent = set ? text(ctl.value) : 'Original';
-    const rst = document.createElement('button'); rst.textContent = '↺'; rst.title = 'Back to the original value';
+    const defv = p.defText ?? (p.options ? p.options[p.start] : text(p.start));
+    const orig = 'Original (' + defv + ')';
+    val.textContent = set ? text(ctl.value) : orig;
+    const rst = document.createElement('button'); rst.textContent = 'Default (' + defv + ')';
+    rst.title = 'Back to the original value, ' + defv + ', live';
     rst.className = set ? '' : 'off';
     ctl.addEventListener('input', () => { val.textContent = text(ctl.value); val.className = 'val set'; });
     ctl.addEventListener('change', async () => {
@@ -713,13 +716,12 @@ function renderSynth() {
       try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
     });
     rst.addEventListener('click', async () => {
-      const restart = synthRunning();
       synthVals[p.i] = { set: 0, value: 0 };
       synthUnsaved = true;
       renderSynth();
       try {
         await synthSend(SYNTH_SYX(synthTab.kind, p.i, 0, 0));
-        setStatus('synth-status', restart ? `${synthTab.label} restarts with the original value…` : '', 'ok');
+        setStatus('synth-status', '');
       } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
     });
     box.append(lab, ctl, val, rst);
@@ -727,14 +729,12 @@ function renderSynth() {
 }
 
 $('btn-synth-restore').addEventListener('click', async () => {
-  const restart = synthRunning();
   try {
     await synthSend(SYNTH_RESTORE(synthTab.kind));
     synthVals = synthVals.map(() => ({ set: 0, value: 0 }));
     synthUnsaved = true;
     renderSynth();
-    setStatus('synth-status', restart ? `${synthTab.label}: every parameter original; it restarts…`
-                                      : `${synthTab.label}: every parameter original.`, 'ok');
+    setStatus('synth-status', `${synthTab.label}: every parameter original. Save keeps it.`, 'ok');
   } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
 });
 // ---- presets as CSV: export what the board holds now (RAM), import into its
@@ -821,7 +821,6 @@ $('synth-file').addEventListener('change', async e => {
     // per synth: only what changes; a value going back to original on the
     // running synth needs its restart, so then: all back (one restart) and
     // every set value again
-    let restarts = 0;
     for (const s of SYNTHS) {
       const w = want[s.kind];
       if (!w) continue;
@@ -829,7 +828,6 @@ $('synth-file').addEventListener('change', async e => {
       const unset = w.some((v, i) => v === -1 && cur[i]?.set);
       if (unset) {
         await synthSend(SYNTH_RESTORE(s.kind));
-        if (!s.startOnly && personaKnown && buttonId(persona.id).toLowerCase() === s.id.toLowerCase()) restarts++;
         for (let i = 0; i < cur.length; i++) {
           const v = w[i] !== undefined ? w[i] : (cur[i].set ? cur[i].value : -1);
           if (v >= 0) await synthSend(SYNTH_SYX(s.kind, i, 1, v));
@@ -843,8 +841,7 @@ $('synth-file').addEventListener('change', async e => {
     await synthReadAll();
     synthVals = synthCache[synthTab.kind].map(x => ({ ...x }));
     renderSynth();
-    setStatus('synth-status', `Imported ${n} values from ${f.name}` + (restarts ? '; the running synth restarts' : '') +
-              '. Press Save to keep them on the board.', 'ok');
+    setStatus('synth-status', `Imported ${n} values from ${f.name}. Press Save to keep them on the board.`, 'ok');
   } catch (e) { setStatus('synth-status', 'Import failed: ' + e.message, 'err'); }
 });
 

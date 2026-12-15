@@ -505,10 +505,6 @@ int main(void)
                 else if (want >= 0 && req_dmx == 0 && !(running >= 0 && psel_kind(running) == PSEL_KIND_OPL3))
                     start_modes();
             }
-            {   // a synth default back to the ROM's value: the persona from a fresh start
-                int rk = synthdef_take_restart();
-                if (want < 0 && rk >= 0 && running >= 0 && psel_kind(running) == rk) want = running;
-            }
             if (want >= 0)
                 boot_current();
         }
