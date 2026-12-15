@@ -158,6 +158,12 @@ export const DE = {
   'Imported {n} values from {file}. Press Save to keep them on the board.':
     '{n} Werte aus {file} importiert. Mit „Speichern“ bleiben sie auf dem Board erhalten.',
   'Import failed: {e}': 'Import fehlgeschlagen: {e}',
+  'Which synths should take the values from <b>{file}</b>?': 'Welche Synths sollen die Werte aus <b>{file}</b> übernehmen?',
+  '1 value': '1 Wert',
+  '{n} values': '{n} Werte',
+  'The others keep what the board holds now.': 'Die anderen behalten, was das Board gerade hat.',
+  'Import': 'Importieren',
+  'Import cancelled: nothing changed.': 'Import abgebrochen: nichts geändert.',
   'Saved on the board.': 'Auf dem Board gespeichert.',
   '0 · mute': '0 · stumm',
   '{v} (not read)': '{v} (nicht gelesen)',

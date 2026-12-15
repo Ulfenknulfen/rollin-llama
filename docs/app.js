@@ -876,6 +876,22 @@ $('synth-file').addEventListener('change', async e => {
       n++;
     }
     if (!n) throw new Error('no synth rows found');
+    // which of the synths in the file to take: all ticked to start with
+    const found = SYNTHS.filter(s => want[s.kind]);
+    const html = `<p>${tr('Which synths should take the values from <b>{file}</b>?', { file: escHtml(f.name) })}</p>` +
+      '<ul class="found synth-pick">' + found.map(s =>
+        `<li><label><input type="checkbox" data-synth-kind="${s.kind}" checked> ${escHtml(s.label)} ` +
+        `<span class="dim">${(c => c === 1 ? tr('1 value') : tr('{n} values', { n: c }))(want[s.kind].filter(v => v !== undefined).length)}</span></label></li>`).join('') +
+      '</ul>' + `<p class="dim">${tr('The others keep what the board holds now.')}</p>`;
+    if (!await confirmDialog(tr('Import CSV'), html, tr('Import'))) {
+      setStatus('synth-status', tr('Import cancelled: nothing changed.'));
+      return;
+    }
+    const chosen = new Set([...$('confirm-msg').querySelectorAll('input[data-synth-kind]:checked')].map(x => +x.dataset.synthKind));
+    for (const k of Object.keys(want)) if (!chosen.has(+k)) delete want[k];
+    n = 0;
+    for (const k of Object.keys(want)) n += want[k].filter(v => v !== undefined).length;
+    if (!n) { setStatus('synth-status', tr('Import cancelled: nothing changed.')); return; }
     await synthReadAll();
     // per synth: only what changes; a value going back to original on the
     // running synth needs its restart, so then: all back (one restart) and

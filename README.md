@@ -189,7 +189,8 @@ persona start.
 *Export CSV* downloads the values the board holds for every synth as a CSV
 file (`synth,index,parameter,value,meaning`, one row per parameter, value a
 number or `original`); *Import CSV* loads such a file back into the board,
-checks every value's range first, and changes only what differs. As with
+checks every value's range first, asks which of the synths in the file to
+take (the others keep what the board holds), and changes only what differs. As with
 any edit, *Save* keeps the imported values. The file opens in any
 spreadsheet program, so presets can be kept and shared.
 The BeepBlaster's and the OPL3's originals have no such parameters; for
