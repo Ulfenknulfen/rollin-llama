@@ -8,7 +8,7 @@
 // (05, 06); everything else — version read,
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
-import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, sha1hex } from './roms.js';
+import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, sha1hex } from './roms.js';
 import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
          imageExtents, romEraseSpans, MANIFEST_OFF, pushTableOff, FWTAB_TBL_OFF, parseFwTables,
          UPPER_BASE, FW_TABLE_HW } from './manifest.js';
@@ -495,7 +495,13 @@ let personaKnown = false;
 let persona = null;                 // { state: PSTATE_*, id: manifest name }
 let personaTimer = null;
 const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS];
-const personaLabel = id => SWITCH_PERSONAS.find(p => p.id === id)?.label ?? id;
+// BB_Beep is BB_BTS with Beep mode on: the BB_BTS button stays lit, the
+// switch below the buttons shows the mode.
+const isBeep = id => id === BB_BEEP_ID;
+const buttonId = id => isBeep(id) ? 'BB_BTS' : id;
+const personaLabel = id => isBeep(id)
+  ? 'BB_BTS (Beep mode)'
+  : SWITCH_PERSONAS.find(p => p.id === id)?.label ?? id;
 const needsRoms = id => PERSONAS.some(p => p.id === id);
 
 for (const p of SWITCH_PERSONAS) {
@@ -514,13 +520,19 @@ function showPersonaSection() {
 function showPersona() {
   const st = personaKnown ? persona.state : null;
   for (const b of $('persona-buttons').children) {
-    const lit = personaKnown && b.dataset.persona === persona.id &&
+    const lit = personaKnown && b.dataset.persona === buttonId(persona.id) &&
                 (st === PSTATE_RUNNING || st === PSTATE_STARTING);
     b.classList.toggle('active', lit);
     b.setAttribute('aria-pressed', lit ? 'true' : 'false');
     // A failed persona stays clickable: selecting it again retries the boot.
     b.disabled = !personaKnown || st === PSTATE_STARTING || lit;
   }
+  // Beep mode: shown while the BeepBlaster runs or starts
+  const bb = personaKnown && buttonId(persona.id) === 'BB_BTS' &&
+             (st === PSTATE_RUNNING || st === PSTATE_STARTING);
+  $('bb-beep-opt').classList.toggle('hidden', !bb);
+  $('bb-beep').checked = bb && isBeep(persona.id);
+  $('bb-beep').disabled = !bb || st === PSTATE_STARTING;
   if (!personaKnown) return;
   const name = personaLabel(persona.id);
   if (st === PSTATE_STARTING)
@@ -535,6 +547,8 @@ function showPersona() {
     setStatus('persona-status',
       'The board cannot start a persona. Put it in BOOTSEL mode and check the firmware.', 'err');
 }
+
+$('bb-beep').addEventListener('change', e => selectPersona(e.target.checked ? BB_BEEP_ID : 'BB_BTS'));
 
 async function selectPersona(id) {
   try {

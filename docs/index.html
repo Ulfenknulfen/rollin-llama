@@ -83,6 +83,10 @@
   #stage .opt input { margin: 0; grid-row: 1 / span 2; align-self: start; position: relative; top: .15rem; }
   #stage .opt .sub { grid-column: 2; margin: .15rem 0 0; }
   #persona .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
+  #persona .opt { margin: .6rem 0 0; display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: baseline; }
+  #persona .opt input { margin: 0; grid-row: 1 / span 2; align-self: start; position: relative; top: .15rem; }
+  #persona .opt .sub { grid-column: 2; margin: .15rem 0 0; }
+  #persona .opt.hidden { display: none; }   /* the id rule above outranks .hidden */
   #persona-buttons { display: contents; }
   #persona-buttons button {
     background: var(--panel2); color: var(--text); border: 1px solid var(--line);
@@ -244,6 +248,11 @@
     <div class="row">
       <span id="persona-buttons"></span>
     </div>
+    <label class="opt hidden" id="bb-beep-opt"><input type="checkbox" id="bb-beep" disabled>
+      BeepBlaster: Beep mode
+      <span class="tag sub">The board's mode jumper: off = Beeptable mode (BTS),
+      on = BeepBlaster mode. Not stored: the BeepBlaster always starts in BTS
+      mode. A long press (1 s) on the board's button switches it too.</span></label>
     <div class="status" id="persona-status"></div>
   </section>
 

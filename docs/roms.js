@@ -16,9 +16,12 @@ export const PERSONAS = [
 // Personas with nothing to upload: the BeepBlaster 2.0 runs its own firmware,
 // which is in the bitstream, and the OPL3's instruments are in the RP2040
 // firmware. They only get a switch button.
+// The BeepBlaster is one persona, BB_BTS; its Beep mode (the board's mode
+// jumper) is the manifest's BB_Beep record, which the board reports while the
+// mode is on and starts when it is selected by name.
+export const BB_BEEP_ID = 'BB_Beep';
 export const ENGINE_PERSONAS = [
-  { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0, Beeptable mode' },
-  { id: 'BB_Beep', label: 'BB_Beep', version: 'BeepBlaster 2.0, BeepBlaster mode' },
+  { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0 (Beep mode: a switch)' },
   { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM as the Windows 9x SB16 FM driver' },
 ];
 
