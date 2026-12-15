@@ -16,12 +16,12 @@
 // costs no flash writes. The web flasher edits them live over the
 // card-manager SysEx (persona_select.h):
 //   F0 7D 52 4C 08 <kind> <param> <set> <value> F7   set (set 1) or back
-//        to original (set 0); a running persona gets the value at once, or
-//        for the original the value a reset leaves (no restart)
+//        to original (set 0); a running persona gets a set value at once
+//        (the flasher sends an original value itself)
 //   F0 7D 52 4C 09 <kind> F7    query -> F0 7D 52 4C 09 <kind> <unsaved>
 //        <n> { <set> <value> } x n F7   (<unsaved> 1: RAM differs from flash)
 //   F0 7D 52 4C 0A <kind> F7    every parameter of that persona back to
-//        original; a running one gets the reset values at once
+//        original (nothing sent)
 //   F0 7D 52 4C 0B F7           save: the RAM copy into the settings record
 // <kind> is the persona kind (persona_select.h PSEL_KIND_*); kinds
 // without parameters answer with n = 0. The start modes of BB_BTS and OPL3

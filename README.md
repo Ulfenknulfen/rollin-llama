@@ -182,9 +182,10 @@ gone after a power-off. Each parameter shows its original value (the one a
 reset leaves: the GS Reset values; for the MT-32 and CM-32L the power-up
 state, room reverb, time 6, level 3, volume 100, 440 Hz). *Default* next to
 a parameter, or *Restore defaults* for the whole synth, sets it back to
-original and sends that value at once, without restarting the persona
-(press *Save* to keep that too). The GS2K's reverb resets to an MU2000
-state that no GS reverb type gives; its effects go back to that state.
+original; the flasher sends that value to the running synth at once, like
+moving the slider (press *Save* to keep it). The GS2K's reverb resets to an
+MU2000 state that no GS message gives: it comes back with the next reset or
+persona start.
 *Export CSV* downloads the values the board holds for every synth as a CSV
 file (`synth,index,parameter,value,meaning`, one row per parameter, value a
 number or `original`); *Import CSV* loads such a file back into the board,

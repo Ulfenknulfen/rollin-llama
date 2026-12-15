@@ -20,7 +20,6 @@
 int  synth_ctl_init(const uint8_t *ctl_blob, uint32_t ctl_len);
 void synth_ctl_byte(uint8_t b);         // one byte of the merged MIDI stream
 void synth_ctl_all_off(void);           // fast-off every slot (GM / GS reset)
-void synth_ctl_fx_reset(void);          // reverb and chorus to their GS Reset state, nothing else (synthdef.c)
 void synth_ctl_tick(uint32_t now_ms);   // main-loop pass: retire released slots whose release has run out
 // diagnostics: 0 notes on, 1 slots stolen, 2 missing voices, 3 register bytes written, 4 active slots (est.)
 uint32_t synth_ctl_stat(int id);

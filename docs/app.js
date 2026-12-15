@@ -639,7 +639,7 @@ const SYNTHS = [
   { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: GS_PARAMS },
   // the GS2K's reverb resets to an MU2000 state that no GS reverb type gives
   { kind: 4, id: 'gs2k',    label: 'GS2K',       params: GS_PARAMS.filter(p => p.gs2k !== false)
-      .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000' } : p) },
+      .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000', noLive: true } : p) },
   // the switches' start values: nothing sent, no restart; used the next time the persona starts
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
@@ -672,6 +672,54 @@ async function synthSend(msg) {
   out.send(msg);
   return out;
 }
+// The original values as plain MIDI to the running synth, so "Default"
+// sounds at once: what a reset leaves, as the board would set it (the
+// MT-32 system area, GS DT1, CC 91 / 93 on all channels). A GS reverb or
+// chorus parameter takes its block: the macro (the user's or the reset
+// one), then the user's other values. vals: the synth's values after the
+// change; only: a parameter index, or -1 for all. The GS2K's reverb resets
+// to an MU2000 state no GS message gives: not sent, it comes back with the
+// next reset or start.
+function dt1(model, a, data) {
+  const sum = a.concat(data).reduce((x, y) => x + y, 0);
+  return [0xF0, 0x41, 0x10, model, 0x12, ...a, ...data, (128 - (sum & 127)) & 127, 0xF7];
+}
+function synthOriginalMsgs(s, vals, only) {
+  const out = [], pv = i => (vals[i]?.set ? vals[i].value : null);
+  const def = i => s.params.find(p => p.i === i)?.start;
+  if (s.kind === 1 || s.kind === 2) {
+    const addr = [0x00, 0x01, 0x02, 0x03, 0x16];
+    for (let i = 0; i < 5; i++)
+      if (only < 0 || only === i) out.push(dt1(0x16, [0x10, 0x00, addr[i]], [pv(i) ?? def(i)]));
+    return out;
+  }
+  const gs2k = s.kind === 4;
+  const blkOf = i => (i >= 4 && i <= 9 ? 4 : i >= 10 && i <= 17 ? 10 : -1);
+  const ob = only < 0 ? -1 : blkOf(only);
+  const pick = [];
+  for (let i = 0; i < 20; i++) {
+    const b = blkOf(i);
+    if (gs2k && [0, 2, 3].includes(i)) continue;
+    if (b < 0) { if (only < 0 || only === i) pick[i] = pv(i) ?? def(i); }
+    else if (only < 0 || b === ob) {
+      if (gs2k && b === 4 && pv(4) === null) { if (pv(i) !== null) pick[i] = pv(i); continue; }   // MU2000 reverb: not reachable
+      pick[i] = i === b ? (pv(i) ?? def(i)) : pv(i);
+    }
+  }
+  if (pick[0] != null) { const r = 1024 + (pick[0] - 64) * 10; out.push(dt1(0x42, [0x40, 0x00, 0x00], [r >> 12 & 15, r >> 8 & 15, r >> 4 & 15, r & 15])); }
+  for (let i = 1; i <= 3; i++) if (pick[i] != null) out.push(dt1(0x42, [0x40, 0x00, 3 + i], [pick[i]]));
+  for (let i = 4; i <= 17; i++) if (pick[i] != null) out.push(dt1(0x42, [0x40, 0x01, (i < 10 ? 0x30 + i - 4 : 0x38 + i - 10)], [pick[i]]));
+  for (const i of [18, 19]) if (pick[i] != null)
+    for (let c = 0; c < 16; c++) out.push([0xB0 | c, i === 18 ? 91 : 93, pick[i]]);
+  return out;
+}
+const synthIsRunning = s => !s.startOnly && personaKnown && persona.state === PSTATE_RUNNING &&
+  buttonId(persona.id).toLowerCase() === s.id.toLowerCase();
+async function sendOriginals(s, vals, only) {
+  if (!synthIsRunning(s)) return;
+  for (const m of synthOriginalMsgs(s, vals, only)) await synthSend(m);
+}
+
 async function querySynth() { try { await synthSend(SYNTH_QUERY(synthTab.kind)); } catch (e) { /* no MIDI */ } }
 
 function renderSynth() {
@@ -721,7 +769,9 @@ function renderSynth() {
       renderSynth();
       try {
         await synthSend(SYNTH_SYX(synthTab.kind, p.i, 0, 0));
-        setStatus('synth-status', '');
+        await sendOriginals(synthTab, synthVals, p.i);
+        setStatus('synth-status', p.noLive && synthIsRunning(synthTab)
+          ? 'The GS2K reverb is back to its MU2000 state with the next reset or start.' : '');
       } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
     });
     box.append(lab, ctl, val, rst);
@@ -732,6 +782,7 @@ $('btn-synth-restore').addEventListener('click', async () => {
   try {
     await synthSend(SYNTH_RESTORE(synthTab.kind));
     synthVals = synthVals.map(() => ({ set: 0, value: 0 }));
+    await sendOriginals(synthTab, synthVals, -1);
     synthUnsaved = true;
     renderSynth();
     setStatus('synth-status', `${synthTab.label}: every parameter original. Save keeps it.`, 'ok');
@@ -828,6 +879,7 @@ $('synth-file').addEventListener('change', async e => {
       const unset = w.some((v, i) => v === -1 && cur[i]?.set);
       if (unset) {
         await synthSend(SYNTH_RESTORE(s.kind));
+        await sendOriginals(s, cur.map(() => ({ set: 0, value: 0 })), -1);
         for (let i = 0; i < cur.length; i++) {
           const v = w[i] !== undefined ? w[i] : (cur[i].set ? cur[i].value : -1);
           if (v >= 0) await synthSend(SYNTH_SYX(s.kind, i, 1, v));

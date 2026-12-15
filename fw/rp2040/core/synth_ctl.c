@@ -916,8 +916,6 @@ void synth_ctl_byte(uint8_t b)
 }
 
 // ---- lifecycle -------------------------------------------------------------------------------
-void synth_ctl_fx_reset(void) { fx_gs_reset(); }
-
 void synth_ctl_all_off(void)
 {
     for (int i = 0; i < GS2K_SLOTS; i++) { if (sl[i].on) wr_hw(slot_hw(i) + 0x1F, 3); sl[i].on = 0; }
