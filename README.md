@@ -74,7 +74,7 @@ part of the release.
 | `OPL3` | Yamaha YMF262 (OPL3), General MIDI as the Windows 9x Sound Blaster 16 FM driver plays it | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2, amber GS2K, and with a double blink yellow BB_BTS (light pink in Beep mode) and sky blue OPL3. It
+mk1, purple SC-55 mk2, amber GS2K, and with a double blink yellow BB_BTS (light pink in Beep mode) and sky blue OPL3 (violet with DMXOPL). It
 breathes slowly when idle and lights with each MIDI message.
 
 ## Getting started
@@ -190,7 +190,7 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_BB_Beep_on.mid` | `BB_BTS`, Beep mode on (BeepBlaster mode) | light purple, double blink |
 | `RollinLlama_BB_Beep_off.mid` | `BB_BTS`, Beep mode off (Beeptable mode) | green/orange, double blink |
 | `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
-| `RollinLlama_OPL3_DMX_on.mid` | `OPL3`, DMXOPL instruments | sky blue, double blink |
+| `RollinLlama_OPL3_DMX_on.mid` | `OPL3`, DMXOPL instruments | violet, double blink |
 | `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, Windows instruments | sky blue, double blink |
 
 The choice is remembered across power cycles, as with the button; Beep

@@ -106,6 +106,10 @@ int main(void)
     expect("OPL3-sky-double-midi", 6, 20, 60, 3, 0, STATUS_RUNNING);
     if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL opl3-pattern\n"); failures++; }
 
+    status_persona_running(STATUS_PERSONA_OPL3_DMX);
+    expect("OPL3_DMX-violet-double-midi", 24, 0, 60, 3, 0, STATUS_RUNNING);
+    if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL opl3dmx-pattern\n"); failures++; }
+
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 60, 16, 40, STATUS_RUNNING);
 

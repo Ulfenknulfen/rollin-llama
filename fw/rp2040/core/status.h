@@ -16,6 +16,7 @@ typedef enum { STATUS_INIT, STATUS_CONFIG, STATUS_RUNNING, STATUS_ERROR,
 #define STATUS_PERSONA_BB_BTS  5
 #define STATUS_PERSONA_BB_BEEP 6
 #define STATUS_PERSONA_OPL3    7
+#define STATUS_PERSONA_OPL3_DMX 16          // the OPL3 with the DMXOPL bank: no manifest kind of its own
 
 void status_init(void);
 void status_persona_starting(int persona);

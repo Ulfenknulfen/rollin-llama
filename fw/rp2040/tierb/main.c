@@ -186,6 +186,13 @@ static int dmx_ok(void)
     return dmx_block;
 }
 
+// the LED colour of a persona kind: the OPL3 with DMXOPL has its own
+static int led_kind(int idx)
+{
+    int k = psel_kind(idx);
+    return (k == PSEL_KIND_OPL3 && psel_dmx()) ? STATUS_PERSONA_OPL3_DMX : k;
+}
+
 static void opl3_start(void)
 {
     midi_merge_set_sink(0);
@@ -207,6 +214,7 @@ static void opl3_switch(int on)
     if (psel_dmx()) opl3_dmx_all_off(); else opl3_ctl_all_off();
     psel_set_dmx(on && dmx_ok());
     opl3_start();
+    status_persona_running(led_kind(running));
     psel_report(running, PSEL_STATE_RUNNING);
 }
 
@@ -216,7 +224,7 @@ static void boot_current(void)
 {
     int idx = psel_current();
     midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
-    status_persona_starting(psel_kind(idx));
+    status_persona_starting(led_kind(idx));
     psel_report(idx, PSEL_STATE_STARTING);
     usb_audio_pause(1);                    // UAC2: zeros until the new persona is up
     int ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
@@ -230,7 +238,7 @@ static void boot_current(void)
     if (ok) {
         // persona_boot returns at FIRMWARE-ready; the boot discard it ran
         // under kept the queues empty, so the drain starts clean here.
-        status_persona_running(psel_kind(idx));
+        status_persona_running(led_kind(idx));
         running = idx;
         // gs2k: the synth control runs HERE (core/synth_ctl.c) on the merged
         // MIDI stream and the card only takes register writes; the pack's
@@ -243,6 +251,7 @@ static void boot_current(void)
             // chip's registers: core/opl3_ctl.c with its timbres in the
             // firmware, or with DMXOPL on core/opl3_dmx.c (opl3_start).
             opl3_start();
+            status_persona_running(led_kind(idx));   // the default colour if DMXOPL is missing
         }
         if (psel_kind(idx) == PSEL_KIND_GS2K) {
             synth_ok = 0;
