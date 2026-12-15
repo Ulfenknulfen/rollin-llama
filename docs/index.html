@@ -268,13 +268,15 @@
     <label class="opt hidden" id="bb-beep-opt"><input type="checkbox" id="bb-beep" disabled>
       BeepBlaster: Beep mode
       <span class="tag sub">The board's mode jumper: off = Beeptable mode (BTS),
-      on = BeepBlaster mode. Not stored: the BeepBlaster always starts in BTS
-      mode. A long press (1 s) on the board's button switches it too.</span></label>
+      on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its
+      start mode under "Synth defaults" is Beep. A long press (1 s) on the
+      board's button switches it too.</span></label>
     <label class="opt hidden" id="opl3-dmx-opt"><input type="checkbox" id="opl3-dmx" disabled>
       OPL3: DMXOPL instruments
-      <span class="tag sub">Off = the Windows 9x Sound Blaster 16 FM driver's
-      instruments, on = the DMXOPL bank. Switches live, without a restart. Not
-      stored: the OPL3 always starts with the Windows instruments. A long press
+      <span class="tag sub">Off = the SB16 Windows Instruments (the Windows 9x
+      Sound Blaster 16 FM driver's), on = the DMXOPL bank. Switches live,
+      without a restart. The OPL3 starts with the SB16 Windows Instruments
+      unless its start bank under "Synth defaults" is DMXOPL. A long press
       (1 s) on the board's button switches it too.</span></label>
     <div class="status" id="persona-status"></div>
   </section>

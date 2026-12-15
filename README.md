@@ -149,11 +149,11 @@ a switch to another persona the BeepBlaster starts in BTS mode, or in Beep
 mode if that is its start mode under [Synth defaults](#synth-defaults).
 
 The OPL3 starts with the instruments of the Windows 9x Sound Blaster 16 FM
-driver. Its second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL), is
+driver, the *SB16 Windows Instruments*. Its second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL), is
 a switch the same way: a long press (1 s) on the button while OPL3 runs, the
 switch in the web flasher, `ROLLIN /D1` and `/D0`, or the two DMXOPL files.
 It switches live, without restarting the persona. The switch is not stored
-either: the OPL3 starts with the Windows instruments, or with DMXOPL if that
+either: the OPL3 starts with the SB16 Windows Instruments, or with DMXOPL if that
 is its start bank under [Synth defaults](#synth-defaults).
 
 ### Synth defaults
@@ -167,7 +167,7 @@ synth, for the parameters the originals take over MIDI:
 | SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts |
 | GS2K | as the SC-55s, without master tune, transpose and master pan |
 | BeepBlaster | start mode: BTS or Beep |
-| OPL3 | start bank: Windows instruments or DMXOPL |
+| OPL3 | start bank: SB16 Windows Instruments or DMXOPL |
 
 Each parameter is either *Original*, the synth's own value, or yours. The
 board sends yours after the persona starts and again right after every
@@ -198,7 +198,7 @@ base in hex as a second argument).
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /B1            BB_BTS with Beep mode on (/B0: off)
     ROLLIN /D1            OPL3 with the DMXOPL instruments (/D0: the
-                          Windows instruments)
+                          SB16 Windows Instruments)
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
 
@@ -228,7 +228,7 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_BB_Beep_off.mid` | `BB_BTS`, Beep mode off (Beeptable mode) | green/orange, double blink |
 | `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
 | `RollinLlama_OPL3_DMX_on.mid` | `OPL3`, DMXOPL instruments | violet, double blink |
-| `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, Windows instruments | sky blue, double blink |
+| `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, SB16 Windows Instruments | sky blue, double blink |
 
 The choice is remembered across power cycles, as with the button; Beep
 mode and the DMXOPL bank are not (their start values are, under

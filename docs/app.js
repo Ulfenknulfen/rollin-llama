@@ -641,7 +641,7 @@ const SYNTHS = [
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
-    params: [{ i: 0, label: 'Starts with', options: ['Windows instruments', 'DMXOPL'], start: 0 }] },
+    params: [{ i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL'], start: 0 }] },
 ];
 let synthSupported = false;
 let synthTab = SYNTHS[0];
