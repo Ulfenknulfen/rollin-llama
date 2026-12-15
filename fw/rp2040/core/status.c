@@ -10,7 +10,7 @@
 //   RUNNING sc55mk1  green
 //   RUNNING gs2k  amber
 //   RUNNING BB_BTS  yellow, double blink
-//   RUNNING BB_Beep rose (light pink), double blink
+//   RUNNING BB_Beep rose (light pink), double blink (BB_BTS in Beep mode)
 //   RUNNING OPL3    sky blue, double blink
 //   RUNNING other white          persona with an unrecognized manifest name
 //   ERROR         red, steady    config failure, telemetry loss, link errors

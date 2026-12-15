@@ -449,10 +449,14 @@ static int test_cycle(void)
     printf("fw: first boot hash=%08x (want B=%08x, A=%08x)\n", csum, csum_b, csum_a);
     if (csum != csum_b) { printf("fw: FAIL first hash\n"); return 1; }
 
-    // debounced button press -> cycle to the sc55mk1-named persona
-    if (psel_button(1, hal_millis()) != 0) { printf("fw: FAIL btn early fire\n"); return 1; }
+    // debounced short press -> cycle to the sc55mk1-named persona (a short
+    // press fires on its debounced release)
+    if (psel_button(1, hal_millis()) != PSEL_BTN_NONE) { printf("fw: FAIL btn early fire\n"); return 1; }
     hal_sleep_us(31000);
-    if (psel_button(1, hal_millis()) != 1) { printf("fw: FAIL btn no fire\n"); return 1; }
+    if (psel_button(1, hal_millis()) != PSEL_BTN_NONE) { printf("fw: FAIL btn fired on press\n"); return 1; }
+    psel_button(0, hal_millis());
+    hal_sleep_us(31000);
+    if (psel_button(0, hal_millis()) != PSEL_BTN_SHORT) { printf("fw: FAIL btn no fire\n"); return 1; }
     int next = psel_advance();
     if (next != 0) { printf("fw: FAIL cycle target %d\n", next); return 1; }
 

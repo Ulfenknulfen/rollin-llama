@@ -12,15 +12,17 @@
 #define PSEL_KIND_MK2     3
 #define PSEL_KIND_GS2K    4
 #define PSEL_KIND_BB_BTS  5            // the BeepBlaster 2.0, Beeptable mode (jumper 2-3)
-#define PSEL_KIND_BB_BEEP 6            // the BeepBlaster 2.0, BeepBlaster mode (jumper 1-2)
+#define PSEL_KIND_BB_BEEP 6            // the BeepBlaster 2.0, BeepBlaster mode (jumper 1-2):
+                                       // BB_BTS's Beep mode, not in the cycle
 #define PSEL_KIND_OPL3    7            // a Yamaha YMF262 with a GM driver (opl3_ctl.c), on the BeepBlaster's bitstream
 #define PSEL_KIND_UNKNOWN 8
 
 #define PSEL_DEBOUNCE_MS  30
+#define PSEL_LONG_MS      1000         // a press held this long is a long press
 
 // Build the cycle table from the loaded manifest (call after
 // rl_manifest_load). Cycle order: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-// BB_BTS, BB_Beep, OPL3, then
+// BB_BTS, OPL3 (BB_Beep only when the image has no BB_BTS), then
 // any manifest personas with unrecognized names in manifest order, so
 // future additions stay reachable from the button. Returns the persona
 // count (0 = nothing to select). The current selection starts at the first
@@ -28,18 +30,28 @@
 int  psel_init(void);
 
 int  psel_current(void);              // manifest index of the current selection
+                                      // (BB_Beep's while BB_BTS has Beep mode on)
 int  psel_kind(int manifest_idx);     // PSEL_KIND_* from the manifest name
-int  psel_advance(void);              // step the cycle; returns new manifest index
-int  psel_set(int manifest_idx);      // jump the cycle (SysEx path); returns index
+int  psel_advance(void);              // step the cycle (Beep mode off); returns new index
+int  psel_set(int manifest_idx);      // jump the cycle (SysEx path); returns index.
+                                      // BB_Beep: BB_BTS with Beep mode on; else off
+int  psel_toggle_beep(void);          // BB_BTS selected: flip Beep mode, return the
+                                      // index to boot; else -1, nothing changes
+int  psel_beep(void);                 // Beep mode on (BB_BTS selected)
 
-// Debounced button edge detector. Feed the raw level every loop iteration
-// (pressed = 1); returns 1 exactly once per debounced press.
+// Debounced button. Feed the raw level every loop iteration (pressed = 1).
+// Returns PSEL_BTN_LONG once while a press is held PSEL_LONG_MS, else
+// PSEL_BTN_SHORT on the release of a shorter press, else PSEL_BTN_NONE.
+#define PSEL_BTN_NONE  0
+#define PSEL_BTN_SHORT 1
+#define PSEL_BTN_LONG  2
 int  psel_button(int pressed, uint32_t now_ms);
 
 // midi_merge SysEx filter (midi_merge_set_sysex_filter): consumes the card
 // manager's SysEx subspace  F0 7D 52 4C ... F7  ("RL" under the educational
 // manufacturer ID) and never forwards it to the persona core. Command 0x01 =
-// select persona by manifest name:  F0 7D 52 4C 01 <ascii name> F7.
+// select persona by manifest name:  F0 7D 52 4C 01 <ascii name> F7
+// (any case; BB_Beep = the BeepBlaster with Beep mode on, BB_BTS = off).
 // A recognized name is latched for psel_take_pending(); anything else in the
 // subspace is consumed and ignored. Non-RL SysEx passes through untouched.
 int  psel_sysex_filter(const uint8_t *syx, uint16_t len);

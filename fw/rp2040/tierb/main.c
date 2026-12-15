@@ -144,7 +144,9 @@ static void save_persona(const char *name)
 
 static void save_persona_confirmed(const rl_persona_t *p)
 {
-    strncpy(save_name, p->name, sizeof save_name - 1);
+    // Beep mode is not saved: the BeepBlaster comes back as BB_BTS with it off
+    const char *name = strncmp(p->name, "BB_Beep", 8) == 0 ? "BB_BTS" : p->name;
+    strncpy(save_name, name, sizeof save_name - 1);
     save_name[sizeof save_name - 1] = 0;
     save_due = 1;
     save_due_ms = hal_millis();
@@ -267,9 +269,10 @@ int main(void)
     // Persona bring-up from the flash manifest (absent in the bare-firmware
     // emulator smokes: skip straight to the USB loop). Boot restores
     // settings.last_persona if the manifest still has it, else the first
-    // cycle entry. The button cycles in persona_select.c's order (mt32,
-    // cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, BB_Beep, OPL3, then unknown names in manifest order),
-    // and the RL SysEx selects by name.
+    // cycle entry. A short button press cycles in persona_select.c's order
+    // (mt32, cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, OPL3, then unknown names
+    // in manifest order); a long one switches the BeepBlaster's Beep mode;
+    // the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank
     settings_compact();                  // log back to one slot: the erase runs here,
@@ -327,6 +330,7 @@ int main(void)
                 psel_set(i);
                 break;
             }
+        if (psel_beep()) psel_toggle_beep();   // an older firmware saved BB_Beep: Beep mode starts off
         boot_current();
     }
 
@@ -396,10 +400,15 @@ int main(void)
             if (t3 - t2 > loop_max[2]) loop_max[2] = (uint32_t)(t3 - t2);
             if (t4 - t3 > loop_max[3]) loop_max[3] = (uint32_t)(t4 - t3);
 
-            // button (active low on the pulled-up GP26) cycles; a SysEx
-            // direct-select in the same tick wins over the cycle step
+            // button (active low on the pulled-up GP26): a short press cycles;
+            // a long one (PSEL_LONG_MS) switches the BeepBlaster's Beep mode,
+            // and cycles on any other persona. A SysEx direct-select in the
+            // same tick wins over the button.
             int want = -1;
-            if (psel_button(!hal_persona_sw(), hal_millis()))
+            int btn = psel_button(!hal_persona_sw(), hal_millis());
+            if (btn == PSEL_BTN_LONG)
+                want = psel_toggle_beep();
+            if (btn == PSEL_BTN_SHORT || (btn == PSEL_BTN_LONG && want < 0))
                 want = psel_advance();
             int req = psel_take_pending();
             if (req >= 0)

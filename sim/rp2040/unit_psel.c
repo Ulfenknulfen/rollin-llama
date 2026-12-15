@@ -259,35 +259,67 @@ int main(void)
         eq("syx-volq-badlen-noreply", replies - rb, 0);
     }
 
-    // ---- button debounce
-    psel_init();
-    eq("btn-idle", psel_button(0, 1000), 0);
-    eq("btn-bounce1", psel_button(1, 1010), 0);       // raw edge
-    eq("btn-bounce2", psel_button(0, 1020), 0);       // bounced back: re-arm
-    eq("btn-press-edge", psel_button(1, 1030), 0);    // raw edge again
-    eq("btn-press-early", psel_button(1, 1050), 0);   // 20 ms: below debounce
-    eq("btn-press-fires", psel_button(1, 1061), 1);   // 31 ms stable: event
-    eq("btn-hold-no-repeat", psel_button(1, 2000), 0);
-    eq("btn-release-edge", psel_button(0, 2010), 0);
-    eq("btn-release-settles", psel_button(0, 2050), 0);
-    eq("btn-second-press", psel_button(1, 2100), 0);
-    eq("btn-second-fires", psel_button(1, 2131), 1);
+    // ---- button: debounce; a short press fires on release, a long one
+    //      (PSEL_LONG_MS) once while still held
+    eq("btn-idle", psel_button(0, 1000), PSEL_BTN_NONE);
+    eq("btn-bounce1", psel_button(1, 1010), PSEL_BTN_NONE);       // raw edge
+    eq("btn-bounce2", psel_button(0, 1020), PSEL_BTN_NONE);       // bounced back: re-arm
+    eq("btn-press-edge", psel_button(1, 1030), PSEL_BTN_NONE);    // raw edge again
+    eq("btn-press-early", psel_button(1, 1050), PSEL_BTN_NONE);   // 20 ms: below debounce
+    eq("btn-press-stable", psel_button(1, 1061), PSEL_BTN_NONE);  // debounced press: no event yet
+    eq("btn-short-held", psel_button(1, 1500), PSEL_BTN_NONE);
+    eq("btn-release-edge", psel_button(0, 1510), PSEL_BTN_NONE);
+    eq("btn-short-fires", psel_button(0, 1541), PSEL_BTN_SHORT);  // debounced release
+    eq("btn-release-settles", psel_button(0, 1600), PSEL_BTN_NONE);
+    eq("btn-long-press", psel_button(1, 2000), PSEL_BTN_NONE);
+    eq("btn-long-stable", psel_button(1, 2031), PSEL_BTN_NONE);
+    eq("btn-long-before", psel_button(1, 3030), PSEL_BTN_NONE);   // 999 ms held
+    eq("btn-long-fires", psel_button(1, 3031), PSEL_BTN_LONG);    // 1000 ms held
+    eq("btn-long-no-repeat", psel_button(1, 5000), PSEL_BTN_NONE);
+    eq("btn-long-release", psel_button(0, 5010), PSEL_BTN_NONE);
+    eq("btn-long-no-short", psel_button(0, 5041), PSEL_BTN_NONE); // the release after a long press
+    eq("btn-next-press", psel_button(1, 5100), PSEL_BTN_NONE);
+    eq("btn-next-stable", psel_button(1, 5131), PSEL_BTN_NONE);
+    eq("btn-next-release", psel_button(0, 5200), PSEL_BTN_NONE);
+    eq("btn-next-short", psel_button(0, 5231), PSEL_BTN_SHORT);
 
     // ---- seven personas (manifest v6): the BeepBlaster pair cycles after gs2k
     {
         const char *seven[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "BB_BTS", "BB_Beep" };
         make_manifest(seven, 7);
-        eq("v6-count", psel_init(), 7);
+        eq("v6-count", psel_init(), 6);                // BB_Beep is BB_BTS's Beep mode
         eq("v6-kind-BB_BTS", psel_kind(5), PSEL_KIND_BB_BTS);
         eq("v6-kind-BB_Beep", psel_kind(6), PSEL_KIND_BB_BEEP);
         for (int k = 0; k < 4; k++) psel_advance();
         eq("v6-cycle-gs2k", psel_current(), 4);
         eq("v6-cycle-BB_BTS", psel_advance(), 5);
-        eq("v6-cycle-BB_Beep", psel_advance(), 6);
-        eq("v6-cycle-wraps", psel_advance(), 0);
+        eq("v6-beep-starts-off", psel_beep(), 0);
+        eq("v6-cycle-skips-BB_Beep", psel_advance(), 0);
+        // Beep mode: a switch on BB_BTS, booting the BB_Beep record
+        eq("v6-toggle-off-persona", psel_toggle_beep(), -1);      // mt32: no Beep mode
+        eq("v6-toggle-nothing-changed", psel_current(), 0);
+        for (int k = 0; k < 5; k++) psel_advance();
+        eq("v6-back-on-BB_BTS", psel_current(), 5);
+        eq("v6-toggle-on", psel_toggle_beep(), 6);
+        eq("v6-beep-on", psel_beep(), 1);
+        eq("v6-current-BB_Beep", psel_current(), 6);
+        eq("v6-toggle-off", psel_toggle_beep(), 5);
+        eq("v6-beep-off", psel_beep(), 0);
+        psel_toggle_beep();
+        eq("v6-advance-clears-beep", psel_advance(), 0);
+        eq("v6-beep-cleared", psel_beep(), 0);
+        for (int k = 0; k < 5; k++) psel_advance();
+        eq("v6-beep-stays-off", psel_current(), 5);
         uint8_t b[16]; int n = rl_syx(b, 0x01, "BB_Beep");
         psel_sysex_filter(b, (uint16_t)n);
         eq("v6-syx-BB_Beep", psel_take_pending(), 6);
+        eq("v6-set-BB_Beep", psel_set(6), 6);                      // BB_BTS with Beep mode on
+        eq("v6-set-BB_Beep-beep", psel_beep(), 1);
+        eq("v6-set-BB_BTS", psel_set(5), 5);                       // Beep mode off
+        eq("v6-set-BB_BTS-beep", psel_beep(), 0);
+        psel_set(6);
+        eq("v6-set-other-clears", psel_set(0), 0);
+        eq("v6-set-other-beep", psel_beep(), 0);
         n = rl_syx(b, 0x01, "bb_bts");                 // ROLLIN.COM sends names lowercased
         psel_sysex_filter(b, (uint16_t)n);
         eq("v6-syx-lowercase", psel_take_pending(), 5);
@@ -300,15 +332,26 @@ int main(void)
         eq("v6-rlph-mt32", (int)rl_manifest_persona(0)->push_hash, 0x1000);
     }
 
+    // ---- an image with BB_Beep but no BB_BTS: BB_Beep stays a persona
+    {
+        const char *odd[] = { "mt32", "BB_Beep" };
+        make_manifest(odd, 2);
+        eq("noBTS-count", psel_init(), 2);
+        eq("noBTS-cycle-BB_Beep", psel_advance(), 1);
+        eq("noBTS-no-toggle", psel_toggle_beep(), -1);
+    }
+
     // ---- eight personas (manifest v7): OPL3 cycles after the BeepBlaster pair
     {
         const char *eight[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "BB_BTS", "BB_Beep", "OPL3" };
         make_manifest(eight, 8);
-        eq("v7-count", psel_init(), 8);
+        eq("v7-count", psel_init(), 7);
         eq("v7-kind-OPL3", psel_kind(7), PSEL_KIND_OPL3);
-        for (int k = 0; k < 6; k++) psel_advance();
-        eq("v7-cycle-BB_Beep", psel_current(), 6);
-        eq("v7-cycle-OPL3", psel_advance(), 7);
+        for (int k = 0; k < 5; k++) psel_advance();
+        eq("v7-cycle-BB_BTS", psel_current(), 5);
+        psel_toggle_beep();
+        eq("v7-cycle-OPL3", psel_advance(), 7);                    // past BB_Beep, Beep mode off
+        eq("v7-OPL3-no-beep", psel_toggle_beep(), -1);
         eq("v7-cycle-wraps", psel_advance(), 0);
         uint8_t b[16]; int n = rl_syx(b, 0x01, "opl3");   // ROLLIN.COM: lowercased
         psel_sysex_filter(b, (uint16_t)n);
