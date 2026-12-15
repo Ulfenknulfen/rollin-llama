@@ -15,7 +15,7 @@
 #             SHA-1 differs from the table in BUILDING.md stops the script
 #             with status 2.
 #     long    the sweeps, the long renders and the gate-level sims. Hours.
-#     fpga    the five bitstreams, built with Vivado. See "fpga" below.
+#     fpga    the six bitstreams, built with Vivado. See "fpga" below.
 #     all     quick, roms and long.
 #   TEST is a test name from --list, or a shell pattern such as 'sim-*'.
 #
@@ -55,8 +55,8 @@
 #   VIVADO_SETTINGS  Vivado's settings64.sh, sourced before the build (on
 #                    VIVADO_HOST when that is set). Not needed when vivado is
 #                    on the PATH.
-#   FPGA_PERSONAS    the personas to build (default: mt32 cm32l sc55mk1
-#                    sc55mk2 gs2k)
+#   FPGA_PERSONAS    the bitstreams to build (default: mt32 cm32l sc55mk1
+#                    sc55mk2 gs2k bb)
 #   FPGA_JOBS        builds to run at a time (default 2). A build peaks at
 #                    about 4 GB of RAM.
 #   FPGA_RECORD=1    rewrite build/fpga-baseline.txt with this run's numbers
@@ -182,9 +182,16 @@ T sim-i2s quick "$VL" "" "make -C sim/wav i2s" "the I2S transmitter, looped back
 T sim-mcs96-pacer quick "$VL" "" "make -C sim/mcs96/pacer run" "the 8095 cycle pacer"
 T sim-mcs96-sfr quick "$VL" "" "make -C sim/mcs96/sfr run" "the 8095 special function registers"
 T sim-analog_stage quick "$VL cmd:python3 py:numpy" "" "make -C sim/analog_stage run" "the vintage output stage"
+T bb-core quick "$VL cmd:python3 py:numpy py:scipy py:mido" "" "make -C sim/bb core" \
+    "the BeepBlaster core in both modes against its audio model, bit for bit"
+T bbtop quick "$VL" "" "make -C sim/bbtop run" "the BeepBlaster / OPL3 card top in all three modes: boot, MIDI over the UART, OPL3 register writes, I2S, telemetry"
+T bb-datasector quick "cmd:python3 py:numpy" "" "python3 tools/rl_ds_v6.py --selftest && python3 tools/rl_ds_v7.py --selftest" \
+    "the BeepBlaster and OPL3 entries of the data sector against rl_mkflash.py"
+T bb-lockstep long "$VL cmd:python3 py:mido env:SIMAVR" "" "make -C sim/bb lockstep" \
+    "the BeepBlaster MCU against simavr, one instruction at a time"
 T mcs96-isa quick "cmd:python3" "" "python3 sim/mcs96/isa/check_isa.py" "the 8095 instruction table"
 T fw-unit quick "cmd:make cmd:cc" "" \
-    "make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc" \
+    "make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3" \
     "the firmware modules, compiled for the host"
 T fw-build quick "$FW" "" \
     "cmake -S fw/rp2040/tierb -B build/test/fw-build -DCMAKE_BUILD_TYPE=Release && cmake --build build/test/fw-build -j 8" \
@@ -302,7 +309,7 @@ if [ $LIST = 1 ]; then
         m=$(missing "${NEEDS[$i]}")
         [ -z "$m" ] || printf '%-24s skipped here: %s\n' "" "$m"
     done
-    printf '%-17s %-6s %s\n' "(fpga)" fpga "the five bitstreams with Vivado; see tools/test.sh --help"
+    printf '%-17s %-6s %s\n' "(fpga)" fpga "the six bitstreams with Vivado; see tools/test.sh --help"
     exit 0
 fi
 
@@ -455,7 +462,7 @@ run_sims() {
 
 # ------------------------------------------------------------------- fpga
 FPGA_DIR=$OUT/fpga
-FPGA_PERSONAS=${FPGA_PERSONAS:-mt32 cm32l sc55mk1 sc55mk2 gs2k}
+FPGA_PERSONAS=${FPGA_PERSONAS:-mt32 cm32l sc55mk1 sc55mk2 gs2k bb}
 FPGA_JOBS=${FPGA_JOBS:-2}
 FPGA_BASELINE=$REPO/build/fpga-baseline.txt
 MARKER=.rollin-llama-test
@@ -579,7 +586,7 @@ fpga_record() {
         echo "# Recorded $(date +%Y-%m-%d) from $stamp, ${vivado:-Vivado}."
         echo "# Slack in ns; LUT, FF and BRAM are the totals of <persona>_util.rpt."
         printf '%-9s %7s %7s %7s %6s %6s %5s\n' "# persona" setup hold pulse LUT FF BRAM
-        for p in mt32 cm32l sc55mk1 sc55mk2 gs2k; do
+        for p in mt32 cm32l sc55mk1 sc55mk2 gs2k bb; do
             if [ -f "$FPGA_DIR/run/$p/numbers.txt" ]; then
                 cat "$FPGA_DIR/run/$p/numbers.txt"
             else

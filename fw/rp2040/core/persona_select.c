@@ -6,8 +6,22 @@
 //
 // The cycle is keyed on manifest names, not indices, so its order holds
 // whatever the manifest record order: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-// then any unrecognized names in manifest order. An image with fewer
-// personas yields a shorter cycle.
+// BB_BTS, OPL3, then any unrecognized names in manifest order. An image with
+// fewer personas yields a shorter cycle.
+//
+// The BeepBlaster is ONE persona to the user, BB_BTS, with its Beep mode
+// (the real board's mode jumper) as a switch. The manifest keeps both
+// records of the one bitstream; BB_Beep is not in the cycle, and while Beep
+// mode is on psel_current() names the BB_Beep record instead of BB_BTS.
+// Beep mode is not saved: it starts off, and goes off on any switch to
+// another persona.
+//
+// The OPL3 has two instrument banks, the Windows 9x SB16 FM driver's
+// (default, opl3_ctl.c) and DMXOPL (opl3_dmx.c). The bank is a switch of the
+// OPL3 persona too, kept here as `dmx`; main.c changes it live, without a
+// new boot. The SysEx name OPL3_DMX selects the OPL3 with DMXOPL, OPL3 with
+// the default bank, and while DMXOPL plays the persona reports itself as
+// OPL3_DMX. Not saved either: it starts off and goes off on any switch.
 // =============================================================================
 #include "persona_select.h"
 #include "flash_layout.h"
@@ -16,9 +30,13 @@
 
 // Keep in step with status.h's STATUS_PERSONA_*: the LED table is keyed on
 // these same numbers.
-static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k" };
+static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k",
+                                          "BB_BTS", "BB_Beep", "OPL3" };
 static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1,
-                                  PSEL_KIND_MK2, PSEL_KIND_GS2K };
+                                  PSEL_KIND_MK2, PSEL_KIND_GS2K,
+                                  PSEL_KIND_BB_BTS, PSEL_KIND_BB_BEEP, PSEL_KIND_OPL3 };
+// BB_Beep stays in cycle_pref only for an image without a BB_BTS record,
+// where it is the BeepBlaster's only way in.
 
 static int cycle[RL_MAX_PERSONAS];     // manifest indices in cycle order
 static int n_cycle;
@@ -29,13 +47,24 @@ static int pending;                    // SysEx-latched manifest index or -1
 static uint8_t st_state = PSEL_STATE_NONE;
 static char    st_name[9];
 
-static uint8_t  btn_stable, btn_raw_last;
-static uint32_t btn_raw_since;
+static int beep;                       // BeepBlaster Beep mode (BB_Beep record) on
+static int bb_bts_idx, bb_beep_idx;    // their manifest indices, -1 = absent
+static int dmx;                        // OPL3 with the DMXOPL bank
+static int opl3_idx;                   // its manifest index, -1 = absent
+static int pending_dmx;                // SysEx-latched bank: -1 none, 0 default, 1 DMXOPL
+static const char dmx_name[] = "OPL3_DMX";
 
+static uint8_t  btn_stable, btn_raw_last, btn_long_sent;
+static uint32_t btn_raw_since, btn_press_ms;
+
+// Names match whatever their case: ROLLIN.COM sends them lowercased, and
+// BB_BTS / BB_Beep are mixed case in the manifest. Selecting BB_Beep
+// selects BB_BTS with Beep mode on, BB_BTS with it off (psel_set).
+static char lc(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
 static int name_eq(const char *name, const char *want)
 {
     for (int i = 0; i < 9; i++) {
-        if (name[i] != want[i]) return 0;
+        if (lc(name[i]) != lc(want[i])) return 0;
         if (name[i] == 0)       return 1;
     }
     return 0;
@@ -53,28 +82,72 @@ int psel_kind(int manifest_idx)
 int psel_init(void)
 {
     int n = rl_manifest_count();
+    bb_bts_idx = bb_beep_idx = opl3_idx = -1;
+    for (int i = 0; i < n; i++) {
+        if (psel_kind(i) == PSEL_KIND_OPL3    && opl3_idx    < 0) opl3_idx    = i;
+        if (psel_kind(i) == PSEL_KIND_BB_BTS  && bb_bts_idx  < 0) bb_bts_idx  = i;
+        if (psel_kind(i) == PSEL_KIND_BB_BEEP && bb_beep_idx < 0) bb_beep_idx = i;
+    }
     n_cycle = 0;
-    for (unsigned p = 0; p < sizeof cycle_pref / sizeof cycle_pref[0]; p++)
+    for (unsigned p = 0; p < sizeof cycle_pref / sizeof cycle_pref[0]; p++) {
+        if (cycle_pref[p] == PSEL_KIND_BB_BEEP && bb_bts_idx >= 0)
+            continue;                  // a mode of BB_BTS, not a persona of its own
         for (int i = 0; i < n; i++)
             if (psel_kind(i) == cycle_pref[p])
                 cycle[n_cycle++] = i;
+    }
     for (int i = 0; i < n; i++)        // unrecognized names stay reachable
         if (psel_kind(i) == PSEL_KIND_UNKNOWN)
             cycle[n_cycle++] = i;
     cur_pos = 0;
     pending = -1;
-    btn_stable = btn_raw_last = 0;
-    btn_raw_since = 0;
+    pending_dmx = -1;
+    beep = 0;
+    dmx = 0;
+    btn_stable = btn_raw_last = btn_long_sent = 0;
+    btn_raw_since = btn_press_ms = 0;
     return n_cycle;
+}
+
+static int bb_selected(void)
+{
+    return n_cycle && bb_bts_idx >= 0 && bb_beep_idx >= 0 && cycle[cur_pos] == bb_bts_idx;
 }
 
 int psel_current(void)
 {
-    return n_cycle ? cycle[cur_pos] : -1;
+    if (!n_cycle) return -1;
+    return (beep && bb_selected()) ? bb_beep_idx : cycle[cur_pos];
+}
+
+int psel_beep(void)
+{
+    return beep && bb_selected();
+}
+
+int psel_toggle_beep(void)
+{
+    if (!bb_selected()) return -1;
+    beep = !beep;
+    return psel_current();
+}
+
+int psel_dmx(void)
+{
+    return dmx && n_cycle && opl3_idx >= 0 && cycle[cur_pos] == opl3_idx;
+}
+
+int psel_set_dmx(int on)
+{
+    if (!n_cycle || opl3_idx < 0 || cycle[cur_pos] != opl3_idx) return -1;
+    dmx = on != 0;
+    return dmx;
 }
 
 int psel_advance(void)
 {
+    beep = 0;
+    dmx = 0;
     if (n_cycle)
         cur_pos = (cur_pos + 1) % n_cycle;
     return psel_current();
@@ -82,9 +155,17 @@ int psel_advance(void)
 
 int psel_set(int manifest_idx)
 {
+    int want_beep = 0;
+    if (manifest_idx >= 0 && manifest_idx == bb_beep_idx && bb_bts_idx >= 0) {
+        manifest_idx = bb_bts_idx;     // BB_Beep = BB_BTS with Beep mode on
+        want_beep = 1;
+    }
     for (int i = 0; i < n_cycle; i++)
-        if (cycle[i] == manifest_idx)
+        if (cycle[i] == manifest_idx) {
             cur_pos = i;
+            beep = want_beep;
+            dmx = 0;
+        }
     return psel_current();
 }
 
@@ -93,15 +174,22 @@ int psel_button(int pressed, uint32_t now_ms)
     if ((uint8_t)pressed != btn_raw_last) {
         btn_raw_last = (uint8_t)pressed;
         btn_raw_since = now_ms;
-        return 0;
+        return PSEL_BTN_NONE;
     }
-    if ((uint32_t)(now_ms - btn_raw_since) < PSEL_DEBOUNCE_MS)
-        return 0;
-    if (btn_raw_last != btn_stable) {
+    if ((uint32_t)(now_ms - btn_raw_since) >= PSEL_DEBOUNCE_MS && btn_raw_last != btn_stable) {
         btn_stable = btn_raw_last;
-        return btn_stable;             // event on the debounced press edge only
+        if (btn_stable) {              // debounced press: wait to see how long
+            btn_press_ms = now_ms;
+            btn_long_sent = 0;
+            return PSEL_BTN_NONE;
+        }
+        return btn_long_sent ? PSEL_BTN_NONE : PSEL_BTN_SHORT;   // release
     }
-    return 0;
+    if (btn_stable && !btn_long_sent && (uint32_t)(now_ms - btn_press_ms) >= PSEL_LONG_MS) {
+        btn_long_sent = 1;             // while still held, once per press
+        return PSEL_BTN_LONG;
+    }
+    return PSEL_BTN_NONE;
 }
 
 // F0 7D 52 4C 07 <state> <name> F7: at most 6 + 8 + 1 = 15 bytes.
@@ -123,6 +211,7 @@ void psel_report(int manifest_idx, int state)
     st_name[0] = 0;
     if (state != PSEL_STATE_NONE && manifest_idx >= 0 && manifest_idx < rl_manifest_count()) {
         const char *name = rl_manifest_persona(manifest_idx)->name;
+        if (manifest_idx == opl3_idx && psel_dmx()) name = dmx_name;
         int i = 0;
         for (; i < 8 && name[i]; i++)
             st_name[i] = name[i];
@@ -183,13 +272,25 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         for (int i = 0; i < n; i++)
             name[i] = (char)syx[5 + i];
         name[n] = 0;
-        for (int i = 0; i < rl_manifest_count(); i++)
-            if (name_eq(rl_manifest_persona(i)->name, name)) {
-                pending = i;
-                break;
-            }
+        if (opl3_idx >= 0 && name_eq(dmx_name, name)) {
+            pending = opl3_idx;        // the OPL3 with DMXOPL
+            pending_dmx = 1;
+        } else
+            for (int i = 0; i < rl_manifest_count(); i++)
+                if (name_eq(rl_manifest_persona(i)->name, name)) {
+                    pending = i;
+                    pending_dmx = i == opl3_idx ? 0 : -1;
+                    break;
+                }
     }
     return 1;                          // ours: consumed even if unrecognized
+}
+
+int psel_take_pending_dmx(void)
+{
+    int d = pending_dmx;
+    pending_dmx = -1;
+    return d;
 }
 
 int psel_take_pending(void)

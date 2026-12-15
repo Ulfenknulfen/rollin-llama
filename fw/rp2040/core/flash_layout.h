@@ -28,10 +28,16 @@
 //   0x850000  sc55mk1 data             3.3125 MB  3 wave ROMs + rom2, rom1 at
 //                                                +0x340000
 //   0xBA0000  gs2k    bitstream          1.75 MB
-//   0xD60000  gs2k    control tables      512 KB  read in place (RL_FW_TABLE_HW)
-//   0xDE0000  free
+//   0xD60000  gs2k    control tables      256 KB  read in place (RL_FW_TABLE_HW)
+//   0xDA0000  bb      bitstream           1.5 MB  BB_BTS, BB_Beep AND OPL3: one
+//                                                bitstream, three records (the select
+//                                                value picks the BeepBlaster's mode
+//                                                or the OPL3)
 //   0xF20000  sc55mk2 rom1                 32 KB
 //   0xF28000  sc55mk2 rom_sm                4 KB
+//   0xF30000  OPL3 DMXOPL bank              8 KB  read in place by core/opl3_dmx.c
+//                                                (tools/opl3_mkdmx.py), in every
+//                                                release UF2
 //   upper 16 MB (4-byte-address commands only, hal_pico.c)
 //   0x1000000 sc55mk2 wave ROMs + rom2    3.5 MB
 //   0x1380000 gs2k    samples               8 MB
@@ -51,11 +57,16 @@
 
 #define RL_FLASH_MANIFEST_OFF   0x020000u
 #define RL_FLASH_SETTINGS_OFF   0x021000u   /* settings.h record, own sector */
+#define RL_FLASH_OPL3_DMX_OFF   0xF30000u   /* the OPL3's DMXOPL bank (opl3_dmx.h) */
+#define RL_FLASH_OPL3_DMX_SLOT  0x002000u
 
 /* Expected bulk-push hashes: 'RLPH', u32 count, then one u64 per persona in
- * manifest order. Past the 80-byte records (which are full) but inside the
- * same 4 KB manifest sector, so one sector write updates both. */
+ * manifest order. Past the 80-byte records but inside the same 4 KB manifest
+ * sector, so one sector write updates both. Manifest versions 4 and 5 (up to
+ * five records) keep it at 0x020200; versions 6 (seven records) and 7
+ * (eight) run past 0x020200, so it moves behind RLFT. */
 #define RL_PUSH_TBL_OFF         0x020200u
+#define RL_PUSH_TBL_OFF_V6      0x020700u
 #define RL_PUSH_TBL_MAGIC       0x48504C52u  /* "RLPH" */
 #define RL_VER_BLK_OFF          0x020300u    /* "RLVR": release version block */
 #define RL_VER_BLK_MAGIC        0x52564C52u
@@ -98,10 +109,12 @@
 #define RL_HW_REV_1_0           0x0100u
 #define RL_HW_REV_1_1           0x0101u
 
-/* Five personas (manifest v5): the records, the RLPH table (8 + 5 x 8 = 48 B
- * at 0x020200) and the RLRM table (16 + 5 x 24 = 136 B at 0x020400) all fit
- * their 0x100-byte spans. */
-#define RL_MAX_PERSONAS 5
+/* Eight personas (manifest v7): the records (12 + 8 x 80 = 652 B from
+ * 0x020000, below RLVR at 0x020300), the RLRM table (16 + 8 x 24 = 208 B at
+ * 0x020400), RLSH and RLFT (16 + 8 x 8 = 80 B each at 0x020500 / 0x020600)
+ * and the RLPH table (8 + 8 x 8 = 72 B, at 0x020700 from v6 on) all fit
+ * their spans. */
+#define RL_MAX_PERSONAS 8
 #define RL_MAX_IMAGES   4
 /* An image record whose hw_addr is this is NOT pushed over the link: it
  * names flash bytes the FIRMWARE reads itself (the gs2k control tables:

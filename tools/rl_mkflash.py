@@ -4,7 +4,10 @@
 """rl_mkflash.py: build the Rollin' Llama flash image and the release UF2s.
 
 The image is the 32 MB boot flash (W25Q256 class) of a rev 1.1 card in the v8
-map, with five personas: mt32, cm32l, sc55mk1, sc55mk2 and gs2k.
+map, with eight personas: mt32, cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, BB_Beep
+and OPL3. The last three are one bitstream (rl_top_bb: the BeepBlaster 2.0,
+hdl/bb, in its two modes, and an OPL3, hdl/opl3): their records point at the
+same slot and differ in the select value.
 
   lower 16 MB: read at boot, at a persona switch, or in place through XIP
     0x000000  firmware                     128 KB
@@ -18,28 +21,39 @@ map, with five personas: mt32, cm32l, sc55mk1, sc55mk2 and gs2k.
     0x7C0000  cm32l data                   576 KB  PCM upper half + control ROM
     0x850000  sc55mk1 data              3.3125 MB  wave ROMs + rom2, rom1 at 0xB90000
     0xBA0000  gs2k bitstream              1.75 MB
-    0xD60000  gs2k control tables          512 KB  read by the firmware in place
+    0xD60000  gs2k control tables          256 KB  read by the firmware in place
+    0xDA0000  bb bitstream                 1.5 MB  BB_BTS, BB_Beep and OPL3
     0xF20000  sc55mk2 rom1 (32 KB) and rom_sm (4 KB at 0xF28000)
+    0xF30000  OPL3 DMXOPL bank               8 KB  read by the firmware in place
   upper 16 MB: read once per power-up with 4-byte-address commands
     0x1000000 sc55mk2 wave ROMs + rom2     3.5 MB
     0x1380000 gs2k samples                   8 MB
 
-The manifest ("RLFL", version 5, five 80-byte records) holds the absolute
+The manifest ("RLFL", version 7, eight 80-byte records) holds the absolute
 offset and length of every bitstream and data image, so the firmware knows
 only the manifest address. Bitstreams are stored as raw configuration bytes
 (the .bit header stripped). The firmware refuses any other codec
 (fw/rp2040/core/fpga_config.c). The cm32l PCM's lower 512 KB is the mt32 PCM:
 the tool checks the bytes match and points the cm32l record into the mt32
-slot. Past the records, the manifest sector holds the expected push hashes
-(RLPH), the version block (RLVR), the resident PSRAM map (RLRM), the solo-fill
-hashes (RLSH) and the gs2k control-table CRC (RLFT).
+slot. Past the records, the manifest sector holds the version block (RLVR),
+the resident PSRAM map (RLRM), the solo-fill hashes (RLSH), the gs2k
+control-table CRC (RLFT) and the expected push hashes (RLPH, at 0x020700 from
+version 6 on: seven or eight records run past its old place at 0x020200).
+
+BB_BTS, BB_Beep and OPL3 carry no data images (the BeepBlaster firmware is in
+the bitstream, the OPL3's instruments in the RP2040 firmware): they push
+nothing, take no PSRAM, and add nothing to the cold fill, not even a base
+write (persona.c does the same). The OPL3's second bank, DMXOPL
+(build/opl3-dmxopl.bin, tools/opl3_mkdmx.py, MIT License), is a fixed block
+at 0xF30000 outside the manifest that the firmware checks itself; both builds
+place it and every UF2 carries it.
 
 Two builds:
 
-  with ROMs     --fw, the five --<persona>-bit files and the ROM-derived data
+  with ROMs     --fw, the six --<bitstream>-bit files and the ROM-derived data
                 inputs. Writes the 32 MB .img and, with --emit-data-sector,
                 the data-sector file for the build without ROMs.
-  without ROMs  --fw, the five --<persona>-bit files and --data-sector. Takes
+  without ROMs  --fw, the six --<bitstream>-bit files and --data-sector. Takes
                 the data records and hash tables from the data-sector file.
 
 Either build writes --uf2-release (firmware, manifest sector and bitstreams)
@@ -57,7 +71,7 @@ FLASH_SIZE     = 0x2000000           # the whole 32 MB image
 FW_OFF         = 0x000000
 FW_SLOT        = 0x020000            # 128 KB
 MANIFEST_OFF   = 0x020000            # 4 KB manifest sector
-PUSH_TBL_OFF   = 0x020200            # "RLPH": expected push hash per persona
+PUSH_TBL_OFF   = 0x020700            # "RLPH": expected push hash per persona (v6, v7; 0x020200 in v4/v5)
 PUSH_TBL_MAGIC = 0x48504C52
 VER_BLK_OFF    = 0x020300            # "RLVR": release version block
 VER_BLK_MAGIC  = 0x52564C52
@@ -76,6 +90,8 @@ CM32L_BIT_OFF    = 0x1F0000
 SC55MK1_BIT_OFF  = 0x3B0000
 MK2_BIT_OFF      = 0x570000
 GS2K_BIT_OFF     = 0xBA0000
+BB_BIT_OFF       = 0xDA0000          # BB_BTS + BB_Beep + OPL3: one bitstream
+BB_BIT_SLOT      = 0x180000          # 1.5 MB, up to the sc55mk2 rom1 at 0xF20000
 MT32_DATA_OFF    = 0x730000
 CM32L_DATA_OFF   = 0x7C0000
 DATA_SLOT        = 0x090000          # mt32 / cm32l data: 512 KB PCM + 64 KB control ROM
@@ -83,20 +99,28 @@ SC55MK1_DATA_OFF = 0x850000
 SC55MK1_DATA_SLOT = 0x350000
 SC55MK1_ROM1_OFF = 0xB90000          # 32 KB, the last 64 KB of the sc55mk1 data slot
 GS2K_CTL_OFF     = 0xD60000
-GS2K_CTL_SLOT    = 0x080000
+GS2K_CTL_SLOT    = 0x040000          # 256 KB (the tables are 217 KB); was 512 KB before the bb slot
 MK2_ROM1_OFF     = 0xF20000          # 32 KB
 MK2_ROMSM_OFF    = 0xF28000          # 4 KB, slot ends at 0xF30000
 MK2_ROM_SLOT     = 0x008000
+OPL3_DMX_OFF     = 0xF30000          # the OPL3's DMXOPL bank (fw opl3_dmx.h), after the mk2 ROMs
+OPL3_DMX_SLOT    = 0x002000
+OPL3_DMX_MAGIC   = 0x58444C52        # 'RLDX'
 MK2_UPPER_OFF    = 0x1000000         # sc55mk2 wave ROMs + rom2
 MK2_UPPER_SLOT   = 0x380000
 GS2K_SAMPLES_OFF = 0x1380000
 GS2K_SAMPLES_SLOT = 0x800000
 
 MAGIC          = 0x4C464C52          # "RLFL"
-MANIFEST_VER   = 5                   # five records (version 4 holds up to four)
+MANIFEST_VER   = 7                   # eight records, RLPH at 0x020700 (6: seven; 5: five, RLPH at 0x020200)
 CODEC_STORED   = 0                   # RL_CODEC_STORED, the only codec the firmware takes
 REC_OFF, REC_LEN = 12, 80            # manifest header, record stride
-PERSONAS       = ('mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k')   # manifest order
+PERSONAS       = ('mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'BB_Beep', 'OPL3')   # manifest order
+BITSTREAMS     = ('mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'bb')   # the --<name>-bit files
+BIT_OF         = dict(mt32='mt32', cm32l='cm32l', sc55mk1='sc55mk1', sc55mk2='sc55mk2', gs2k='gs2k',
+                      BB_Beep='bb', BB_BTS='bb', OPL3='bb')            # persona -> its bitstream
+SEL_BB_BEEP, SEL_BB_BTS = 0x0001, 0x0000   # rl_top_bb: sel[0] = the BeepBlaster's mode jumper
+SEL_OPL3       = 0x0002              # rl_top_bb: sel[1] = the OPL3
 
 # Card halfword addresses (rl_bulk_rx.sv and the persona tops)
 BASE_REG_HW    = 0xFFFF02            # rl_bulk_rx's PSRAM base register,
@@ -117,7 +141,7 @@ PCM_HALF_HW    = PCM_HALF_B // 2     # ... and in halfwords
 
 # Telemetry format ids of the production bitstreams (the fmt byte each
 # rl_top_<persona>.sv sends). The firmware waits for this byte after a switch.
-FMT_MT32, FMT_CM32L, FMT_SC55MK1, FMT_MK2, FMT_GS2K = 0x33, 0x34, 0x51, 0x52, 0x60
+FMT_MT32, FMT_CM32L, FMT_SC55MK1, FMT_MK2, FMT_GS2K, FMT_BB = 0x33, 0x34, 0x51, 0x52, 0x60, 0x70
 
 
 def read_bit(path):
@@ -312,6 +336,9 @@ def resident_map(personas, img):
     nxt = 0
     for k, (name, imgs, _) in enumerate(personas):
         mine = {(o, ln, hw) for o, ln, hw in imgs if is_psram(hw)}
+        if not mine:                            # no PSRAM data (BB_BTS, BB_Beep): base 0, no space
+            base[name] = 0
+            continue
         share = next((pn for pn, pimgs, _ in personas[:k]
                       if mine & {(o, ln, hw) for o, ln, hw in pimgs if is_psram(hw)}), None)
         base[name] = base[share] if share is not None else nxt
@@ -333,6 +360,8 @@ def resident_map(personas, img):
     def reg(b): return (BASE_REG_HW, bytes([(b // BASE_UNIT_HW) & 0xFF, 0]))
     sent = set()                                # (flash off, len, physical hw): the cold-fill dedup
     def psram_seq(name, imgs):
+        if not any(is_psram(hw) for _, _, hw in imgs):
+            return []                           # nothing to fill, not even the base write
         seq = [reg(base[name])]
         for o, ln, hw in imgs:
             key = (o, ln, (base[name] + hw) % PSRAM_HW)
@@ -508,7 +537,8 @@ def read_data_sector(path):
 
 
 BIT_SLOTS = dict(mt32=MT32_BIT_OFF, cm32l=CM32L_BIT_OFF, sc55mk1=SC55MK1_BIT_OFF,
-                 sc55mk2=MK2_BIT_OFF, gs2k=GS2K_BIT_OFF)
+                 sc55mk2=MK2_BIT_OFF, gs2k=GS2K_BIT_OFF, BB_Beep=BB_BIT_OFF, BB_BTS=BB_BIT_OFF,
+                 OPL3=BB_BIT_OFF)
 
 
 def place_firmware(a, place):
@@ -522,6 +552,14 @@ def place_firmware(a, place):
     place(FW_OFF, fw, 'firmware', FW_SLOT)
 
 
+def place_opl3_dmx(a, place):
+    blk = open(a.opl3_dmx, 'rb').read()
+    magic, fmt, n, plen, crc = struct.unpack_from('<5I', blk, 0)
+    if magic != OPL3_DMX_MAGIC or fmt != 1 or len(blk) < 0x20 + plen or zlib.crc32(blk[0x20:0x20 + plen]) != crc:
+        sys.exit(f"{a.opl3_dmx}: not an OPL3 bank block (tools/opl3_mkdmx.py)")
+    place(OPL3_DMX_OFF, blk, 'OPL3 DMXOPL', OPL3_DMX_SLOT)
+
+
 def build_romfree(a, img, place):
     """--data-sector: the release UF2s from firmware + bitstreams alone."""
     if a.emit_data_sector:
@@ -529,8 +567,9 @@ def build_romfree(a, img, place):
     sec = read_data_sector(a.data_sector)
     magic, ver, n = struct.unpack_from('<III', sec, 0)
     if magic != MAGIC or ver != MANIFEST_VER or n != len(PERSONAS):
-        sys.exit(f"{a.data_sector}: not a v8 five-persona manifest sector")
+        sys.exit(f"{a.data_sector}: not a v8 {len(PERSONAS)}-persona (manifest v{MANIFEST_VER}) sector")
     place_firmware(a, place)
+    place_opl3_dmx(a, place)
     for i in range(n):
         r = REC_OFF + i * REC_LEN
         name = bytes(sec[r:r + 8]).rstrip(b'\0').decode()
@@ -538,11 +577,11 @@ def build_romfree(a, img, place):
         codec, bit_raw = sec[r + 75], struct.unpack_from('<I', sec, r + 76)[0]
         if BIT_SLOTS.get(name) != bit_off or bit_len or codec != CODEC_STORED or bit_raw:
             sys.exit(f"{a.data_sector}: record {i} ({name}) does not match the v8 map")
-        bit = read_bit(getattr(a, name + '_bit'))
-        place(bit_off, bit, f'{name} bitstream', BIT_SLOT)
+        bit = read_bit(getattr(a, BIT_OF[name] + '_bit'))
+        place(bit_off, bit, f'{name} bitstream', BB_BIT_SLOT if BIT_OF[name] == 'bb' else BIT_SLOT)
         struct.pack_into('<I', sec, r + 12, len(bit))
     img[MANIFEST_OFF:MANIFEST_OFF + 0x1000] = sec
-    print(f"  {'manifest v5':14s} @0x{MANIFEST_OFF:06X}  data records from {a.data_sector}")
+    print(f"  {f'manifest v{MANIFEST_VER}':14s} @0x{MANIFEST_OFF:06X}  data records from {a.data_sector}")
     write_version_block(a, img)
     open(a.out, 'wb').write(img)
     print(f"wrote {a.out} ({len(img):,} bytes, no ROM data)")
@@ -554,9 +593,10 @@ def main():
         description='Build the v8 flash image (32 MB) and the release UF2s. '
                     'See the module docstring for the map.')
     ap.add_argument('--fw', required=True, help='RP2040 firmware .bin (fw/rp2040/tierb build)')
-    for p in PERSONAS:
+    for p in BITSTREAMS:
         ap.add_argument(f'--{p}-bit', required=True,
-                        help=f'{p}_card.bit (header stripped here) or a raw .bin')
+                        help=f'{p}_card.bit (header stripped here) or a raw .bin' +
+                             (' (BB_BTS, BB_Beep and OPL3)' if p == 'bb' else ''))
     ap.add_argument('--mt32-sdram', help='sim/mt32top/sdram_init.mem, the sim PSRAM image (the permuted PCM ROM)')
     ap.add_argument('--mt32-ctl', help='sim/mt32top/ctl.mem, the control ROM')
     ap.add_argument('--cm32l-sdram', help='sim/cm32ltop/sdram_init.mem, the sim PSRAM image')
@@ -580,19 +620,21 @@ def main():
                          'select register after the push ([2:0] piece, [3] demo, '
                          '[4] live). Default 0x0010, live MIDI. The image holds no '
                          'test pieces, so other values select pieces that are not there')
+    ap.add_argument('--opl3-dmx', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'opl3-dmxopl.bin'),
+                    help='the OPL3 DMXOPL bank block (default build/opl3-dmxopl.bin, tools/opl3_mkdmx.py)')
     ap.add_argument('-o', '--out', required=True, help='the 32 MB .img')
     ap.add_argument('--version', default=None,
                     help='release version string for the RLVR block (default: '
                          'git describe --tags --always --dirty)')
     ap.add_argument('--uf2-release', help='update UF2: firmware, manifest sector and the '
-                                          'five bitstream slots; keeps ROM data and settings')
+                                          'six bitstream slots; keeps ROM data and settings')
     ap.add_argument('--uf2-full', help='recovery UF2: the --uf2-release payload with every '
                                        'other sector of the lower 16 MB written blank, which '
                                        'wipes ROM data and settings')
     ap.add_argument('--data-sector',
                     help='build WITHOUT ROMs: take the data records and hash tables '
                          'from this manifest sector file (build/v8-data-sector.hex) '
-                         'and place only the firmware and the five bitstreams')
+                         'and place only the firmware and the six bitstreams')
     ap.add_argument('--emit-data-sector',
                     help='write the manifest sector of this ROM build as a data-sector '
                          'file for --data-sector (bitstream lengths and version block '
@@ -616,8 +658,9 @@ def main():
             sys.exit(f"--{need.replace('_', '-')} is required (or --data-sector for a build without ROMs)")
 
     place_firmware(a, place)
+    place_opl3_dmx(a, place)
 
-    bits = {p: read_bit(getattr(a, p + '_bit')) for p in PERSONAS}
+    bits = {b: read_bit(getattr(a, b + '_bit')) for b in BITSTREAMS}
     place(SC55MK1_BIT_OFF, bits['sc55mk1'], 'sc55mk1 bitstream', BIT_SLOT)
     place(MT32_BIT_OFF, bits['mt32'], 'mt32 bitstream', BIT_SLOT)
     place(CM32L_BIT_OFF, bits['cm32l'], 'cm32l bitstream', BIT_SLOT)
@@ -714,11 +757,15 @@ def main():
     place(GS2K_CTL_OFF, gctl, 'gs2k ctl tables', GS2K_CTL_SLOT)
     gs2k_imgs = [(GS2K_SAMPLES_OFF, len(samples), 0), (GS2K_CTL_OFF, len(gctl), FW_TABLE_HW)]
 
+    # BB_BTS / BB_Beep / OPL3: the bb bitstream, nothing else (the BeepBlaster's
+    # firmware is in it, the OPL3's instruments are in the RP2040 firmware)
+    place(BB_BIT_OFF, bits['bb'], 'bb bitstream', BB_BIT_SLOT)
+
     def persona(name, imgs, sel_hw, sel_val, fmt):
         if len(imgs) > 4:
             sys.exit(f"{name}: {len(imgs)} images (> 4)")
         b = name.encode()[:8].ljust(8, b'\0')
-        b += struct.pack('<III', BIT_SLOTS[name], len(bits[name]), len(imgs))
+        b += struct.pack('<III', BIT_SLOTS[name], len(bits[BIT_OF[name]]), len(imgs))
         for i in range(4):
             off, ln, hw = imgs[i] if i < len(imgs) else (0, 0, 0)
             b += struct.pack('<III', off, ln, hw)
@@ -729,8 +776,8 @@ def main():
         assert len(b) == REC_LEN, f"manifest record is {len(b)} bytes, fw walks {REC_LEN}"
         return b
 
-    # Record order mt32, cm32l, sc55mk1, sc55mk2, gs2k is the order the button
-    # cycles through. The firmware, the flasher and the tools look personas up
+    # Record order mt32, cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, BB_Beep, OPL3 is the
+    # order the button cycles through. The firmware, the flasher and the tools look personas up
     # by name; the hash tables below follow the same order.
     man = struct.pack('<III', MAGIC, MANIFEST_VER, len(PERSONAS))
     man += persona('mt32', mt32_imgs, SEL_REG_HW, SEL_LIVE, a.mt32_fmt)
@@ -738,6 +785,9 @@ def main():
     man += persona('sc55mk1', sc55mk1_imgs, SEL_REG_HW, a.sc55mk1_sel, a.sc55mk1_fmt)
     man += persona('sc55mk2', mk2_imgs, SEL_REG_HW, SEL_LIVE, a.sc55mk2_fmt)
     man += persona('gs2k', gs2k_imgs, SEL_HW_GS2K, 0, FMT_GS2K)
+    man += persona('BB_BTS', [], SEL_REG_HW, SEL_BB_BTS, FMT_BB)
+    man += persona('BB_Beep', [], SEL_REG_HW, SEL_BB_BEEP, FMT_BB)
+    man += persona('OPL3', [], SEL_REG_HW, SEL_OPL3, FMT_BB)
     img[MANIFEST_OFF:MANIFEST_OFF+len(man)] = man
 
     # Expected bulk-push hashes, one per persona, in manifest order. Hashed
@@ -745,7 +795,7 @@ def main():
     # bad flash write is caught as well as a bad link. The table sits in the
     # manifest sector, so one sector write updates both.
     gs2k_pushed = [im for im in gs2k_imgs if im[2] != FW_TABLE_HW]
-    all_imgs = [mt32_imgs, cm32l_imgs, sc55mk1_imgs, mk2_imgs, gs2k_pushed]
+    all_imgs = [mt32_imgs, cm32l_imgs, sc55mk1_imgs, mk2_imgs, gs2k_pushed, [], [], []]
     tbl = struct.pack('<II', PUSH_TBL_MAGIC, len(all_imgs))
     for imgs in all_imgs:
         tbl += struct.pack('<Q', push_hash([(hw, bytes(img[o:o+ln])) for o, ln, hw in imgs]))
@@ -755,7 +805,7 @@ def main():
     # Resident map (RLRM): u32 magic, u32 fmt 2, u32 n, u32 0, then per
     # persona in manifest order u32 base_hw, u32 extent_hw, u64 hash_cold,
     # u64 hash_warm (24 bytes).
-    sel_hws = [SEL_REG_HW] * 4 + [SEL_HW_GS2K]
+    sel_hws = [SEL_REG_HW] * 4 + [SEL_HW_GS2K] + [SEL_REG_HW] * 3
     res_in = list(zip(PERSONAS, all_imgs, sel_hws))
     res = resident_map(res_in, img)
     rtbl = struct.pack('<IIII', RES_TBL_MAGIC, RES_TBL_FMT, len(res), 0)
@@ -763,7 +813,7 @@ def main():
         rtbl += struct.pack('<IIQQ', b, e, hc, hw_)
     img[RES_TBL_OFF:RES_TBL_OFF + len(rtbl)] = rtbl
     write_solo(img, solo_hashes(res_in, res, img))
-    write_fwtab(img, [mt32_imgs, cm32l_imgs, sc55mk1_imgs, mk2_imgs, gs2k_imgs])
+    write_fwtab(img, [mt32_imgs, cm32l_imgs, sc55mk1_imgs, mk2_imgs, gs2k_imgs, [], [], []])
     print(f"  {'resident map':14s} @0x{RES_TBL_OFF:06X}  {len(rtbl):>9,} bytes: " +
           ', '.join(f"{n} @{b:#x}" for n, (b, e, _, _) in zip(PERSONAS, res)) +
           f"  (top {max(b + e for b, e, _, _ in res):#x} of {PSRAM_HW:#x} halfwords)")
@@ -786,12 +836,15 @@ def emit_uf2s(a, img):
 
     A release UF2 carries the firmware, the manifest sector (forced, so the
     version block and records land whole and a stale manifest never
-    survives) and the five bitstream slots. It never carries a data slot:
+    survives), the six bitstream slots and the OPL3's DMXOPL bank (forced,
+    so no stale block survives either). It never carries a data slot:
     those hold Roland ROMs."""
     release_ranges = [(FW_OFF, FW_SLOT, False),
                       (MANIFEST_OFF, MANIFEST_OFF + 0x1000, True)] \
                    + [(off, off + BIT_SLOT, False) for off in
-                      (MT32_BIT_OFF, CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF)]
+                      (MT32_BIT_OFF, CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF)] \
+                   + [(BB_BIT_OFF, BB_BIT_OFF + BB_BIT_SLOT, False),
+                      (OPL3_DMX_OFF, OPL3_DMX_OFF + OPL3_DMX_SLOT, True)]
     if a.uf2_release:
         # The update artifact: the card keeps its ROM data and settings. A
         # card without ROM data boots to the red "no ROM data" state until

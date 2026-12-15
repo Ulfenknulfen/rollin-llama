@@ -25,6 +25,8 @@
 #include "../core/persona.h"
 #include "../core/persona_select.h"
 #include "../core/synth_ctl.h"
+#include "../core/opl3_ctl.h"
+#include "../core/opl3_dmx.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -74,8 +76,8 @@ static void capture_sink(const uint8_t *pkt, unsigned len)
 }
 
 // Host-side context the FPGA packets lack: which persona is streaming and
-// at what frame rate (the mk2 runs 33,103.45 Hz natively, gs2k 48 kHz, the
-// others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
+// at what frame rate (the mk2 runs 33,103.45 Hz natively, gs2k and the
+// BeepBlaster and OPL3 personas 48 kHz, the others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
 // 9 bytes, same CRC as the FPGA packets — goes out once a second so a
 // capture joined at any point learns its rate within a second.
 static void capture_info(void)
@@ -85,7 +87,7 @@ static void capture_info(void)
     if ((uint32_t)(hal_millis() - last_ms) < 1000) return;
     last_ms = hal_millis();
     uint8_t fmt = rl_manifest_persona(running)->telem_fmt;
-    uint32_t r100 = (fmt == 0x52 || fmt == 0x54) ? 3310345u : (fmt == 0x60 || fmt == 0x61) ? 4800000u : 3200000u;
+    uint32_t r100 = (fmt == 0x52 || fmt == 0x54) ? 3310345u : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 4800000u : 3200000u;
     uint8_t pk[9] = { 0xA8, seq++, fmt, (uint8_t)r100, (uint8_t)(r100 >> 8),
                       (uint8_t)(r100 >> 16), (uint8_t)(r100 >> 24), 0, 0 };
     uint16_t c = 0xFFFF;
@@ -143,7 +145,9 @@ static void save_persona(const char *name)
 
 static void save_persona_confirmed(const rl_persona_t *p)
 {
-    strncpy(save_name, p->name, sizeof save_name - 1);
+    // Beep mode is not saved: the BeepBlaster comes back as BB_BTS with it off
+    const char *name = strncmp(p->name, "BB_Beep", 8) == 0 ? "BB_BTS" : p->name;
+    strncpy(save_name, name, sizeof save_name - 1);
     save_name[sizeof save_name - 1] = 0;
     save_due = 1;
     save_due_ms = hal_millis();
@@ -170,13 +174,57 @@ static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
     return fwtab_state[idx] == 1;
 }
 
+// The OPL3's two banks (persona_select.c psel_dmx): the default driver with
+// the Windows 9x SB16 FM timbres in the firmware, or DMXOPL from its flash
+// block. The block is checked once (magic, sizes, CRC); without it the OPL3
+// stays on the default bank.
+static int dmx_block = -1;             // -1 unchecked, 0 missing or damaged, 1 good
+static const uint8_t *dmx_blk(void) { return (const uint8_t *)(XIP_BASE + RL_FLASH_OPL3_DMX_OFF); }
+static int dmx_ok(void)
+{
+    if (dmx_block < 0) dmx_block = opl3_dmx_check(dmx_blk(), RL_FLASH_OPL3_DMX_SLOT);
+    return dmx_block;
+}
+
+// the LED colour of a persona kind: the OPL3 with DMXOPL has its own
+static int led_kind(int idx)
+{
+    int k = psel_kind(idx);
+    return (k == PSEL_KIND_OPL3 && psel_dmx()) ? STATUS_PERSONA_OPL3_DMX : k;
+}
+
+static void opl3_start(void)
+{
+    midi_merge_set_sink(0);
+    if (psel_dmx() && dmx_ok()) {
+        opl3_dmx_init(dmx_blk());
+        midi_merge_set_sink(opl3_dmx_byte);
+    } else {
+        psel_set_dmx(0);
+        opl3_ctl_init();
+        midi_merge_set_sink(opl3_ctl_byte);
+    }
+}
+
+// The running OPL3 to the other bank, live: its notes end, the other driver
+// takes the chip from a clean init. Reported either way, so the host sees
+// the bank it got (the default one if the DMXOPL block is missing).
+static void opl3_switch(int on)
+{
+    if (psel_dmx()) opl3_dmx_all_off(); else opl3_ctl_all_off();
+    psel_set_dmx(on && dmx_ok());
+    opl3_start();
+    status_persona_running(led_kind(running));
+    psel_report(running, PSEL_STATE_RUNNING);
+}
+
 // bring up the cycle's current persona; on failure the LED goes red and the
 // next button press / SysEx select retries from there
 static void boot_current(void)
 {
     int idx = psel_current();
-    midi_merge_set_sink(0);                // a gs2k switching away: its slots die with the bitstream
-    status_persona_starting(psel_kind(idx));
+    midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
+    status_persona_starting(led_kind(idx));
     psel_report(idx, PSEL_STATE_STARTING);
     usb_audio_pause(1);                    // UAC2: zeros until the new persona is up
     int ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
@@ -190,7 +238,7 @@ static void boot_current(void)
     if (ok) {
         // persona_boot returns at FIRMWARE-ready; the boot discard it ran
         // under kept the queues empty, so the drain starts clean here.
-        status_persona_running(psel_kind(idx));
+        status_persona_running(led_kind(idx));
         running = idx;
         // gs2k: the synth control runs HERE (core/synth_ctl.c) on the merged
         // MIDI stream and the card only takes register writes; the pack's
@@ -198,6 +246,13 @@ static void boot_current(void)
         // read in place from the XIP window.
         midi_merge_set_sink(0);
         int synth_ok = 1;                  // gs2k: only with its control tables checked and loaded
+        if (psel_kind(idx) == PSEL_KIND_OPL3) {
+            // OPL3: the GM driver runs HERE as gs2k's does and writes the
+            // chip's registers: core/opl3_ctl.c with its timbres in the
+            // firmware, or with DMXOPL on core/opl3_dmx.c (opl3_start).
+            opl3_start();
+            status_persona_running(led_kind(idx));   // the default colour if DMXOPL is missing
+        }
         if (psel_kind(idx) == PSEL_KIND_GS2K) {
             synth_ok = 0;
             const rl_persona_t *p = rl_manifest_persona(idx);
@@ -212,7 +267,7 @@ static void boot_current(void)
         }
         {
             uint8_t fmt = rl_manifest_persona(idx)->telem_fmt;
-            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61) ? 48000 : 32000);
+            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 48000 : 32000);
             usb_audio_pause(0);            // new ratio in place, ring flushed
         }
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
@@ -259,9 +314,10 @@ int main(void)
     // Persona bring-up from the flash manifest (absent in the bare-firmware
     // emulator smokes: skip straight to the USB loop). Boot restores
     // settings.last_persona if the manifest still has it, else the first
-    // cycle entry. The button cycles in persona_select.c's order (mt32,
-    // cm32l, sc55mk1, sc55mk2, gs2k, then unknown names in manifest order),
-    // and the RL SysEx selects by name.
+    // cycle entry. A short button press cycles in persona_select.c's order
+    // (mt32, cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, OPL3, then unknown names
+    // in manifest order); a long one switches the BeepBlaster's Beep mode;
+    // the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank
     settings_compact();                  // log back to one slot: the erase runs here,
@@ -319,6 +375,7 @@ int main(void)
                 psel_set(i);
                 break;
             }
+        if (psel_beep()) psel_toggle_beep();   // an older firmware saved BB_Beep: Beep mode starts off
         boot_current();
     }
 
@@ -388,14 +445,33 @@ int main(void)
             if (t3 - t2 > loop_max[2]) loop_max[2] = (uint32_t)(t3 - t2);
             if (t4 - t3 > loop_max[3]) loop_max[3] = (uint32_t)(t4 - t3);
 
-            // button (active low on the pulled-up GP26) cycles; a SysEx
-            // direct-select in the same tick wins over the cycle step
+            // button (active low on the pulled-up GP26): a short press cycles;
+            // a long one (PSEL_LONG_MS) switches the BeepBlaster's Beep mode
+            // or the OPL3's bank (DMXOPL, live), and cycles on any other
+            // persona. A SysEx direct-select in the same tick wins over the
+            // button.
             int want = -1;
-            if (psel_button(!hal_persona_sw(), hal_millis()))
+            int btn = psel_button(!hal_persona_sw(), hal_millis());
+            if (btn == PSEL_BTN_LONG) {
+                want = psel_toggle_beep();
+                if (want < 0 && running >= 0 && psel_kind(running) == PSEL_KIND_OPL3 && dmx_ok()) {
+                    opl3_switch(!psel_dmx());
+                    btn = PSEL_BTN_NONE;
+                }
+            }
+            if (btn == PSEL_BTN_SHORT || (btn == PSEL_BTN_LONG && want < 0))
                 want = psel_advance();
             int req = psel_take_pending();
-            if (req >= 0)
+            int req_dmx = psel_take_pending_dmx();
+            if (req >= 0 && req == running && psel_kind(req) == PSEL_KIND_OPL3) {
+                if (req_dmx >= 0 && req_dmx != psel_dmx())
+                    opl3_switch(req_dmx);  // the bank only: no new boot
+                want = -1;
+            } else if (req >= 0) {
                 want = (req == running) ? -1 : psel_set(req);
+                if (want >= 0 && req_dmx == 1)
+                    psel_set_dmx(1);       // OPL3_DMX: boot the OPL3 with DMXOPL
+            }
             if (want >= 0)
                 boot_current();
         }

@@ -9,6 +9,9 @@
 //   RUNNING cm32l cyan
 //   RUNNING sc55mk1  green
 //   RUNNING gs2k  amber
+//   RUNNING BB_BTS  yellow, double blink
+//   RUNNING BB_Beep rose (light pink), double blink (BB_BTS in Beep mode)
+//   RUNNING OPL3    sky blue, double blink
 //   RUNNING other white          persona with an unrecognized manifest name
 //   ERROR         red, steady    config failure, telemetry loss, link errors
 //   HW_MISMATCH   red, 2 Hz      image built for a newer board revision
@@ -46,6 +49,15 @@ static int      have_baseline;
 #define LED_WHITE   60, 16, 40
 #define LED_PURPLE  40,  0, 16   // reserved for the SC-55 mk2 persona
 #define LED_AMBER   60, 10,  0   // gs2k (PROVISIONAL: the red+green mix reads as two dies without a diffuser)
+#define LED_YELLOW  36, 16,  0   // BB_BTS  (PROVISIONAL: check on the card)
+// BeepBlaster personas: double blink, 100 ms units, MSB first:
+// on 2, off 1, on 2, off 5 = one second per cycle.
+#define BB_BITS     0x360ull             // 1101100000
+#define BB_NBITS    10
+#define BB_UNIT_MS  100
+#define LED_ROSE    60,  5, 12   // BB_Beep (PROVISIONAL: red + a little green/blue, lighter than purple)
+#define LED_SKY      6, 20, 60   // OPL3    (PROVISIONAL: lighter than the MT-32's blue; check on the card)
+#define LED_VIOLET  24,  0, 60   // OPL3 with DMXOPL (PROVISIONAL: blue with some red, bluer than mk2 purple)
 
 // Bring-up blink: dimmer than the error red on purpose, so a card that is
 // merely working never reads as alarming, and so the two red states differ in
@@ -76,6 +88,15 @@ static void show(void)
         case STATUS_PERSONA_CM32L: hal_led(LED_CYAN);  break;
         case STATUS_PERSONA_MK2:   hal_led(LED_PURPLE); break;
         case STATUS_PERSONA_GS2K:  hal_led(LED_AMBER); break;
+        // The BeepBlaster personas double-blink: a steady red+green mix reads
+        // like gs2k amber on this LED, and no other state uses this rhythm.
+        // The blink is at 65 % brightness (hal_pico.c LED_PAT_DIM); MIDI
+        // traffic flashes them at full brightness like the other personas.
+        case STATUS_PERSONA_BB_BEEP: hal_led_pattern_midi(LED_ROSE, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
+        case STATUS_PERSONA_BB_BTS:  hal_led_pattern_midi(LED_YELLOW, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
+        // OPL3 shares the BeepBlaster's bitstream and its rhythm
+        case STATUS_PERSONA_OPL3:    hal_led_pattern_midi(LED_SKY, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
+        case STATUS_PERSONA_OPL3_DMX: hal_led_pattern_midi(LED_VIOLET, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
         // WHITE is now genuinely "persona I do not know about": mk2 shipped
         // as index 3 and fell through to it, because the colour was reserved
         // in the palette but never given a case.

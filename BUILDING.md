@@ -4,7 +4,7 @@
 # Building Rollin' Llama
 
 This file covers everything needed to build and test the card from source:
-the simulations, the five FPGA bitstreams, the RP2040 firmware, the release
+the simulations, the six FPGA bitstreams, the RP2040 firmware, the release
 images and the DOS utility. To flash a board with a published release, use
 the web flasher instead (see the README).
 
@@ -217,9 +217,23 @@ These need no ROMs and no local inputs:
 | `make -C sim/wav i2s` | the I2S transmitter, looped back through the WAV recorder and compared bit for bit |
 | `make -C sim/mcs96/pacer run` | the 8095 cycle pacer |
 | `make -C sim/mcs96/sfr run` | the 8095 special function registers |
-| `make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc` | the firmware modules, compiled for the host |
+| `make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3` | the firmware modules, compiled for the host |
 | `python3 sim/mcs96/isa/check_isa.py` | the 8095 instruction table |
 | `make -C sim/analog_stage run` | the vintage output stage, see below |
+| `make -C sim/bb core` | the BeepBlaster core (two AVR MCUs, the board's output network) on `phrase.mid` in both modes; its output must equal the model in `tools/bb_mkfir.py` bit for bit |
+| `make -C sim/bbtop run` | the BeepBlaster / OPL3 card top in all three modes: boot, MIDI over the service UART (OPL3: register writes over the bulk link, the frame time, no FIFO underruns), FIFO order, I2S pins, telemetry, the output hash |
+| `python3 tools/rl_ds_v6.py --selftest` | the derivation of the BeepBlaster entries in `build/v8-data-sector.hex` against `rl_mkflash.py` |
+| `python3 tools/rl_ds_v7.py --selftest` | the same for the OPL3 entry (manifest v7) |
+| `make -C sim/rp2040 unitopl3` | the OPL3 GM driver (`fw/rp2040/core/opl3_ctl.c`) against a register file: pitch against a real SB16, levels, pan, voice stealing, sustain, drums, resets |
+
+`make -C sim/bb lockstep` runs the BeepBlaster MCU (`hdl/bb/bb_mcu.sv`)
+against simavr, one instruction at a time, for 80 million instructions on
+each of four MIDI streams. It needs a built
+[simavr](https://github.com/buserror/simavr) checkout in `SIMAVR`
+(`make -C $SIMAVR/simavr libsimavr`, with libelf) and mido for the MIDI
+file. simavr is the instruction-set reference only: its timers and its
+USART are switched off, and the MCU's own peripherals (Timer/Counter2,
+the USART receiver) follow the ATmega328P datasheet.
 
 ### The output stage fit
 
@@ -346,6 +360,7 @@ its own path, so run it from an empty directory anywhere:
 | `sc55mk1` | `build/sc55mk1/build_sc55mk1.tcl` | `sc55mk1_card.bit` |
 | `sc55mk2` | `build/sc55mk2/build_sc55mk2.tcl` | `sc55mk2_card.bit` |
 | `gs2k` | `build/gs2k/build_gs2k.tcl` | `gs2k_card.bit` |
+| `BB_BTS`, `BB_Beep`, `OPL3` | `build/bb/build_bb.tcl` | `bb_card.bit` (one bitstream, all three personas) |
 
 The part is `xc7s50csga324-2`, the FPGA on rev 1.1 boards. The bitstreams
 are compressed. Each run also writes timing and utilization reports and a
@@ -363,7 +378,7 @@ Two arguments after `-tclargs` change the build. Neither is for release:
 Each run also writes `<persona>_card.src`, a stamp with the commit it built
 from, whether the tree had uncommitted changes, the `-tclargs`, any RTL
 override, and the CRC-32 of the bitstream. Untracked files do not count as
-changes. Build all five from the same commit as the firmware, and copy each
+changes. Build all six from the same commit as the firmware, and copy each
 `.bit` with its `.src` into one directory for the image builder. The default
 is `build/card/release-bits`.
 
@@ -400,7 +415,7 @@ the slots.
 
     make uf2 BITS=build/card/release-bits
 
-It reads the firmware from `fw/rp2040/tierb/build/rl_tierb.bin`, the five
+It reads the firmware from `fw/rp2040/tierb/build/rl_tierb.bin`, the six
 bitstreams from `BITS`, and the flash layout records from
 `build/v8-data-sector.hex`. It writes, under `build/card/`:
 

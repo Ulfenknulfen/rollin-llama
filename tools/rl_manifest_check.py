@@ -36,7 +36,7 @@ from rl_mkflash import read_bit   # the same header stripping the image was buil
 MAGIC = 0x4C464C52          # "RLFL"
 MANIFEST_OFF = 0x020000
 PERSONA_BYTES = 80          # flash_layout.c stride, not the 76 bytes of fields
-MAX_PERSONAS, MAX_IMAGES = 5, 4
+MAX_PERSONAS, MAX_IMAGES = 8, 4
 CODEC_NAME = {0: 'stored', 1: 'deflate', 2: 'lz4'}
 
 # (name, offset, slot) of the v8 map; keep in step with tools/rl_mkflash.py
@@ -44,7 +44,8 @@ SLOTS = [('mt32 bit',   0x030000, 0x1C0000), ('cm32l bit',  0x1F0000, 0x1C0000),
          ('sc55mk1 bit',  0x3B0000, 0x1C0000), ('mk2 bit',    0x570000, 0x1C0000),
          ('mt32 data',  0x730000, 0x090000), ('cm32l data', 0x7C0000, 0x090000),
          ('sc55mk1 data',  0x850000, 0x350000), ('gs2k bit',   0xBA0000, 0x1C0000),
-         ('gs2k ctl',   0xD60000, 0x080000), ('mk2 roms',   0xF20000, 0x010000),
+         ('gs2k ctl',   0xD60000, 0x040000), ('bb bit',     0xDA0000, 0x180000),
+         ('mk2 roms',   0xF20000, 0x010000), ('opl3 dmx',   0xF30000, 0x002000),
          ('mk2 upper',  0x1000000, 0x380000), ('gs2k samples', 0x1380000, 0x800000)]
 FW_TABLE_HW = 0xFF0000      # an image the firmware reads itself (gs2k control tables): never pushed
 
@@ -126,8 +127,8 @@ def main():
         print(line)
     else:
         print("version block: absent")
-    if ver not in (4, 5):
-        bad(f"version {ver}, firmware expects 4 or 5")
+    if ver not in (4, 5, 6, 7):
+        bad(f"version {ver}, firmware expects 4 to 7")
     if not 1 <= n <= MAX_PERSONAS:
         sys.exit(f"n_personas {n} out of range")
 
@@ -171,6 +172,9 @@ def main():
         if codec == 0 and raw_bytes not in (0, bit_bytes):
             bad(f"persona {p}: stored codec but raw_bytes={raw_bytes}")
         got = stored
+        # BB_BTS, BB_Beep and OPL3 are one bitstream: --bit bb=... checks all three
+        if name in ('BB_Beep', 'BB_BTS', 'OPL3') and 'bb' in originals and name not in originals:
+            originals[name] = originals['bb']
         if name in originals:
             if got == originals[name]:
                 print(f"      MATCHES the original bitstream ({len(got):,} bytes)")

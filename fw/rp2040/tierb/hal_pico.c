@@ -841,7 +841,7 @@ int hal_midi_wt_recv(void)
 #define LED_PACK(r, g, b) \
     (((uint32_t)((r) & 0xFF) << 16) | ((uint32_t)((g) & 0xFF) << 8) | ((b) & 0xFF))
 
-enum { LED_STEADY, LED_BLINK, LED_PATTERN };
+enum { LED_STEADY, LED_BLINK, LED_PATTERN, LED_PATTERN_MIDI };
 
 static volatile uint32_t led_colour;    // packed 0x00RRGGBB
 static volatile uint32_t led_period;    // blink period, ms
@@ -883,6 +883,7 @@ static void led_render(uint32_t c)                               // packed 8-bit
 #define FADE_OUT_MS    200
 #define FLASH_MS       60
 #define IDLE_AFTER_MS  1500
+#define LED_PAT_DIM    65       // LED_PATTERN_MIDI: the idle blink's brightness, % of the colour
 
 enum { ST_IDLE, ST_FADE, ST_ACTIVE };
 static volatile uint8_t  led_st;
@@ -891,6 +892,7 @@ static volatile uint32_t led_last_midi_ms;
 static volatile uint32_t led_flash_ms;
 static volatile uint8_t  led_fade_from;     // gain at the start of FADE
 static volatile uint8_t  led_gain;          // last rendered gain, pre-gamma
+static volatile uint8_t  led_pat_midi;      // LED_PATTERN_MIDI: MIDI flashes showing
 
 static bool led_tick(repeating_timer_t *t)
 {
@@ -906,13 +908,31 @@ static bool led_tick(repeating_timer_t *t)
         led_render(c);
         return true;
     }
-    if (led_effect == LED_PATTERN) {
+    uint32_t g = 255;
+    if (led_effect == LED_PATTERN || led_effect == LED_PATTERN_MIDI) {
+        // LED_PATTERN_MIDI (the BeepBlaster personas): while MIDI flows the
+        // pattern gives way to the same per-message flashes as ST_ACTIVE;
+        // IDLE_AFTER_MS without a message brings the pattern back.
+        if (led_effect == LED_PATTERN_MIDI && led_pat_midi
+            && now - led_last_midi_ms < IDLE_AFTER_MS) {
+            uint32_t age = now - led_flash_ms;
+            g = age < FLASH_MS ? 255 - (255 * age) / FLASH_MS : 0;
+            goto render;
+        }
+        led_pat_midi = 0;
         uint32_t step = (now / led_unit) % led_nbits;
         if (!((led_bits >> (led_nbits - 1 - step)) & 1)) c = 0;
+        if (led_effect == LED_PATTERN_MIDI) {
+            // the idle blink of the BeepBlaster and OPL3 personas at
+            // LED_PAT_DIM % of the colour; their MIDI flashes stay at full
+            led_render16(((c >> 16) & 0xFF) * 256u * LED_PAT_DIM / 100u,
+                         ((c >>  8) & 0xFF) * 256u * LED_PAT_DIM / 100u,
+                         ( c        & 0xFF) * 256u * LED_PAT_DIM / 100u);
+            return true;
+        }
         led_render(c);
         return true;
     }
-    uint32_t g = 255;
     switch (led_st) {
     case ST_IDLE: {
         uint32_t age = now - led_t0;
@@ -946,6 +966,7 @@ static bool led_tick(repeating_timer_t *t)
     }
     }
     led_gain = (uint8_t)g;
+render:;
     // perceptual curve (gain squared), applied per channel in 16-bit:
     // level = c * g^2 * 256 / 255^2, max 255*255*255*256 = 4.24e9 fits 32 bits
     uint32_t gg = g * g;
@@ -965,6 +986,11 @@ void hal_midi_activity(void)
 {
     uint32_t now = to_ms_since_boot(get_absolute_time());
     led_last_midi_ms = now;
+    if (led_effect == LED_PATTERN_MIDI) {
+        led_flash_ms = now;                     // flash at once, no fade-out first
+        led_pat_midi = 1;
+        return;
+    }
     switch (led_st) {
     case ST_IDLE:
         led_fade_from = led_gain;
@@ -1026,6 +1052,13 @@ void hal_led_pattern(int r, int g, int b, uint64_t bits, int nbits, int unit_ms)
     led_nbits = (uint32_t)nbits;
     led_unit = (uint32_t)unit_ms;
     led_effect = LED_PATTERN;
+}
+
+void hal_led_pattern_midi(int r, int g, int b, uint64_t bits, int nbits, int unit_ms)
+{
+    hal_led_pattern(r, g, b, bits, nbits, unit_ms);
+    led_pat_midi = 0;
+    led_effect = LED_PATTERN_MIDI;
 }
 
 uint32_t hal_millis(void) { return to_ms_since_boot(get_absolute_time()); }

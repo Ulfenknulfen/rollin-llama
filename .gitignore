@@ -93,3 +93,13 @@ build/test/
 docs/stub/*.o
 docs/stub/*.bin
 docs/stub/hash_host
+
+# The BeepBlaster sims (sim/bb, sim/bbtop): event streams, step dumps, the
+# raw render and the staged copies of hdl/bb's memory images
+sim/bb/*.ev
+sim/bb/out.raw
+sim/bb/steps*.bin
+sim/bb/bb_fw.mem
+sim/bb/bb_fw.hex
+sim/bbtop/bb_fw.mem
+sim/bbtop/bb_fir.mem
