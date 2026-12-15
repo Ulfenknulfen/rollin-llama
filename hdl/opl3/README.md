@@ -70,6 +70,12 @@ sound at a real card's pitch on the 48 kHz chip. When the port went in, its
 register writes were compared with the original's on 20,000 random MIDI
 messages: every register equal, the F-numbers scaled by 49.716 / 48.
 
+Since then it differs where the original clicked or left notes hanging: a
+voice that sounded before fades for 2 ms before a new note reprograms it, a
+key struck twice needs one note off, the mode messages shorten long releases,
+and a voice leaves the mix once its release is over (the chip's silence is
+0 / -1 at the voice's pitch, not 0). `opl3_dmx.c` does the same.
+
 The second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL) (MIT
 License, [LICENSE-DMXOPL](../../LICENSE-DMXOPL)), has its own driver,
 `fw/rp2040/core/opl3_dmx.c`: the DMX GENMIDI format with double-voice

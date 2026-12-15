@@ -331,6 +331,11 @@ void midi_merge_inject(int src, const uint8_t *b, uint16_t n)
         q_push_unit(&srcs[src], b, n);
 }
 
+int midi_merge_room(int src)
+{
+    return MIDI_MERGE_QUEUE - srcs[src].used >= MIDI_SYX_MAX + 2 + 128;
+}
+
 uint32_t midi_merge_dropped(int src)
 {
     return srcs[src].dropped;

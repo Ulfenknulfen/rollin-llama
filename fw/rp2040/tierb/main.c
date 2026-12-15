@@ -106,7 +106,7 @@ void hal_midi_pump(void)
 {
     int c;
     if (usb_up)
-        while ((c = usb_midi_pop()) >= 0)
+        while (midi_merge_room(MIDI_SRC_USB) && (c = usb_midi_pop()) >= 0)
             midi_merge_byte(MIDI_SRC_USB, (uint8_t)c);
     while ((c = hal_midi_jack_recv()) >= 0)
         midi_merge_byte(MIDI_SRC_JACK, (uint8_t)c);
@@ -209,9 +209,16 @@ static int led_kind(int idx)
     return (k == PSEL_KIND_OPL3 && psel_dmx()) ? STATUS_PERSONA_OPL3_DMX : k;
 }
 
+// FPGA-bound MIDI, us per byte (main). In OPL3 mode the MIDI goes to the
+// driver here, not to the card, and is not paced: paced, a burst of more than
+// the merge queue's ~200 messages (a player's stop: a note off for every key)
+// lost its tail, and the notes whose offs were in it hung.
+#define MIDI_PACE_US 325
+
 static void opl3_start(void)
 {
     midi_merge_set_sink(0);
+    midi_merge_set_pace_us(0);             // the driver takes messages as fast as they come
     if (psel_dmx() && dmx_ok()) {
         opl3_dmx_init(dmx_blk());
         midi_merge_set_sink(opl3_dmx_byte);
@@ -239,6 +246,7 @@ static void opl3_switch(int on)
 static void boot_current(void)
 {
     int idx = psel_current();
+    midi_merge_set_pace_us(MIDI_PACE_US);
     midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
     synthdef_running(-1);
     status_persona_starting(led_kind(idx));
@@ -330,7 +338,7 @@ int main(void)
     // Pace the FPGA-bound drain a hair slower than the FPGA pacing FIFO's own
     // 322 us/byte, so a bulk SysEx (largest seen: 266 B) can never overflow
     // its 64-byte depth. This is also the cadence a real MT-32's DIN jack sees.
-    midi_merge_set_pace_us(325);
+    midi_merge_set_pace_us(MIDI_PACE_US);
     status_init();
 
     // Persona bring-up from the flash manifest (absent in the bare-firmware
@@ -412,6 +420,10 @@ int main(void)
         hal_midi_pump();
         uint64_t t1 = hal_time_us();
         midi_merge_poll();
+        if (running >= 0 && psel_kind(running) == PSEL_KIND_OPL3) {
+            for (int n = 0; n < 32 && midi_merge_poll(); n++) { }
+            if (psel_dmx()) opl3_dmx_tick(); else opl3_ctl_tick();
+        }
         uint64_t t2 = hal_time_us();
         int c;
 

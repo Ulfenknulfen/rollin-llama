@@ -86,12 +86,12 @@ static void core1_main(void)
             vnd_r = vnd_r + 1;
         }
         // USB-MIDI in -> byte ring for core 0's merge layer
-        while (tud_midi_available()) {
+        // (no room: the packets stay in the class FIFO and the host waits)
+        while (tud_midi_available() && MIDI_RING - (midi_w - midi_r) >= 3) {
             uint8_t pkt[4], b[3];
             if (!tud_midi_packet_read(pkt)) break;
             uint8_t n = midi_pump_bytes(pkt, b);
             for (uint8_t k = 0; k < n; k++) {
-                if (midi_w - midi_r >= MIDI_RING) break;          // core 0 stalled: drop
                 midi_buf[midi_w & (MIDI_RING - 1)] = b[k];
                 __dmb();
                 midi_w = midi_w + 1;

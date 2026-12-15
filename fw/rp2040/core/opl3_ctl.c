@@ -27,12 +27,27 @@
 // Added here: the MIDI byte parser (running status, real time, SysEx), and
 // GM / GM2 / GS / XG reset SysEx resetting the channels as the Windows
 // driver's reset does (a player on Windows resets the device itself).
+// Different from the original, so that nothing clicks or hangs:
+//   - A voice that sounded before is faded out in 2 ms (release rate 15)
+//     before a new note reprograms it. The chip looks at the key bit once per
+//     frame: an off and an on in the same 21 us left the old envelope running,
+//     and a new timbre on a voice still ringing was an audible step.
+//   - A key stays on for 1 ms at least, so a zero-length drum note sounds.
+//   - A note struck again on its channel ends the first one, as on other GM
+//     synths; a player that then sends one note off left the other hanging.
+//   - CC 121 lifts the pedal, and CC 120..127 also shorten releases that
+//     would ring for seconds (CC 120: silence).
+//   - A released voice leaves the mix (its output bits off) once its release
+//     is over: the chip's silence is 0 / -1 at the voice's pitch, not 0, so
+//     the last notes stayed as a faint tone.
+// opl3_ctl_tick() runs what is due; the main loop calls it every pass.
 // Register writes go out through a shadow copy, so unchanged registers are
 // not sent again; the chip's state is the same.
 // =============================================================================
 #include "opl3_ctl.h"
 #include "opl3_bank.h"
 #include "bulk_push.h"
+#include "rl_hal.h"
 #include <string.h>
 
 // ---- registers -------------------------------------------------------------------
@@ -89,7 +104,20 @@ typedef struct {
     uint32_t freq, freqpitched, time;
     uint8_t note, velocity, keyon, sustained;
     uint8_t timbre, channel;
+    uint8_t key;                         // the MIDI key (a drum's note is the mapped one)
+    uint8_t pending, offpend;            // a key on / key off still to be written
+    uint32_t t;                          // pending: when it is due; else when the key went on (us)
+    uint8_t ringing, muted;              // released, its release running / out of the mix
+    uint32_t quiet;                      // ringing: when the release is over
 } voice_t;
+
+#define FADE_US     2000u                // release rate 15: about -70 dB
+#define MIN_ON_US   1000u
+#define STOP_RR     8                    // CC 121..127: release rate at least this
+// How long a release takes at most (96 dB, at the slowest key scaling), us:
+// 27.8 s at rate 1, half of it per step. A carrier with rate 0 would ring for
+// ever: cut after that time too.
+#define RING_US(rr) (27800000u >> ((rr) > 1 ? (rr) - 1 : 0))
 
 static chan_t  ch[16];
 static voice_t vo[OPL3_VOICES];
@@ -142,10 +170,11 @@ static int allocvoice(int timbre)
     return id;
 }
 
-static int findvoice(int c, uint8_t note)
+// the voice a key holds down: not one only the pedal still holds
+static int findvoice(int c, uint8_t key)
 {
     for (int i = 0; i < OPL3_VOICES; i++)
-        if (vo[i].keyon && vo[i].channel == c && vo[i].note == note) return i;
+        if (vo[i].keyon && !vo[i].sustained && vo[i].channel == c && vo[i].key == key) return i;
     return -1;
 }
 
@@ -162,26 +191,44 @@ static void levels(int v, uint32_t *mod, uint32_t *car)
     *mod = mv | (t[2] & 0xC0);
 }
 
-static void keyon(int c, uint8_t note, int timbre, uint8_t velocity)
+static uint32_t now_us(void) { return (uint32_t)hal_time_us(); }
+
+// a released voice: when it will be silent, by the release rates on the chip
+static void ring(int v)
 {
-    const uint8_t *t = T(timbre);
-    uint32_t octave = note / 12;
-    uint32_t freq = OPL3_FREQ[note % 12];
-    if (octave < 5) freq >>= (5 - octave);
-    else if (octave > 5) freq <<= (octave - 5);
-    // the original shifts down for either side of octave 4
-    if (t[12] < 4) freq >>= (4 - t[12]);
-    else if (t[12] > 4) freq >>= (t[12] - 4);
-    uint32_t fp = calcblock(applypitch(freq, ch[c].pitch));
-
-    int v = allocvoice(timbre);
     voice_t *x = &vo[v];
-    x->timbre = (uint8_t)timbre; x->channel = (uint8_t)c; x->velocity = velocity;
-    uint32_t modvol, carvol;
-    levels(v, &modvol, &carvol);
-    uint8_t fb = t[10] & ch[c].pan;
+    if (x->muted) return;
+    uint8_t rr = shadow[x->car >> 8][(OPL_SR + x->car) & 0xFF] & 0x0F;
+    uint8_t rm = shadow[x->mod >> 8][(OPL_SR + x->mod) & 0xFF] & 0x0F;
+    if ((shadow[x->num >> 8][(OPL_FEEDBACK + x->num) & 0xFF] & 1) && rm < rr) rr = rm;   // additive
+    x->ringing = 1;
+    x->quiet = now_us() + RING_US(rr);
+}
 
-    w(OPL_BLOCK + x->num, 0x00);
+// release rate at least rr, on every operator of the voice that is heard
+static void fastrelease(int v, uint8_t rr)
+{
+    const uint8_t *t = T(vo[v].timbre);
+    if ((t[7] & 0x0F) < rr) w(OPL_SR + vo[v].car, (uint8_t)((t[7] & 0xF0) | rr));
+    if ((t[10] & 1) && (t[6] & 0x0F) < rr) w(OPL_SR + vo[v].mod, (uint8_t)((t[6] & 0xF0) | rr));
+    ring(v);
+}
+
+static void chip_keyoff(int v)
+{
+    w(OPL_BLOCK + vo[v].num, b0(vo[v].freqpitched, 0));
+    vo[v].offpend = 0;
+    ring(v);
+}
+
+// the voice's note onto the chip
+static void start(int v)
+{
+    voice_t *x = &vo[v];
+    const uint8_t *t = T(x->timbre);
+    uint32_t modvol, carvol;
+    x->freqpitched = calcblock(applypitch(x->freq, ch[x->channel].pitch));
+    levels(v, &modvol, &carvol);
     w(OPL_MULT + x->mod, t[0]);
     w(OPL_TL + x->mod, (uint8_t)modvol);
     w(OPL_AD + x->mod, t[4]);
@@ -192,41 +239,95 @@ static void keyon(int c, uint8_t note, int timbre, uint8_t velocity)
     w(OPL_AD + x->car, t[5]);
     w(OPL_SR + x->car, t[7]);
     w(OPL_WAVE + x->car, t[9]);
-    w(OPL_FNUM + x->num, (uint8_t)(fp & 0xFF));
-    w(OPL_FEEDBACK + x->num, fb);
-    w(OPL_BLOCK + x->num, b0(fp, 1));
-
-    x->freq = freq; x->freqpitched = fp; x->note = note;
-    x->time = opl_time++;
-    x->keyon = 1; x->sustained = 0;
-    st_notes++;
+    w(OPL_FNUM + x->num, (uint8_t)(x->freqpitched & 0xFF));
+    w(OPL_FEEDBACK + x->num, t[10] & ch[x->channel].pan);
+    w(OPL_BLOCK + x->num, b0(x->freqpitched, 1));
+    x->pending = x->ringing = x->muted = 0;
+    x->t = now_us();
 }
 
-static void keyoff(int c, uint8_t note, int sustained)
+static void release(int v)
 {
-    int v = findvoice(c, note);
-    if (v < 0) return;
-    if (sustained) { vo[v].sustained = 1; return; }
-    w(OPL_BLOCK + vo[v].num, b0(vo[v].freqpitched, 0));
-    vo[v].keyon = 0;
-    vo[v].time = opl_time;
+    voice_t *x = &vo[v];
+    x->keyon = 0; x->sustained = 0;
+    x->time = opl_time;
+    if (x->pending || now_us() - x->t < MIN_ON_US) x->offpend = 1;
+    else chip_keyoff(v);
 }
 
-static void keyoffall(int c)
+static void keyon(int c, uint8_t key, uint8_t note, int timbre, uint8_t velocity)
+{
+    const uint8_t *t = T(timbre);
+    uint32_t octave = note / 12;
+    uint32_t freq = OPL3_FREQ[note % 12];
+    if (octave < 5) freq >>= (5 - octave);
+    else if (octave > 5) freq <<= (octave - 5);
+    // the original shifts down for either side of octave 4
+    if (t[12] < 4) freq >>= (4 - t[12]);
+    else if (t[12] > 4) freq >>= (t[12] - 4);
+    for (int i = 0; i < OPL3_VOICES; i++)          // the same key again: the old note ends
+        if (vo[i].keyon && vo[i].channel == c && vo[i].key == key) release(i);
+
+    int v = allocvoice(timbre);
+    voice_t *x = &vo[v];
+    int used = x->time != 0;
+    if (used && !x->pending) {                     // it may still sound: fade it, then the note
+        chip_keyoff(v);
+        fastrelease(v, 15);
+        x->pending = 1;
+        x->t = now_us() + FADE_US;
+    }
+    x->timbre = (uint8_t)timbre; x->channel = (uint8_t)c; x->velocity = velocity;
+    x->freq = freq; x->note = note; x->key = key;
+    x->time = opl_time++;
+    x->keyon = 1; x->sustained = 0; x->offpend = 0;
+    st_notes++;
+    if (!used) start(v);
+}
+
+static void keyoff(int c, uint8_t key, int sustained)
+{
+    int v = findvoice(c, key);
+    if (v < 0) return;
+    if (sustained) vo[v].sustained = 1;
+    else release(v);
+}
+
+// every note of the channel ends now, ringing ones too
+static void keyoffall(int c, uint8_t rr)
 {
     for (int i = 0; i < OPL3_VOICES; i++)
-        if (vo[i].channel == c) keyoff(c, vo[i].note, 0);
+        if (vo[i].time && vo[i].channel == c) {
+            if (vo[i].keyon) vo[i].time = opl_time;
+            vo[i].keyon = vo[i].sustained = 0;
+            if (vo[i].pending) { vo[i].pending = vo[i].offpend = 0; continue; }   // not started: faded already
+            chip_keyoff(i);
+            fastrelease(i, rr);
+        }
+}
+
+void opl3_ctl_tick(void)
+{
+    uint32_t now = now_us();
+    for (int i = 0; i < OPL3_VOICES; i++) {
+        if (vo[i].pending) { if ((int32_t)(now - vo[i].t) >= 0) start(i); }
+        else if (vo[i].offpend && now - vo[i].t >= MIN_ON_US) chip_keyoff(i);
+        else if (vo[i].ringing && (int32_t)(now - vo[i].quiet) >= 0) {
+            w(OPL_FEEDBACK + vo[i].num, T(vo[i].timbre)[10] & 0x0F);
+            vo[i].ringing = 0; vo[i].muted = 1;
+        }
+    }
 }
 
 static void updatevolpan(int c)
 {
     for (int i = 0; i < OPL3_VOICES; i++)
-        if (vo[i].channel == c) {
+        if (vo[i].time && !vo[i].pending && vo[i].channel == c) {      // a pending one takes them at its start
             uint32_t modvol, carvol;
             levels(i, &modvol, &carvol);
             w(OPL_TL + vo[i].mod, (uint8_t)modvol);
             w(OPL_TL + vo[i].car, (uint8_t)carvol);
-            w(OPL_FEEDBACK + vo[i].num, T(vo[i].timbre)[10] & ch[c].pan);
+            if (!vo[i].muted) w(OPL_FEEDBACK + vo[i].num, T(vo[i].timbre)[10] & ch[c].pan);
         }
 }
 
@@ -235,16 +336,16 @@ static void updatesustain(int c, uint8_t val)
     if (val >= 64) { ch[c].sustained = 1; return; }
     ch[c].sustained = 0;
     for (int i = 0; i < OPL3_VOICES; i++)
-        if (vo[i].channel == c && vo[i].sustained) keyoff(c, vo[i].note, 0);
+        if (vo[i].channel == c && vo[i].sustained) release(i);
 }
 
 static void updatepitch(int c)
 {
     for (int i = 0; i < OPL3_VOICES; i++)
-        if (vo[i].channel == c) {
+        if (vo[i].time && !vo[i].pending && vo[i].channel == c) {
             uint32_t fp = calcblock(applypitch(vo[i].freq, ch[c].pitch));
             vo[i].freqpitched = fp;
-            w(OPL_BLOCK + vo[i].num, b0(fp, vo[i].keyon));
+            w(OPL_BLOCK + vo[i].num, b0(fp, vo[i].keyon || vo[i].offpend));
             w(OPL_FNUM + vo[i].num, (uint8_t)(fp & 0xFF));
         }
 }
@@ -256,7 +357,9 @@ static void control(int c, uint8_t type, uint8_t data)
     case 8:
     case 10: ch[c].pan = data < 48 ? 0xDF : data > 80 ? 0xEF : 0xFF; updatevolpan(c); break;
     case 64: updatesustain(c, data); break;
-    default: if (type >= 120) keyoffall(c); break;
+    case 120: keyoffall(c, 15); break;
+    case 121: ch[c].sustained = 0; keyoffall(c, STOP_RR); break;
+    default: if (type > 121) keyoffall(c, STOP_RR); break;
     }
 }
 
@@ -270,7 +373,7 @@ static void chan_defaults(void)
 
 void opl3_ctl_all_off(void)
 {
-    for (int c = 0; c < 16; c++) keyoffall(c);
+    for (int c = 0; c < 16; c++) keyoffall(c, STOP_RR);
 }
 
 // the original's midi_reset: every note off, the channels back to power-on
@@ -300,9 +403,9 @@ static void event(uint8_t st, uint8_t p1, uint8_t p2)
         if (p2 > 0) {
             if (c == 9) {
                 if (p1 >= OPL3_DRUM_FIRST && p1 <= OPL3_DRUM_LAST)
-                    keyon(c, OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][1], OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][0], p2);
+                    keyon(c, p1, OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][1], OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][0], p2);
             } else
-                keyon(c, p1, ch[c].timbre, p2);
+                keyon(c, p1, p1, ch[c].timbre, p2);
             break;
         }
         /* velocity 0: a note off */
@@ -310,7 +413,7 @@ static void event(uint8_t st, uint8_t p1, uint8_t p2)
     case 0x80:
         if (c == 9) {
             if (p1 >= OPL3_DRUM_FIRST && p1 <= OPL3_DRUM_LAST)
-                keyoff(c, OPL3_DRUMS[p1 - OPL3_DRUM_FIRST][1], 0);
+                keyoff(c, p1, 0);
         } else
             keyoff(c, p1, ch[c].sustained);
         break;

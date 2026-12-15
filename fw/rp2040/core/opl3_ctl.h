@@ -16,6 +16,7 @@
 
 void opl3_ctl_init(void);               // OPL3 mode, every channel silent, GM power-on state
 void opl3_ctl_byte(uint8_t b);          // one byte of the merged MIDI stream
+void opl3_ctl_tick(void);               // every main-loop pass: the key ons and offs that are due
 void opl3_ctl_all_off(void);            // key every voice off (GM / GS reset, All Sound Off)
 // diagnostics: 0 notes on, 1 voices stolen, 2 register writes, 3 voices keyed now
 uint32_t opl3_ctl_stat(int id);

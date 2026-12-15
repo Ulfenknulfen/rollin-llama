@@ -16,6 +16,11 @@ void     midi_merge_init(void);
 void     midi_merge_byte(int src, uint8_t b);
 int      midi_merge_poll(void);            // 1 if a unit was emitted
 uint32_t midi_merge_dropped(int src);
+// 1 while a source's queue can take whatever completes next (the largest
+// SysEx and what the post tap adds behind it). The USB side stops reading at
+// 0, so the host waits instead of messages getting lost (a burst of note offs
+// at a player's stop left notes hanging).
+int      midi_merge_room(int src);
 
 // Optional SysEx tap: every complete SysEx unit (F0..F7 inclusive) is offered
 // to the filter before queueing; a nonzero return consumes it (the unit is

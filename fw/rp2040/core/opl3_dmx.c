@@ -24,11 +24,17 @@
 // Channel 10 plays the 47 GM percussion sounds (notes 35..81) and ignores
 // program changes. Integer only, no allocation; the register writes go out
 // through a shadow copy, so unchanged registers are not sent again.
+//
+// As in opl3_ctl.c, a voice that sounded before fades for 2 ms before a new
+// note reprograms it, a key stays on for 1 ms at least, and the mode messages
+// (CC 123..127) shorten long releases, and a voice leaves the mix once its
+// release is over. opl3_dmx_tick() runs what is due.
 // =============================================================================
 #include "opl3_dmx.h"
 #include "opl3_ctl.h"
 #include "fw_check.h"
 #include "bulk_push.h"
+#include "rl_hal.h"
 #include <string.h>
 
 // ---- registers -------------------------------------------------------------------
@@ -83,7 +89,20 @@ typedef struct {
     uint8_t fb;                          // 0xC0 bits 3:0 (bit 0: additive)
     int16_t pitch;                       // 1/32 semitones, without the bend
     uint32_t age;
+    uint8_t used;                        // sounded since the init
+    uint8_t pending, offpend;            // a key on / key off still to be written
+    uint32_t t;                          // pending: when it is due; else when the key went on (us)
+    uint8_t ringing, muted;              // released, its release running / out of the mix
+    uint32_t quiet;                      // ringing: when the release is over
 } voice_t;
+
+#define FADE_US     2000u                // release rate 15: about -70 dB
+#define MIN_ON_US   1000u
+#define STOP_RR     8                    // CC 123..127: release rate at least this
+// How long a release takes at most (96 dB, at the slowest key scaling), us:
+// 27.8 s at rate 1, half of it per step. A carrier with rate 0 would ring for
+// ever: cut after that time too.
+#define RING_US(rr) (27800000u >> ((rr) > 1 ? (rr) - 1 : 0))
 
 static chan_t  ch[16];
 static voice_t vo[OPL3_VOICES];
@@ -114,6 +133,7 @@ static void set_level(int v)
 
 static void set_pan(int v)
 {
+    if (vo[v].muted) return;
     w(vbank(v), (uint8_t)(0xC0 + vch(v)), (uint8_t)(vo[v].fb | pan_bits(vo[v].ch)));
 }
 
@@ -141,6 +161,20 @@ static void set_freq(int v, int key)
     w(b, (uint8_t)(0xB0 + cc), (uint8_t)((key ? 0x20 : 0) | (blk << 2) | (f >> 8)));
 }
 
+static uint32_t now_us(void) { return (uint32_t)hal_time_us(); }
+
+// a released voice: when it will be silent, by the release rates on the chip
+static void ring(int v)
+{
+    voice_t *x = &vo[v];
+    if (x->muted) return;
+    int b = vbank(v); uint8_t m = vmod(v);
+    uint8_t rr = shadow[b][0x83 + m] & 0x0F, rm = shadow[b][0x80 + m] & 0x0F;
+    if ((shadow[b][0xC0 + vch(v)] & 1) && rm < rr) rr = rm;      // additive
+    x->ringing = 1;
+    x->quiet = now_us() + RING_US(rr);
+}
+
 static void key_off(int v)
 {
     int b = vbank(v), cc = vch(v);
@@ -148,6 +182,16 @@ static void key_off(int v)
         w(b, (uint8_t)(0xB0 + cc), (uint8_t)(shadow[b][0xB0 + cc] & ~0x20));
     else
         w(b, (uint8_t)(0xB0 + cc), 0);
+    ring(v);
+}
+
+// release rate at least rr, on every operator of the voice that is heard
+static void fastrelease(int v, uint8_t rr)
+{
+    int b = vbank(v); uint8_t car = (uint8_t)(0x83 + vmod(v)), mod = (uint8_t)(0x80 + vmod(v));
+    if ((shadow[b][car] & 0x0F) < rr) w(b, car, (uint8_t)((shadow[b][car] & 0xF0) | rr));
+    if ((vo[v].fb & 1) && (shadow[b][mod] & 0x0F) < rr) w(b, mod, (uint8_t)((shadow[b][mod] & 0xF0) | rr));
+    ring(v);
 }
 
 // silence at once: key off, fastest release, both operators at -47 dB
@@ -160,6 +204,29 @@ static void cut(int v)
     w(b, (uint8_t)(0x40 + m), 0x3F);
     w(b, (uint8_t)(0x43 + m), 0x3F);
     vo[v].state = V_FREE;
+    vo[v].pending = vo[v].offpend = 0;
+    ring(v);
+}
+
+// the voice's note onto the chip
+static void start(int v)
+{
+    voice_t *x = &vo[v];
+    const uint8_t *d = voice_rec(x->inst, x->sub);
+    int b = vbank(v); uint8_t m = vmod(v);
+    w(b, (uint8_t)(0x20 + m), d[0]);
+    w(b, (uint8_t)(0x60 + m), d[1]);
+    w(b, (uint8_t)(0x80 + m), d[2]);
+    w(b, (uint8_t)(0xE0 + m), d[8] & 7);
+    w(b, (uint8_t)(0x23 + m), d[4]);
+    w(b, (uint8_t)(0x63 + m), d[5]);
+    w(b, (uint8_t)(0x83 + m), d[6]);
+    w(b, (uint8_t)(0xE3 + m), (d[8] >> 4) & 7);
+    x->pending = x->ringing = x->muted = 0;
+    set_level(v);
+    set_pan(v);
+    set_freq(v, 1);
+    x->t = now_us();
 }
 
 static void program(int v, int c, int key, int vel, int inst, int sub)
@@ -167,7 +234,14 @@ static void program(int v, int c, int key, int vel, int inst, int sub)
     const uint8_t *r = &OPL3_BANK[inst][0];
     const uint8_t *d = voice_rec(inst, sub);
     voice_t *x = &vo[v];
-    if (x->state == V_ON) key_off(v);    // a stolen voice: the new note must retrigger
+    int used = x->used;
+    if (used && !x->pending) {           // it may still sound: fade it, then the note
+        key_off(v);
+        fastrelease(v, 15);
+        x->pending = 1;
+        x->t = now_us() + FADE_US;
+    }
+    x->used = 1; x->offpend = 0;
     x->state = V_ON; x->ch = (uint8_t)c; x->key = (uint8_t)key; x->vel = (uint8_t)vel;
     x->held = 0; x->sub = (uint8_t)sub; x->inst = (uint8_t)inst;
     x->mod_ksl = d[3] & 0xC0; x->mod_lvl = d[3] & 0x3F;
@@ -178,18 +252,7 @@ static void program(int v, int c, int key, int vel, int inst, int sub)
     while (note > 127) note -= 12;
     x->pitch = (int16_t)(note * 32 + (sub ? r[1] / 2 - 64 : 0));
     x->age = ++clock_n;
-    int b = vbank(v); uint8_t m = vmod(v);
-    w(b, (uint8_t)(0x20 + m), d[0]);
-    w(b, (uint8_t)(0x60 + m), d[1]);
-    w(b, (uint8_t)(0x80 + m), d[2]);
-    w(b, (uint8_t)(0xE0 + m), d[8] & 7);
-    w(b, (uint8_t)(0x23 + m), d[4]);
-    w(b, (uint8_t)(0x63 + m), d[5]);
-    w(b, (uint8_t)(0x83 + m), d[6]);
-    w(b, (uint8_t)(0xE3 + m), (d[8] >> 4) & 7);
-    set_level(v);
-    set_pan(v);
-    set_freq(v, 1);
+    if (!used) start(v);
 }
 
 // a voice for a new note; steal = 0: only a free or released one (-1 if none)
@@ -212,7 +275,8 @@ static int alloc_voice(int steal)
 
 static void release(int v)
 {
-    key_off(v);
+    if (vo[v].pending || now_us() - vo[v].t < MIN_ON_US) vo[v].offpend = 1;
+    else key_off(v);
     vo[v].state = V_OFF;
     vo[v].held = 0;
     vo[v].age = ++clock_n;
@@ -251,9 +315,9 @@ static void note_on(int c, int key, int vel)
 static void for_chan(int c, void (*fn)(int))
 {
     for (int v = 0; v < OPL3_VOICES; v++)
-        if (vo[v].state != V_FREE && vo[v].ch == c) fn(v);
+        if (vo[v].state != V_FREE && !vo[v].pending && vo[v].ch == c) fn(v);   // a pending one: at its start
 }
-static void refreq(int v) { set_freq(v, vo[v].state == V_ON); }
+static void refreq(int v) { set_freq(v, vo[v].state == V_ON || vo[v].offpend); }
 
 static void sustain_off(int c)
 {
@@ -291,7 +355,13 @@ static void control(int c, int cc, int val)
         break;
     case 123: case 124: case 125: case 126: case 127:
         for (int v = 0; v < OPL3_VOICES; v++)
-            if (vo[v].state == V_ON && vo[v].ch == c) release(v);
+            if (vo[v].state != V_FREE && vo[v].ch == c) {       // ringing ones too
+                if (vo[v].pending) { vo[v].pending = vo[v].offpend = 0; vo[v].state = V_FREE; continue; }
+                if (vo[v].state == V_ON) vo[v].age = ++clock_n;
+                vo[v].state = V_OFF; vo[v].held = 0; vo[v].offpend = 0;
+                key_off(v);
+                fastrelease(v, STOP_RR);
+            }
         break;
     default: break;
     }
@@ -345,6 +415,20 @@ void opl3_dmx_byte(uint8_t b)
     case 0xB0: control(c, d0, b); break;
     case 0xE0: ch[c].bend = (int16_t)(((b << 7) | d0) - 8192); for_chan(c, refreq); break;
     default: break;                                    // 0xA0 polyphonic pressure
+    }
+}
+
+void opl3_dmx_tick(void)
+{
+    uint32_t now = now_us();
+    for (int v = 0; v < OPL3_VOICES; v++) {
+        voice_t *x = &vo[v];
+        if (x->pending) { if ((int32_t)(now - x->t) >= 0) start(v); }
+        else if (x->offpend && now - x->t >= MIN_ON_US) { key_off(v); x->offpend = 0; }
+        else if (x->ringing && (int32_t)(now - x->quiet) >= 0) {
+            w(vbank(v), (uint8_t)(0xC0 + vch(v)), (uint8_t)(shadow[vbank(v)][0xC0 + vch(v)] & 0x0F));
+            x->ringing = 0; x->muted = 1;
+        }
     }
 }
 

@@ -17,20 +17,34 @@
 
 static uint8_t reg[2][256];
 static unsigned n_bad;
+
+// the firmware's clock, by hand: settle() runs the main loop's tick for 10 ms
+static uint64_t t_us = 1000;
+uint64_t hal_time_us(void) { return t_us; }
+static void settle(void) { for (int i = 0; i < 100; i++) { t_us += 100; opl3_ctl_tick(); } }
+static unsigned rises[OPL3_VOICES];              // key ons the chip can see
+static uint64_t off_at[OPL3_VOICES], shortest = ~0ull;   // shortest time a key was off before an on
 void bulk_write_halfword(uint32_t hw, uint16_t d)
 {
     if ((hw & ~0x1FFu) != OPL3_REG_HW || d > 0xFF) { n_bad++; return; }
+    if ((hw & 0xF0) == 0xB0 && (hw & 0xF) < 9) {
+        int v = (int)((hw >> 8) & 1) * 9 + (int)(hw & 0xF), was = reg[v / 9][0xB0 + v % 9] & 0x20;
+        if (was && !(d & 0x20)) off_at[v] = t_us;
+        if (!was && (d & 0x20)) { rises[v]++; if (off_at[v] && t_us - off_at[v] < shortest) shortest = t_us - off_at[v]; }
+    }
     reg[(hw >> 8) & 1][hw & 0xFF] = (uint8_t)d;
 }
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
+static int burst;                  // 1: messages back to back, no time in between
 static void send(int n, ...)
 {
     va_list ap; va_start(ap, n);
     for (int i = 0; i < n; i++) opl3_ctl_byte((uint8_t)va_arg(ap, int));
     va_end(ap);
+    if (!burst) settle();
 }
 
 static int keyed(int v) { return (reg[v / 9][0xB0 + v % 9] & 0x20) != 0; }
@@ -140,6 +154,61 @@ int main(void)
     send(5, 0x90, 60, 0xF8, 100, 0xFE);
     CHECK(n_keyed() == 1, "note with a clock byte inside not keyed");
     send(3, 0x90, 60, 0);
+
+    // a stolen voice: its key is off for two frames at least, so the chip retriggers
+    burst = 1;
+    for (int n = 30; n < 80; n++) { send(3, 0x94, n, 100); t_us += 30; }
+    settle();
+    CHECK(shortest >= 1500, "a voice was keyed again %u us after its key off", (unsigned)shortest);
+    CHECK(n_keyed() == OPL3_VOICES, "%d voices keyed after the burst", n_keyed());
+    // a player's stop: a note off for every key of every channel, back to back
+    for (int c = 0; c < 16; c++) for (int n = 0; n < 128; n++) send(3, 0x80 | c, n, 0);
+    settle();
+    CHECK(n_keyed() == 0, "%d voices hang after a burst of note offs", n_keyed());
+    // a zero-length drum note sounds
+    unsigned r0 = 0, r1 = 0;
+    for (int i = 0; i < OPL3_VOICES; i++) r0 += rises[i];
+    send(3, 0x99, 38, 100); send(3, 0x89, 38, 0);
+    settle();
+    for (int i = 0; i < OPL3_VOICES; i++) r1 += rises[i];
+    CHECK(r1 > r0 && n_keyed() == 0, "zero-length note: %u key ons, %d still keyed", r1 - r0, n_keyed());
+    burst = 0;
+    // the same key twice, one note off: nothing hangs, with and without the pedal
+    send(3, 0x95, 60, 100); send(3, 0x95, 60, 100); send(3, 0x85, 60, 0);
+    CHECK(n_keyed() == 0, "a key struck twice hangs");
+    send(3, 0xB5, 64, 127);
+    send(3, 0x95, 60, 100); send(3, 0x85, 60, 0); send(3, 0x95, 60, 100); send(3, 0x85, 60, 0);
+    send(3, 0xB5, 64, 0);
+    CHECK(n_keyed() == 0, "a key struck twice under the pedal hangs");
+    // CC 121 lifts the pedal
+    send(3, 0xB5, 64, 127); send(3, 0xB5, 121, 0);
+    send(3, 0x95, 60, 100); send(3, 0x85, 60, 0);
+    CHECK(n_keyed() == 0, "the pedal is still down after CC 121");
+    // All Notes Off ends a slow release too
+    for (int c = 0; c < 16; c++) send(3, 0xB0 | c, 123, 0);
+    for (int p = 0; p < 128; p++) {
+        send(2, 0xC6, p); send(3, 0x96, 60, 100); send(3, 0x86, 60, 0); send(3, 0xB6, 123, 0);
+        for (int i = 0; i < OPL3_VOICES; i++)
+            if (rises[i] && (reg[i / 9][0x80 + i % 9 % 3 + 8 * (i % 9 / 3) + 3] & 15) < 8) { CHECK(0, "program %d rings on after CC 123", p); break; }
+    }
+
+    // a released voice leaves the mix once its release is over, also after a
+    // volume or pan change, and a new note is back in it
+    for (int c = 0; c < 16; c++) send(3, 0xB0 | c, 123, 0);
+    for (int i = 0; i < 40; i++) settle();
+    #define IN_MIX(i) (rises[i] && (reg[(i) / 9][0xC0 + (i) % 9] & 0x30))
+    for (int i = 0; i < OPL3_VOICES; i++) CHECK(!IN_MIX(i), "voice %d still in the mix 400 ms after the stop", i);
+    for (int c = 0; c < 16; c++) { send(3, 0xB0 | c, 10, 64); send(3, 0xB0 | c, 7, 100); }
+    for (int i = 0; i < OPL3_VOICES; i++) CHECK(!IN_MIX(i), "voice %d back in the mix by a controller", i);
+    for (int p = 0; p < 128; p++) {
+        send(2, 0xC6, p); send(3, 0x96, 60, 100);
+        int u = first_keyed();
+        CHECK(u >= 0 && IN_MIX(u), "program %d: a new note is not in the mix", p);
+        send(3, 0x86, 60, 0);
+        if (p == 9) CHECK(IN_MIX(u), "a slow release was cut at once");
+    }
+    for (int i = 0; i < 3000; i++) settle();        // 30 s
+    for (int i = 0; i < OPL3_VOICES; i++) CHECK(!IN_MIX(i), "voice %d rings without end", i);
 
     CHECK(n_bad == 0, "%u writes outside the OPL3 window", n_bad);
     printf("opl3_ctl: %u notes, %u stolen, %u register writes\n", opl3_ctl_stat(0), opl3_ctl_stat(1), opl3_ctl_stat(2));

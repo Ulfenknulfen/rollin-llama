@@ -189,6 +189,30 @@ int main(void)
         midi_merge_set_sysex_post(0);
     }
 
+    // a burst far larger than the queue (a player's stop: a note off for every
+    // key), fed as the pump does, only while there is room, and drained at the
+    // FPGA's pace: nothing is lost. Without the check most of it was.
+    {
+        midi_merge_init(); outn = 0;
+        midi_merge_set_pace_us(325);
+        const int N = 600;
+        int sent = 0, units = 0;
+        while (units < N || sent < N * 3) {
+            while (sent < N * 3 && midi_merge_room(MIDI_SRC_USB)) {
+                const uint8_t m[3] = {(uint8_t)(0x80 | (sent / 3 / 128)), (uint8_t)(sent / 3 % 128), 0};
+                midi_merge_byte(MIDI_SRC_USB, m[sent % 3]);
+                sent++;
+            }
+            units += midi_merge_poll();
+            if (outn >= 3) { if (out[0] != (0x80 | ((units - 1) / 128)) || out[1] != (units - 1) % 128) { printf("FAIL burst order at %d\n", units); failures++; break; } outn = 0; }
+        }
+        if (midi_merge_dropped(MIDI_SRC_USB)) { printf("FAIL burst: %u lost\n", (unsigned)midi_merge_dropped(MIDI_SRC_USB)); failures++; }
+        midi_merge_init(); outn = 0;
+        for (int i = 0; i < N; i++) { midi_merge_byte(MIDI_SRC_USB, 0x80); midi_merge_byte(MIDI_SRC_USB, (uint8_t)(i % 128)); midi_merge_byte(MIDI_SRC_USB, 0); }
+        printf("burst of %d note offs: 0 lost with the room check, %u without\n", N, (unsigned)midi_merge_dropped(MIDI_SRC_USB));
+        midi_merge_init(); midi_merge_set_pace_us(0); outn = 0;
+    }
+
     if (failures) { printf("*** MIDI-MERGE-UNIT FAIL (%d) ***\n", failures); return 1; }
     printf("*** MIDI-MERGE-UNIT PASS ***\n");
     return 0;

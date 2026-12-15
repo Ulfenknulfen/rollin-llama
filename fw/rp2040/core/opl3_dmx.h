@@ -18,6 +18,7 @@
 int  opl3_dmx_check(const uint8_t *blk, uint32_t max);  // 1: the block is whole (magic, sizes, CRC)
 void opl3_dmx_init(const uint8_t *blk);  // a checked block; OPL3 mode, every channel silent, GM power-on state
 void opl3_dmx_byte(uint8_t b);           // one byte of the merged MIDI stream
+void opl3_dmx_tick(void);                // every main-loop pass: the key ons and offs that are due
 void opl3_dmx_all_off(void);             // key every voice off
 // diagnostics: 0 notes on, 1 voices stolen, 2 register writes, 3 voices keyed now
 uint32_t opl3_dmx_stat(int id);
