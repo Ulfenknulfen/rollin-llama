@@ -41,6 +41,7 @@ var (
 	pRegisterWindowMessageW = user32.NewProc("RegisterWindowMessageW")
 	pShellNotifyIconW       = shell32.NewProc("Shell_NotifyIconW")
 	pGetModuleHandleW       = kernel32.NewProc("GetModuleHandleW")
+	pGetUserDefaultUILang   = kernel32.NewProc("GetUserDefaultUILanguage")
 )
 
 const (
@@ -130,6 +131,14 @@ var (
 	taskbarCreated uintptr
 )
 
+// tr picks the German text on a German Windows.
+func tr(en, de string) string {
+	if l, _, _ := pGetUserDefaultUILang.Call(); l&0x3FF == 0x07 {
+		return de
+	}
+	return en
+}
+
 func u16(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
 
 func copyU16(dst []uint16, s string) {
@@ -166,8 +175,9 @@ func addTray(balloon bool) {
 	pShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(nid)))
 	if balloon {
 		nid.uFlags = nifInfo
-		copyU16(nid.szInfoTitle[:], "Rollin' Llama Web Flasher is running")
-		copyU16(nid.szInfo[:], "Click the llama to open the flasher, right-click to quit.")
+		copyU16(nid.szInfoTitle[:], tr("Rollin' Llama Web Flasher is running", "Rollin' Llama Web Flasher läuft"))
+		copyU16(nid.szInfo[:], tr("Click the llama to open the flasher, right-click to quit.",
+			"Klick auf das Lama öffnet den Flasher, Rechtsklick zum Beenden."))
 		nid.dwInfoFlags = niifUser | niifLarge
 		nid.hBalloonIcon = iconLarge
 		pShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(nid)))
@@ -181,9 +191,9 @@ func removeTray() {
 
 func showMenu() {
 	menu, _, _ := pCreatePopupMenu.Call()
-	pAppendMenuW.Call(menu, mfString, cmdOpen, uintptr(unsafe.Pointer(u16("Open flasher in browser"))))
+	pAppendMenuW.Call(menu, mfString, cmdOpen, uintptr(unsafe.Pointer(u16(tr("Open flasher in browser", "Flasher im Browser öffnen")))))
 	pAppendMenuW.Call(menu, mfSeparator, 0, 0)
-	pAppendMenuW.Call(menu, mfString, cmdQuit, uintptr(unsafe.Pointer(u16("Quit"))))
+	pAppendMenuW.Call(menu, mfString, cmdQuit, uintptr(unsafe.Pointer(u16(tr("Quit", "Beenden")))))
 	pSetMenuDefaultItem.Call(menu, cmdOpen, 0)
 
 	var pt struct{ x, y int32 }
@@ -245,7 +255,7 @@ func runUI() {
 	hwnd, _, _ = pCreateWindowExW.Call(0, uintptr(unsafe.Pointer(className)),
 		uintptr(unsafe.Pointer(u16("Rollin' Llama Web Flasher"))), 0, 0, 0, 0, 0, 0, 0, hInst, 0)
 	if hwnd == 0 {
-		fail("Could not create the tray icon window.")
+		fail(tr("Could not create the tray icon window.", "Das Symbol im Infobereich konnte nicht angelegt werden."))
 	}
 	addTray(true)
 

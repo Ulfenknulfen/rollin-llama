@@ -7,6 +7,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -23,6 +24,12 @@ var content embed.FS
 
 const marker = "X-Rollin-Llama"
 
+// buildID tells this build apart from another version that may be running.
+func buildID() string {
+	b, _ := content.ReadFile("flasher/build.json")
+	return fmt.Sprintf("%x", sha256.Sum256(b))[:16]
+}
+
 var appURL string
 
 func main() {
@@ -33,7 +40,7 @@ func main() {
 		}
 	}
 
-	// Already running? Then just open that instance's page.
+	// This build already running? Then just open that instance's page.
 	if u := findRunning(start); u != "" {
 		openBrowser(u)
 		return
@@ -49,9 +56,10 @@ func main() {
 		fail(err.Error())
 	}
 	files := http.FileServer(http.FS(sub))
+	id := buildID()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set(marker, "1")
+		w.Header().Set(marker, id)
 		files.ServeHTTP(w, r)
 	})
 
@@ -64,7 +72,7 @@ func main() {
 		}
 	}
 	if ln == nil {
-		fail(fmt.Sprintf("No free port between %d and %d.", start, start+49))
+		fail(fmt.Sprintf(tr("No free port between %d and %d.", "Kein freier Port zwischen %d und %d."), start, start+49))
 	}
 
 	go func() {
@@ -92,7 +100,7 @@ func findRunning(start int) string {
 		resp, err := c.Head(u + "build.json")
 		if err == nil {
 			resp.Body.Close()
-			if resp.Header.Get(marker) == "1" {
+			if resp.Header.Get(marker) == buildID() {
 				return u
 			}
 		}

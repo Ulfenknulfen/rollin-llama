@@ -11,6 +11,8 @@ import (
 	"os/exec"
 )
 
+func tr(en, de string) string { return en }
+
 func runUI() {
 	fmt.Println("Rollin' Llama Web Flasher running at", appURL, "- press Ctrl+C to quit.")
 	select {}
