@@ -69,3 +69,19 @@ from that driver's `gmtimbre.h`; the pitch table is computed so the notes
 sound at a real card's pitch on the 48 kHz chip. When the port went in, its
 register writes were compared with the original's on 20,000 random MIDI
 messages: every register equal, the F-numbers scaled by 49.716 / 48.
+
+The second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL) (MIT
+License, [LICENSE-DMXOPL](../../LICENSE-DMXOPL)), has its own driver,
+`fw/rp2040/core/opl3_dmx.c`: the DMX GENMIDI format with double-voice
+instruments (the second voice detuned, taken only from free or released
+voices), pitch in 1/32 semitones with the RPN 0 bend range, the GM level
+law for velocity, volume and expression, pan left, centre or right. Its
+instruments and tables do not fit the 128 KB firmware slot next to the
+default bank, so `tools/opl3_mkdmx.py` packs DMXOPL's `GENMIDI.op2` into
+`build/opl3-dmxopl.bin`, a block with a magic, the sizes and a CRC-32 that
+`tools/rl_mkflash.py` writes to 0xF30000 in every release UF2. The firmware
+checks the block before it uses it; without it the OPL3 stays on the
+default bank. `main.c` switches between the two drivers live (a long
+press, or the SysEx names `OPL3_DMX` and `OPL3`): the notes end, the other
+driver initialises the chip. `sim/rp2040` `make unitopl3dmx` tests the
+driver on the block.
