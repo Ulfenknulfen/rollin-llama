@@ -181,6 +181,12 @@ persona runs, but the board writes them to its flash only when you press
 gone after a power-off. ↺ next to a parameter, or *Restore defaults* for the
 whole synth, sets parameters back to original; the persona restarts if it
 runs, so the ROM's values are back (press *Save* to keep that too).
+*Export CSV* downloads the values the board holds for every synth as a CSV
+file (`synth,index,parameter,value,meaning`, one row per parameter, value a
+number or `original`); *Import CSV* loads such a file back into the board,
+checks every value's range first, and changes only what differs. As with
+any edit, *Save* keeps the imported values. The file opens in any
+spreadsheet program, so presets can be kept and shared.
 The BeepBlaster's and the OPL3's originals have no such parameters; for
 them the section sets the mode they start in after a power-up or a switch
 from another persona (BB_Beep and OPL3_DMX by name, or `ROLLIN /B1` and

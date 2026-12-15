@@ -294,11 +294,16 @@
       "Restore defaults" set parameters back to original and restart the
       persona if it is running. For the BeepBlaster and the OPL3 it sets the
       mode they start in; their switches still flip it while they run.
+      "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an
+      import is checked first and needs "Save" like any edit.
     </p>
     <div id="synth-tabs"></div>
     <div id="synth-params"></div>
     <p><button id="btn-synth-save" disabled>Save</button>
-       <button id="btn-synth-restore" disabled>Restore defaults</button></p>
+       <button id="btn-synth-restore" disabled>Restore defaults</button>
+       <button id="btn-synth-export" disabled>Export CSV</button>
+       <button id="btn-synth-import" disabled>Import CSV</button>
+       <input type="file" id="synth-file" accept=".csv,text/csv" hidden></p>
     <div class="status" id="synth-status"></div>
   </section>
 

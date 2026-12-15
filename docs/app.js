@@ -647,6 +647,7 @@ let synthSupported = false;
 let synthTab = SYNTHS[0];
 let synthVals = null;               // [{ set, value }] of synthTab, from the board
 let synthUnsaved = false;           // the board's RAM differs from its flash
+const synthCache = {};              // kind -> [{ set, value }], every 09 reply
 
 function showSynthSection() {
   $('synth').classList.toggle('hidden', !synthSupported || !personaSupported || !!picoboot);
@@ -678,6 +679,8 @@ function renderSynth() {
   const box = $('synth-params');
   box.textContent = '';
   $('btn-synth-restore').disabled = !synthVals;
+  $('btn-synth-export').disabled = !synthSupported;
+  $('btn-synth-import').disabled = !synthSupported;
   $('btn-synth-save').disabled = !synthUnsaved;
   $('btn-synth-save').textContent = synthUnsaved ? 'Save (unsaved changes)' : 'Save';
   for (const p of synthTab.params) {
@@ -734,6 +737,117 @@ $('btn-synth-restore').addEventListener('click', async () => {
                                       : `${synthTab.label}: every parameter original.`, 'ok');
   } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
 });
+// ---- presets as CSV: export what the board holds now (RAM), import into its
+// RAM (Save keeps it). One row per parameter of every synth:
+//   synth,index,parameter,value,meaning
+// value is a number or "original"; import reads synth, index and value.
+async function synthReadAll() {
+  for (const s of SYNTHS) delete synthCache[s.kind];
+  for (const s of SYNTHS) await synthSend(SYNTH_QUERY(s.kind));
+  for (let t = 0; t < 40 && SYNTHS.some(s => !synthCache[s.kind]); t++)
+    await new Promise(r => setTimeout(r, 50));
+  if (SYNTHS.some(s => !synthCache[s.kind])) throw new Error('the board did not answer for every synth');
+}
+const csvCell = x => /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+function synthMeaning(p, v) {
+  if (p.options) return p.options[v] ?? '';
+  return p.fmt ? p.fmt(v) : String(v);
+}
+
+$('btn-synth-export').addEventListener('click', async () => {
+  try {
+    await synthReadAll();
+    const rows = ['synth,index,parameter,value,meaning'];
+    for (const s of SYNTHS)
+      for (const p of s.params) {
+        if (p.h) continue;
+        const c = synthCache[s.kind][p.i];
+        rows.push([s.id, p.i, p.label, c?.set ? c.value : 'original', c?.set ? synthMeaning(p, c.value) : ''].map(x => csvCell(String(x))).join(','));
+      }
+    const blob = new Blob([rows.join('\r\n') + '\r\n'], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'rollin-llama-synth-defaults.csv';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setStatus('synth-status', 'Exported the values the board holds now' + (synthUnsaved ? ' (including unsaved changes).' : '.'), 'ok');
+  } catch (e) { setStatus('synth-status', 'Export failed: ' + e.message, 'err'); }
+});
+
+function parseCsv(text) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const cells = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',' || ch === ';') { cells.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    cells.push(cur);
+    rows.push(cells.map(c => c.trim()));
+  }
+  return rows;
+}
+
+$('btn-synth-import').addEventListener('click', () => $('synth-file').click());
+$('synth-file').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const rows = parseCsv(await f.text());
+    const want = {};                 // kind -> [value | -1]
+    let n = 0;
+    for (const r of rows) {
+      const s = SYNTHS.find(x => x.id.toLowerCase() === (r[0] || '').toLowerCase());
+      if (!s) continue;              // the header, or a synth this flasher does not know
+      const p = s.params.find(x => !x.h && x.i === Number(r[1]));
+      if (!p) throw new Error(`${r[0]}: unknown parameter index ${r[1]}`);
+      const raw = (r[3] || '').toLowerCase();
+      let v = -1;
+      if (raw !== 'original' && raw !== '') {
+        v = Number(raw);
+        const lo = p.options ? 0 : p.min, hi = p.options ? p.options.length - 1 : p.max;
+        if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${s.label} ${p.label}: ${r[3]} is outside ${lo}..${hi}`);
+      }
+      (want[s.kind] ??= [])[p.i] = v;
+      n++;
+    }
+    if (!n) throw new Error('no synth rows found');
+    await synthReadAll();
+    // per synth: only what changes; a value going back to original on the
+    // running synth needs its restart, so then: all back (one restart) and
+    // every set value again
+    let restarts = 0;
+    for (const s of SYNTHS) {
+      const w = want[s.kind];
+      if (!w) continue;
+      const cur = synthCache[s.kind];
+      const unset = w.some((v, i) => v === -1 && cur[i]?.set);
+      if (unset) {
+        await synthSend(SYNTH_RESTORE(s.kind));
+        if (!s.startOnly && personaKnown && buttonId(persona.id).toLowerCase() === s.id.toLowerCase()) restarts++;
+        for (let i = 0; i < cur.length; i++) {
+          const v = w[i] !== undefined ? w[i] : (cur[i].set ? cur[i].value : -1);
+          if (v >= 0) await synthSend(SYNTH_SYX(s.kind, i, 1, v));
+        }
+      } else {
+        for (let i = 0; i < w.length; i++)
+          if (w[i] !== undefined && w[i] >= 0 && !(cur[i]?.set && cur[i].value === w[i]))
+            await synthSend(SYNTH_SYX(s.kind, i, 1, w[i]));
+      }
+    }
+    await synthReadAll();
+    synthVals = synthCache[synthTab.kind].map(x => ({ ...x }));
+    renderSynth();
+    setStatus('synth-status', `Imported ${n} values from ${f.name}` + (restarts ? '; the running synth restarts' : '') +
+              '. Press Save to keep them on the board.', 'ok');
+  } catch (e) { setStatus('synth-status', 'Import failed: ' + e.message, 'err'); }
+});
+
 $('btn-synth-save').addEventListener('click', async () => {
   try {
     await synthSend(SYNTH_SAVE);
@@ -804,10 +918,10 @@ function onMidiMessage(e) {
     synthSupported = true;
     synthUnsaved = !!d[6];
     showSynthSection();
-    if (s === synthTab) {
-      synthVals = [];
-      for (let i = 0; i < d[7]; i++) synthVals[i] = { set: d[8 + 2 * i], value: d[9 + 2 * i] };
-    }
+    const vals = [];
+    for (let i = 0; i < d[7]; i++) vals[i] = { set: d[8 + 2 * i], value: d[9 + 2 * i] };
+    synthCache[d[5]] = vals;
+    if (s === synthTab) synthVals = vals.map(x => ({ ...x }));
     renderSynth();
   }
 }
