@@ -24,16 +24,16 @@
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
 MIDI jack, so it works with anything that speaks MIDI, sound card or not.
-On board are eight selectable *personas*. Four are Roland's MT-32, CM-32L,
+On board are seven selectable *personas*. Four are Roland's MT-32, CM-32L,
 SC-55 mk1 and SC-55 mk2. Each of them runs the original machine's control
 firmware on an HDL model of its hardware inside the FPGA, so what you hear is
 the original firmware driving the synth, not a sample set.
 The fifth, GS2K, is this project's own GM/GS synth, playing the sample set
-of a Yamaha MU2000. The last two are the
+of a Yamaha MU2000. The sixth is the
 [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0), a
-lo-fi wavetable board built from two ATmega328P, in its two jumper modes:
-both MCUs run the BeepBlaster's own firmware on HDL models of the chips.
-The eighth, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
+lo-fi wavetable board built from two ATmega328P, with its mode jumper as a
+switch: both MCUs run the BeepBlaster's own firmware on HDL models of the
+chips. The seventh, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
 era, playing General MIDI the way the Windows 9x Sound Blaster 16 FM driver
 did.
 
@@ -70,12 +70,11 @@ part of the release.
 | `sc55mk1` | Roland SC-55 mk1 (v1.21 firmware) | H8/532 CPU + PCM engine |
 | `sc55mk2` | Roland SC-55 mk2 (v1.01 firmware) | H8/532 CPU + PCM engine + sub-MCU |
 | `gs2k` | GS2K: own GM/GS synth on the Yamaha MU2000 (v2.01) sample set | sample engine + reverb/chorus DSP, voice control on the RP2040, 48 kHz |
-| `BB_BTS` | BeepBlaster 2.0, Beeptable mode (jumper 2-3) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
-| `BB_Beep` | BeepBlaster 2.0, BeepBlaster mode (jumper 1-2) | as `BB_BTS`, the other jumper setting |
+| `BB_BTS` | BeepBlaster 2.0, Beeptable mode (jumper 2-3); Beep mode switch for BeepBlaster mode (jumper 1-2) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
 | `OPL3` | Yamaha YMF262 (OPL3), General MIDI as the Windows 9x Sound Blaster 16 FM driver plays it | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2, amber GS2K, and with a double blink yellow BB_BTS, light pink BB_Beep and sky blue OPL3. It
+mk1, purple SC-55 mk2, amber GS2K, and with a double blink yellow BB_BTS (light pink in Beep mode) and sky blue OPL3. It
 breathes slowly when idle and lights with each MIDI message.
 
 ## Getting started
@@ -132,11 +131,17 @@ uploads and settings go through PICOBOOT.
 
 ## Using the board
 
-Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 → gs2k
-→ BB_BTS → BB_Beep → OPL3),
+Switch persona with a short press on the button (cycles mt32 → cm32l →
+sc55mk1 → sc55mk2 → gs2k → BB_BTS → OPL3),
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
+
+The BeepBlaster starts in Beeptable mode (BTS). Its Beep mode, the real
+board's mode jumper, is a switch: a long press (1 s) on the button while
+BB_BTS runs, the switch in the web flasher, `ROLLIN /B1` and `/B0`, or the
+two Beep mode files. It is not stored: after a power-up or a switch to
+another persona the BeepBlaster is back in BTS mode.
 
 ## DOS utility: ROLLIN.COM
 
@@ -145,8 +150,9 @@ machine the card sits in, over the MPU-401 port (default 330, or give the
 base in hex as a second argument).
 
     ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-                          BB_BTS, BB_Beep, OPL3
+                          BB_BTS, OPL3
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
+    ROLLIN /B1            BB_BTS with Beep mode on (/B0: off)
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
 
@@ -172,16 +178,18 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
 | `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | green/orange, double blink |
-| `RollinLlama_BB_Beep.mid` | `BB_Beep` (BeepBlaster mode) | light purple, double blink |
+| `RollinLlama_BB_Beep_on.mid` | `BB_BTS`, Beep mode on (BeepBlaster mode) | light purple, double blink |
+| `RollinLlama_BB_Beep_off.mid` | `BB_BTS`, Beep mode off (Beeptable mode) | green/orange, double blink |
 | `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
 
-The choice is remembered across power cycles, as with the button.
+The choice is remembered across power cycles, as with the button; Beep
+mode is not.
 
 ## Releases
 
 Each tagged release normally carries two files. Both hold the RP2040
-firmware and all six FPGA bitstreams (one serves both BeepBlaster
-personas and the OPL3), and neither holds ROM data.
+firmware and all six FPGA bitstreams (one serves the BeepBlaster, in
+both modes, and the OPL3), and neither holds ROM data.
 
 - `rollin-llama-vX.Y.Z.uf2` is the update file. It replaces the firmware
   and the bitstreams and leaves the ROMs and the settings alone. It is
@@ -211,7 +219,7 @@ checks the same thing at boot (LED pulses red if it finds a mismatch).
 
 ## What's in this repository
 
-This repository holds the FPGA design for all eight personas, the RP2040
+This repository holds the FPGA design for all seven personas, the RP2040
 firmware, the simulations, the build scripts, the web flasher and the DOS
 utility. [BUILDING.md](BUILDING.md) explains how to build and test each part.
 The board design is not in this repository.
@@ -331,13 +339,14 @@ hardware models of the original chips at their native clocks, inside the
 FPGA. Timing, mixing and the DAC rate are the synth's own, not an
 approximation of them.
 
-**What are the BeepBlaster personas?**
+**What is the BeepBlaster persona?**
 
 The [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0)
 is a Wave Blaster board with two ATmega328P that play General MIDI with a
 small wavetable synth (based on Daniel Lehenbauer's arduino-midi-sound-module),
 each MCU driving one channel through PWM pins and a resistor network. Its
-jumper selects Beeptable mode (`BB_BTS`) or BeepBlaster mode (`BB_Beep`).
+jumper selects Beeptable mode or BeepBlaster mode; here that is `BB_BTS`
+and its Beep mode switch.
 The card runs the BeepBlaster's own firmware on two AVR models, cycle for
 cycle, and turns their PWM duty into the line output the board's resistors
 and capacitors make of it. Both MCUs run the same program on the same input;
@@ -509,7 +518,7 @@ under the GNU Lesser General Public License, version 3 or any later version
 [hdl/opl3/README.md](hdl/opl3/README.md) lists the files and the one
 change). The LGPL-3.0 does not combine with code that is GPL-2.0 only; the
 rest of the project is GPL-2.0-or-later, so the bitstream that contains the
-OPL3 (`bb_card.bit`, shared with the BeepBlaster personas) is distributed
+OPL3 (`bb_card.bit`, shared with the BeepBlaster) is distributed
 under the GNU General Public License, version 3 or later.
 
     Copyright (C) 2014 Greg Taylor
