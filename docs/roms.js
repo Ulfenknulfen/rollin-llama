@@ -20,9 +20,13 @@ export const PERSONAS = [
 // jumper) is the manifest's BB_Beep record, which the board reports while the
 // mode is on and starts when it is selected by name.
 export const BB_BEEP_ID = 'BB_Beep';
+// The OPL3's second instrument bank, DMXOPL, is a switch of the OPL3 too: the
+// board reports OPL3_DMX while it plays and switches live when it is selected
+// by name (its instruments are a block in flash that every release UF2 writes).
+export const OPL3_DMX_ID = 'OPL3_DMX';
 export const ENGINE_PERSONAS = [
   { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0 (Beep mode: a switch)' },
-  { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM as the Windows 9x SB16 FM driver' },
+  { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM as the Windows 9x SB16 FM driver (DMXOPL: a switch)' },
 ];
 
 export const REFERENCE_ROMS = [

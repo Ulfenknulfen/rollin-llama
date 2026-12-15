@@ -8,7 +8,7 @@
 // (05, 06); everything else — version read,
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
-import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, sha1hex } from './roms.js';
+import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, OPL3_DMX_ID, sha1hex } from './roms.js';
 import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
          imageExtents, romEraseSpans, MANIFEST_OFF, pushTableOff, FWTAB_TBL_OFF, parseFwTables,
          UPPER_BASE, FW_TABLE_HW } from './manifest.js';
@@ -495,12 +495,14 @@ let personaKnown = false;
 let persona = null;                 // { state: PSTATE_*, id: manifest name }
 let personaTimer = null;
 const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS];
-// BB_Beep is BB_BTS with Beep mode on: the BB_BTS button stays lit, the
-// switch below the buttons shows the mode.
+// BB_Beep is BB_BTS with Beep mode on, OPL3_DMX the OPL3 with the DMXOPL
+// bank: the BB_BTS / OPL3 button stays lit, the switch below the buttons
+// shows the mode.
 const isBeep = id => id === BB_BEEP_ID;
-const buttonId = id => isBeep(id) ? 'BB_BTS' : id;
-const personaLabel = id => isBeep(id)
-  ? 'BB_BTS (Beep mode)'
+const isDmx = id => id === OPL3_DMX_ID;
+const buttonId = id => isBeep(id) ? 'BB_BTS' : isDmx(id) ? 'OPL3' : id;
+const personaLabel = id => isBeep(id) ? 'BB_BTS (Beep mode)'
+  : isDmx(id) ? 'OPL3 (DMXOPL)'
   : SWITCH_PERSONAS.find(p => p.id === id)?.label ?? id;
 const needsRoms = id => PERSONAS.some(p => p.id === id);
 
@@ -533,6 +535,12 @@ function showPersona() {
   $('bb-beep-opt').classList.toggle('hidden', !bb);
   $('bb-beep').checked = bb && isBeep(persona.id);
   $('bb-beep').disabled = !bb || st === PSTATE_STARTING;
+  // DMXOPL: shown while the OPL3 runs or starts
+  const opl = personaKnown && buttonId(persona.id) === 'OPL3' &&
+              (st === PSTATE_RUNNING || st === PSTATE_STARTING);
+  $('opl3-dmx-opt').classList.toggle('hidden', !opl);
+  $('opl3-dmx').checked = opl && isDmx(persona.id);
+  $('opl3-dmx').disabled = !opl || st === PSTATE_STARTING;
   if (!personaKnown) return;
   const name = personaLabel(persona.id);
   if (st === PSTATE_STARTING)
@@ -549,6 +557,7 @@ function showPersona() {
 }
 
 $('bb-beep').addEventListener('change', e => selectPersona(e.target.checked ? BB_BEEP_ID : 'BB_BTS'));
+$('opl3-dmx').addEventListener('change', e => selectPersona(e.target.checked ? OPL3_DMX_ID : 'OPL3'));
 
 async function selectPersona(id) {
   try {
