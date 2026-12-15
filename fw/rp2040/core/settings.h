@@ -35,7 +35,7 @@
 //   22  u16  crc16 (CCITT-FALSE over bytes 0..21)                             [v2]
 //   22  u8   synth[RL_SYNTH_BYTES]  the synths' defaults (synthdef.h),
 //            0xFF = the ROM's value                                           [v3]
-//   92  u16  crc16 (CCITT-FALSE over bytes 0..91)                             [v3]
+//   94  u16  crc16 (CCITT-FALSE over bytes 0..93)                             [v3]
 // A version-1 record (22 bytes: crc over 0..19 at offset 20, no volume) is
 // still accepted and reads as volume 127, a version-2 record reads with
 // every synth parameter original, so a card upgrades in place.
@@ -54,7 +54,7 @@
 
 #define RL_SETTINGS_MAGIC    0x54534C52u   /* "RLST" */
 #define RL_SETTINGS_VERSION  3u
-#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v3 record bytes incl. crc: 94 */
+#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v3 record bytes incl. crc: 96 */
 #define RL_SETTINGS_V2_LEN   24
 #define RL_SETTINGS_V1_LEN   22
 #define RL_SETTINGS_SLOT_LEN 256         /* one flash page */

@@ -8,11 +8,11 @@
 // are 0xFF is empty, any other invalid slot was torn by power loss and is
 // skipped. The flasher saves by erasing the sector and writing slot 0,
 // which compacts the log.
-// Version 3 (94 bytes):
+// Version 3 (96 bytes):
 //   u32 magic "RLST" | u32 version (3) | u32 flags | char last_persona[8] |
-//   u8 volume (0..127) | u8 pad | u8 synth[70] (the synths' defaults,
-//   fw/rp2040/core/synthdef.h; 0xFF = the ROM's value) |
-//   u16 CRC-16/CCITT-FALSE over bytes 0..91
+//   u8 volume (0..127) | u8 pad | u8 synth[72] (the synths' defaults and
+//   the start modes, fw/rp2040/core/synthdef.h; 0xFF = original) |
+//   u16 CRC-16/CCITT-FALSE over bytes 0..93
 // Version 2 (24 bytes: CRC over 0..21 at offset 22, no synth bytes) and
 // version 1 (22 bytes, no volume; CRC over 0..19 at offset 20) are still
 // read — every synth parameter original, v1 volume 127 — and are rewritten
@@ -31,8 +31,8 @@ export const FLAG_ANALOG_MASK = FLAG_ANALOG_MT | FLAG_ANALOG_SC;   // the firmwa
 export const DEFAULT_FLAGS = 0;          // blank sector: MIDI only
 export const VOLUME_MAX = 127;           // 0 dB; 0.5 dB per step; 0 = mute
 export const DEFAULT_VOLUME = VOLUME_MAX;
-export const SYNTH_BYTES = 70;           // fw synthdef.h RL_SYNTH_BYTES
-export const RECORD_LEN = 24 + SYNTH_BYTES;   // v3: 94; v2 (24) and v1 (22) fit
+export const SYNTH_BYTES = 72;           // fw synthdef.h RL_SYNTH_BYTES
+export const RECORD_LEN = 24 + SYNTH_BYTES;   // v3: 96; v2 (24) and v1 (22) fit
 export const SLOT_LEN = 256;             // one flash page per log slot
 export const SLOTS = 16;
 export const SECTOR_LEN = SLOT_LEN * SLOTS;

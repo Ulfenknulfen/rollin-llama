@@ -43,7 +43,8 @@ int main(void)
     synthdef_init(store);
     CHECK(synthdef_get(PSEL_KIND_MT32, 0) == 9 && !synthdef_dirty(), "init: the saved values, nothing unsaved");
     synthdef_set(PSEL_KIND_MT32, 0, -1);
-    CHECK(synthdef_count(PSEL_KIND_MT32) == 5 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 0, "counts");
+    CHECK(synthdef_count(PSEL_KIND_MT32) == 5 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 1
+          && synthdef_count(PSEL_KIND_BB_BTS) == 1 && synthdef_count(PSEL_KIND_BB_BEEP) == 0, "counts");
 
     // nothing set: nothing sent
     synthdef_running(PSEL_KIND_SC55MK1); clear(); synthdef_apply(0);
@@ -82,8 +83,17 @@ int main(void)
     { uint8_t r[] = { 0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 20, "GS reset -> apply"); }
     { uint8_t r[] = { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 20, "GM System On -> apply"); }
     { uint8_t r[] = { 0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x01, 0x33, 0x40, 0x0C, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 0, "an ordinary DT1: nothing"); }
-    synthdef_running(PSEL_KIND_OPL3); clear();
-    { uint8_t r[] = { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }; synthdef_post(0, r, sizeof r); CHECK(units == 0, "OPL3: nothing"); }
+    // the start modes: 0 / 1, no MIDI, no restart
+    synthdef_set(PSEL_KIND_OPL3, 0, 5);
+    synthdef_set(PSEL_KIND_BB_BTS, 0, 1);
+    CHECK(synthdef_get(PSEL_KIND_OPL3, 0) == 1 && synthdef_get(PSEL_KIND_BB_BTS, 0) == 1, "start modes clamp to 1");
+    CHECK(synthdef_get(PSEL_KIND_MK2, 19) == 30, "the start modes leave the GS2K block alone");
+    synthdef_running(PSEL_KIND_OPL3); clear(); synthdef_apply(0);
+    { uint8_t r[] = { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }; synthdef_post(0, r, sizeof r); CHECK(units == 0, "OPL3: nothing sent"); }
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 0, 0, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(synthdef_get(PSEL_KIND_OPL3, 0) == -1 && synthdef_take_restart() == -1 && units == 0, "OPL3 start mode back to original: no restart");
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(synthdef_take_restart() == -1, "0A on the OPL3: no restart");
 
     // commands: 08 set while running -> that value now; 08 unset -> restart; 09 query; 0A
     synthdef_running(PSEL_KIND_SC55MK1); clear();
@@ -102,7 +112,7 @@ int main(void)
     CHECK(reply_n == 9 + 40 && reply[4] == 0x09 && reply[5] == PSEL_KIND_MK2 && reply[6] == 1 && reply[7] == 20 && reply[48] == 0xF7, "09 reply frame, unsaved (%u)", reply_n);
     CHECK(reply[8] == 1 && reply[9] == 74 && reply[10] == 0 && reply[8 + 2 * 19] == 1 && reply[9 + 2 * 19] == 30, "09 reply values");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(q, sizeof q); }
-    CHECK(reply_n == 9 && reply[7] == 0, "09 for the OPL3: no parameters");
+    CHECK(reply_n == 9 + 2 && reply[7] == 1, "09 for the OPL3: its start mode");
     synthdef_running(PSEL_KIND_MK2);
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MK2, 0xF7 }; synthdef_cmd(c, sizeof c); }
     int any = 0; for (int i = 0; i < 20; i++) any |= synthdef_get(PSEL_KIND_MK2, i) >= 0;

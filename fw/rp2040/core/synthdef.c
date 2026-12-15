@@ -50,10 +50,13 @@ static int block(int kind, int *n)
     case PSEL_KIND_SC55MK1: *n = SYNTHDEF_GS_N; return 2 * SYNTHDEF_MT_N;
     case PSEL_KIND_MK2:     *n = SYNTHDEF_GS_N; return 2 * SYNTHDEF_MT_N + SYNTHDEF_GS_N;
     case PSEL_KIND_GS2K:    *n = SYNTHDEF_GS_N; return 2 * SYNTHDEF_MT_N + 2 * SYNTHDEF_GS_N;
+    case PSEL_KIND_BB_BTS:  *n = 1; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N;
+    case PSEL_KIND_OPL3:    *n = 1; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 1;
     default:                *n = 0; return -1;
     }
 }
 static int is_mt(int kind) { return kind == PSEL_KIND_MT32 || kind == PSEL_KIND_CM32L; }
+static int is_gs(int kind) { return kind == PSEL_KIND_SC55MK1 || kind == PSEL_KIND_MK2 || kind == PSEL_KIND_GS2K; }
 
 void synthdef_init(uint8_t *store)
 {
@@ -80,7 +83,8 @@ int synthdef_set(int kind, int par, int value)
     if (!v || o < 0 || par < 0 || par >= n) return 0;
     uint8_t w = SYNTHDEF_UNSET;
     if (value >= 0) {
-        int lo = is_mt(kind) ? mt_lo[par] : gs_lo[par], hi = is_mt(kind) ? mt_hi[par] : gs_hi[par];
+        int lo = is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
+        int hi = is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par] : 1;   // the start modes: 0 / 1
         w = (uint8_t)(value < lo ? lo : value > hi ? hi : value);
     }
     if (v[o + par] == w) return 0;
@@ -107,7 +111,7 @@ static void dt1(int src, uint8_t model, uint8_t a2, uint8_t a1, uint8_t a0, cons
 static void emit(int src, int kind, int only)   // only >= 0: that parameter alone
 {
     int n, o = block(kind, &n);
-    if (!v || o < 0) return;
+    if (!v || o < 0 || !(is_mt(kind) || is_gs(kind))) return;   // the start modes send nothing
     const uint8_t *p = v + o;
     if (is_mt(kind)) {
         for (int i = 0; i < n; i++)
@@ -153,8 +157,7 @@ static int is_reset(int kind, const uint8_t *s, uint16_t n)
 
 void synthdef_post(int src, const uint8_t *syx, uint16_t len)
 {
-    int n;
-    if (running < 0 || block(running, &n) < 0) return;
+    if (!(is_mt(running) || is_gs(running))) return;
     if (is_reset(running, syx, len)) emit(src, running, -1);
 }
 
@@ -164,7 +167,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
     int kind = len >= 7 ? s[5] : -1;
     if (s[4] == 0x08 && len == 10) {
         int par = s[6], set = s[7], val = s[8];
-        if (!synthdef_set(kind, par, set ? val : -1) || kind != running) return;
+        if (!synthdef_set(kind, par, set ? val : -1) || kind != running || !(is_mt(kind) || is_gs(kind))) return;
         // the new value now; a GS reverb or chorus macro resets its block's
         // other parameters, so after one the whole set goes again
         if (set) emit(MIDI_SRC_USB, kind, (!is_mt(kind) && (par == 4 || par == 10)) ? -1 : par);
@@ -181,7 +184,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         int n, o = block(kind, &n);
         if (!v || o < 0) return;
         for (int i = 0; i < n; i++) v[o + i] = SYNTHDEF_UNSET;
-        if (kind == running) restart = kind;           // the ROM's values: from a fresh start
+        if (kind == running && (is_mt(kind) || is_gs(kind))) restart = kind;   // the ROM's values: from a fresh start
     } else if (s[4] == 0x0B && len == 6) {
         if (synthdef_dirty()) { memcpy(saved, live, RL_SYNTH_BYTES); save_req = 1; }
     }

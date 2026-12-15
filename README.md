@@ -144,15 +144,17 @@ volume and starts there on the next power-up.
 The BeepBlaster starts in Beeptable mode (BTS). Its Beep mode, the real
 board's mode jumper, is a switch: a long press (1 s) on the button while
 BB_BTS runs, the switch in the web flasher, `ROLLIN /B1` and `/B0`, or the
-two Beep mode files. It is not stored: after a power-up or a switch to
-another persona the BeepBlaster is back in BTS mode.
+two Beep mode files. The switch itself is not stored: after a power-up or
+a switch to another persona the BeepBlaster starts in BTS mode, or in Beep
+mode if that is its start mode under [Synth defaults](#synth-defaults).
 
 The OPL3 starts with the instruments of the Windows 9x Sound Blaster 16 FM
 driver. Its second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL), is
 a switch the same way: a long press (1 s) on the button while OPL3 runs, the
 switch in the web flasher, `ROLLIN /D1` and `/D0`, or the two DMXOPL files.
-It switches live, without restarting the persona, and is not stored either:
-the OPL3 always starts with the Windows instruments.
+It switches live, without restarting the persona. The switch is not stored
+either: the OPL3 starts with the Windows instruments, or with DMXOPL if that
+is its start bank under [Synth defaults](#synth-defaults).
 
 ### Synth defaults
 
@@ -164,6 +166,8 @@ synth, for the parameters the originals take over MIDI:
 | MT-32, CM-32L | master tune, master volume, reverb mode (room, hall, plate, tap delay), reverb time and level |
 | SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts |
 | GS2K | as the SC-55s, without master tune, transpose and master pan |
+| BeepBlaster | start mode: BTS or Beep |
+| OPL3 | start bank: Windows instruments or DMXOPL |
 
 Each parameter is either *Original*, the synth's own value, or yours. The
 board sends yours after the persona starts and again right after every
@@ -177,7 +181,11 @@ persona runs, but the board writes them to its flash only when you press
 gone after a power-off. ↺ next to a parameter, or *Restore defaults* for the
 whole synth, sets parameters back to original; the persona restarts if it
 runs, so the ROM's values are back (press *Save* to keep that too).
-The BeepBlaster and the OPL3 have no such parameters.
+The BeepBlaster's and the OPL3's originals have no such parameters; for
+them the section sets the mode they start in after a power-up or a switch
+from another persona (BB_Beep and OPL3_DMX by name, or `ROLLIN /B1` and
+`/D1`, still select a mode directly, and `/B0` or `/D0` while the persona
+runs switch it off).
 
 ## DOS utility: ROLLIN.COM
 
@@ -223,7 +231,8 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, Windows instruments | sky blue, double blink |
 
 The choice is remembered across power cycles, as with the button; Beep
-mode and the DMXOPL bank are not.
+mode and the DMXOPL bank are not (their start values are, under
+[Synth defaults](#synth-defaults)).
 
 ## Releases
 

@@ -637,6 +637,11 @@ const SYNTHS = [
   { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: GS_PARAMS },
   { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: GS_PARAMS },
   { kind: 4, id: 'gs2k',    label: 'GS2K',       params: GS_PARAMS.filter(p => p.gs2k !== false) },
+  // the switches' start values: nothing sent, no restart; used the next time the persona starts
+  { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
+    params: [{ i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
+  { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
+    params: [{ i: 0, label: 'Starts with', options: ['Windows instruments', 'DMXOPL'], start: 0 }] },
 ];
 let synthSupported = false;
 let synthTab = SYNTHS[0];
@@ -665,7 +670,7 @@ async function synthSend(msg) {
 }
 async function querySynth() { try { await synthSend(SYNTH_QUERY(synthTab.kind)); } catch (e) { /* no MIDI */ } }
 
-const synthRunning = () => personaKnown && persona.state === PSTATE_RUNNING &&
+const synthRunning = () => !synthTab.startOnly && personaKnown && persona.state === PSTATE_RUNNING &&
   buttonId(persona.id).toLowerCase() === synthTab.id.toLowerCase();
 
 function renderSynth() {
@@ -698,6 +703,8 @@ function renderSynth() {
     ctl.addEventListener('change', async () => {
       synthVals[p.i] = { set: 1, value: +ctl.value };
       synthUnsaved = true;
+      if (synthTab.startOnly)
+        setStatus('synth-status', `${synthTab.label}: applies the next time it starts (power-up, or switched to from another persona).`, 'ok');
       rst.className = ''; val.className = 'val set'; val.textContent = text(ctl.value);
       $('btn-synth-save').disabled = false; $('btn-synth-save').textContent = 'Save (unsaved changes)';
       try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }

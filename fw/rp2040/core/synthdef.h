@@ -24,7 +24,8 @@
 //        original; restarts it if it runs
 //   F0 7D 52 4C 0B F7           save: the RAM copy into the settings record
 // <kind> is the persona kind (persona_select.h PSEL_KIND_*); kinds
-// without parameters (BB_BTS, OPL3) answer with n = 0.
+// without parameters answer with n = 0. The start modes of BB_BTS and OPL3
+// take effect the next time the persona starts: no restart, nothing sent.
 // =============================================================================
 #ifndef SYNTHDEF_H
 #define SYNTHDEF_H
@@ -32,7 +33,10 @@
 
 #define SYNTHDEF_MT_N   5     // MT-32, CM-32L: master tune, reverb mode / time / level, master volume
 #define SYNTHDEF_GS_N   20    // SC-55 mk1 / mk2, GS2K: see synthdef.c gs_par
-#define RL_SYNTH_BYTES  (2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N)   // 70
+#define RL_SYNTH_BYTES  (2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 2)   // 72: + the start modes
+// BB_BTS and OPL3 have one parameter each, no MIDI: the switch's start value
+// (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL), read by main.c when the persona
+// is entered.
 #define SYNTHDEF_UNSET  0xFF
 
 void synthdef_init(uint8_t *store);          // RL_SYNTH_BYTES in the settings record (copied to RAM)

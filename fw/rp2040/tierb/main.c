@@ -175,6 +175,21 @@ static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
     return fwtab_state[idx] == 1;
 }
 
+// The start values of the switches (synthdef.h): the BeepBlaster in Beep
+// mode and the OPL3 with DMXOPL, if the user set them. Applied when one of
+// the two is entered from another persona (power-up, the button cycle, a
+// SysEx select by its plain name); BB_Beep and OPL3_DMX by name are
+// explicit, and a plain name while it already runs switches the mode off.
+static void start_modes(void)
+{
+    int k = psel_kind(psel_current());
+    if (k == PSEL_KIND_BB_BTS && synthdef_get(PSEL_KIND_BB_BTS, 0) == 1 && !psel_beep())
+        psel_toggle_beep();
+    if (k == PSEL_KIND_OPL3 && synthdef_get(PSEL_KIND_OPL3, 0) == 1)
+        psel_set_dmx(1);
+}
+static int bb_kind(int k) { return k == PSEL_KIND_BB_BTS || k == PSEL_KIND_BB_BEEP; }
+
 // The OPL3's two banks (persona_select.c psel_dmx): the default driver with
 // the Windows 9x SB16 FM timbres in the firmware, or DMXOPL from its flash
 // block. The block is checked once (magic, sizes, CRC); without it the OPL3
@@ -385,6 +400,7 @@ int main(void)
                 break;
             }
         if (psel_beep()) psel_toggle_beep();   // an older firmware saved BB_Beep: Beep mode starts off
+        start_modes();                          // unless the user's start value says Beep / DMXOPL
         boot_current();
     }
 
@@ -469,8 +485,10 @@ int main(void)
                     btn = PSEL_BTN_NONE;
                 }
             }
-            if (btn == PSEL_BTN_SHORT || (btn == PSEL_BTN_LONG && want < 0))
+            if (btn == PSEL_BTN_SHORT || (btn == PSEL_BTN_LONG && want < 0)) {
                 want = psel_advance();
+                start_modes();
+            }
             int req = psel_take_pending();
             int req_dmx = psel_take_pending_dmx();
             if (req >= 0 && req == running && psel_kind(req) == PSEL_KIND_OPL3) {
@@ -478,9 +496,14 @@ int main(void)
                     opl3_switch(req_dmx);  // the bank only: no new boot
                 want = -1;
             } else if (req >= 0) {
+                int rk = psel_kind(req), from_bb = running >= 0 && bb_kind(psel_kind(running));
                 want = (req == running) ? -1 : psel_set(req);
                 if (want >= 0 && req_dmx == 1)
                     psel_set_dmx(1);       // OPL3_DMX: boot the OPL3 with DMXOPL
+                else if (want >= 0 && req_dmx < 0 && rk != PSEL_KIND_BB_BEEP && !(rk == PSEL_KIND_BB_BTS && from_bb))
+                    start_modes();         // a plain name from another persona: the start value
+                else if (want >= 0 && req_dmx == 0 && !(running >= 0 && psel_kind(running) == PSEL_KIND_OPL3))
+                    start_modes();
             }
             {   // a synth default back to the ROM's value: the persona from a fresh start
                 int rk = synthdef_take_restart();
