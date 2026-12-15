@@ -172,9 +172,11 @@ reset), so they are the synth's starting point and anything the music sets
 afterwards still wins. A typical use: the GS default chorus send is 0, so
 the SC-55's chorus is rarely heard unless a song asks for it; a default
 send of, say, 30 brings it in for every song. Changes apply live while the
-persona runs and are stored on the board a few seconds later. ↺ next to a
-parameter, or *Restore defaults* for the whole synth, sets parameters back to
-original; the persona restarts if it runs, so the ROM's values are back.
+persona runs, but the board writes them to its flash only when you press
+*Save*: trying values out costs no flash writes, and unsaved changes are
+gone after a power-off. ↺ next to a parameter, or *Restore defaults* for the
+whole synth, sets parameters back to original; the persona restarts if it
+runs, so the ROM's values are back (press *Save* to keep that too).
 The BeepBlaster and the OPL3 have no such parameters.
 
 ## DOS utility: ROLLIN.COM

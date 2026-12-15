@@ -587,12 +587,14 @@ async function selectPersona(id) {
 // The user's starting values per synth (fw/rp2040/core/synthdef.h): SysEx
 // 08 <kind> <param> <set> <value> sets one (set 0 = back to the ROM's
 // value; the board restarts the persona if it runs), 09 <kind> reads them
-// (reply 09 <kind> <n> {<set> <value>} x n), 0A <kind> sets all of a
-// persona back. <kind> is the firmware's persona kind. The section shows
-// once the board has answered a 09 query.
+// (reply 09 <kind> <unsaved> <n> {<set> <value>} x n), 0A <kind> sets all of
+// a persona back, 0B saves. Edits live in the board's RAM until 0B: only
+// Save writes the flash. <kind> is the firmware's persona kind. The section
+// shows once the board has answered a 09 query.
 const SYNTH_SYX = (k, i, set, v) => [0xF0, 0x7D, 0x52, 0x4C, 0x08, k, i, set ? 1 : 0, v & 0x7F, 0xF7];
 const SYNTH_QUERY = k => [0xF0, 0x7D, 0x52, 0x4C, 0x09, k, 0xF7];
 const SYNTH_RESTORE = k => [0xF0, 0x7D, 0x52, 0x4C, 0x0A, k, 0xF7];
+const SYNTH_SAVE = [0xF0, 0x7D, 0x52, 0x4C, 0x0B, 0xF7];
 const sgn = x => (x > 0 ? '+' : '') + x;
 const MT_PARAMS = [
   { h: 'System' },
@@ -639,6 +641,7 @@ const SYNTHS = [
 let synthSupported = false;
 let synthTab = SYNTHS[0];
 let synthVals = null;               // [{ set, value }] of synthTab, from the board
+let synthUnsaved = false;           // the board's RAM differs from its flash
 
 function showSynthSection() {
   $('synth').classList.toggle('hidden', !synthSupported || !personaSupported || !!picoboot);
@@ -670,6 +673,8 @@ function renderSynth() {
   const box = $('synth-params');
   box.textContent = '';
   $('btn-synth-restore').disabled = !synthVals;
+  $('btn-synth-save').disabled = !synthUnsaved;
+  $('btn-synth-save').textContent = synthUnsaved ? 'Save (unsaved changes)' : 'Save';
   for (const p of synthTab.params) {
     if (p.h) { const h = document.createElement('h3'); h.textContent = p.h; box.append(h); continue; }
     const cur = synthVals?.[p.i];
@@ -692,12 +697,15 @@ function renderSynth() {
     ctl.addEventListener('input', () => { val.textContent = text(ctl.value); val.className = 'val set'; });
     ctl.addEventListener('change', async () => {
       synthVals[p.i] = { set: 1, value: +ctl.value };
+      synthUnsaved = true;
       rst.className = ''; val.className = 'val set'; val.textContent = text(ctl.value);
+      $('btn-synth-save').disabled = false; $('btn-synth-save').textContent = 'Save (unsaved changes)';
       try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
     });
     rst.addEventListener('click', async () => {
       const restart = synthRunning();
       synthVals[p.i] = { set: 0, value: 0 };
+      synthUnsaved = true;
       renderSynth();
       try {
         await synthSend(SYNTH_SYX(synthTab.kind, p.i, 0, 0));
@@ -713,9 +721,17 @@ $('btn-synth-restore').addEventListener('click', async () => {
   try {
     await synthSend(SYNTH_RESTORE(synthTab.kind));
     synthVals = synthVals.map(() => ({ set: 0, value: 0 }));
+    synthUnsaved = true;
     renderSynth();
     setStatus('synth-status', restart ? `${synthTab.label}: every parameter original; it restarts…`
                                       : `${synthTab.label}: every parameter original.`, 'ok');
+  } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+});
+$('btn-synth-save').addEventListener('click', async () => {
+  try {
+    await synthSend(SYNTH_SAVE);
+    setStatus('synth-status', 'Saved on the board.', 'ok');
+    setTimeout(querySynth, 200);       // the reply confirms: nothing unsaved
   } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
 });
 renderSynth();
@@ -776,15 +792,16 @@ function onMidiMessage(e) {
     }
   }
   if (d.length >= 8 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
-      d[3] === 0x4C && d[4] === 0x09 && d[d.length - 1] === 0xF7 && d.length === 8 + 2 * d[6]) {
+      d[3] === 0x4C && d[4] === 0x09 && d[d.length - 1] === 0xF7 && d.length === 9 + 2 * d[7]) {
     const s = SYNTHS.find(x => x.kind === d[5]);
     synthSupported = true;
+    synthUnsaved = !!d[6];
     showSynthSection();
     if (s === synthTab) {
       synthVals = [];
-      for (let i = 0; i < d[6]; i++) synthVals[i] = { set: d[7 + 2 * i], value: d[8 + 2 * i] };
-      renderSynth();
+      for (let i = 0; i < d[7]; i++) synthVals[i] = { set: d[8 + 2 * i], value: d[9 + 2 * i] };
     }
+    renderSynth();
   }
 }
 // Ask the board for its level, stage and persona; silent when it is not in

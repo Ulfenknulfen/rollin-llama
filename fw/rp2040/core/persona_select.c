@@ -267,9 +267,9 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         send_state();
         return 1;
     }
-    // 0x08..0x0A: the synths' defaults (synthdef.h)
-    if (syx[4] >= 0x08 && syx[4] <= 0x0A && syx[len - 1] == 0xF7) {
-        synthdef_cmd(syx, len, hal_millis());
+    // 0x08..0x0B: the synths' defaults (synthdef.h)
+    if (syx[4] >= 0x08 && syx[4] <= 0x0B && syx[len - 1] == 0xF7) {
+        synthdef_cmd(syx, len);
         return 1;
     }
     if (syx[4] == 0x01 && len >= 7 && len <= 14 && syx[len - 1] == 0xF7) {

@@ -112,6 +112,7 @@
                          border: 1px solid var(--line); }
   #synth-params button.off { visibility: hidden; }
   #synth p { margin: .9rem 0 0; }
+  #synth p button + button { margin-left: .5rem; }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
   #volume .val { font-family: ui-monospace, monospace; font-size: .82rem;
@@ -285,14 +286,16 @@
       take over MIDI. The board sends them after the persona starts and again
       after every reset a game or MIDI file sends (GS Reset, GM System On, an
       MT-32 reset); anything the music sets afterwards still wins. "Original"
-      leaves the synth's own value. Changes apply live while the persona runs
-      and are stored on the board a few seconds later. ↺ and "Restore
-      defaults" set parameters back to original and restart the persona if it
-      is running.
+      leaves the synth's own value. Changes apply live while the persona runs;
+      the board keeps them only when you press "Save" (until then a power-off
+      forgets them, and trying values out costs no flash writes). ↺ and
+      "Restore defaults" set parameters back to original and restart the
+      persona if it is running.
     </p>
     <div id="synth-tabs"></div>
     <div id="synth-params"></div>
-    <p><button id="btn-synth-restore" disabled>Restore defaults</button></p>
+    <p><button id="btn-synth-save" disabled>Save</button>
+       <button id="btn-synth-restore" disabled>Restore defaults</button></p>
     <div class="status" id="synth-status"></div>
   </section>
 

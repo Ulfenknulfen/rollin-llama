@@ -22,13 +22,15 @@
 #include "synthdef.h"
 #include "persona_select.h"
 #include "midi_merge.h"
-#include "volume.h"
 #include "rl_hal.h"
 #include <string.h>
 
-static uint8_t *v;                 // RL_SYNTH_BYTES, 0xFF = original
+static uint8_t *saved;             // the settings record's RL_SYNTH_BYTES, 0xFF = original
+static uint8_t live[RL_SYNTH_BYTES];   // what the synths get; saved only on command 0B
+static uint8_t *v;                 // = live once initialised
 static int running = -1;
 static int restart = -1;
+static int save_req;
 
 static const uint8_t mt_addr[SYNTHDEF_MT_N] = { 0x00, 0x01, 0x02, 0x03, 0x16 };
 static const uint8_t mt_lo[SYNTHDEF_MT_N]   = { 0, 0, 0, 0, 0 };
@@ -53,7 +55,15 @@ static int block(int kind, int *n)
 }
 static int is_mt(int kind) { return kind == PSEL_KIND_MT32 || kind == PSEL_KIND_CM32L; }
 
-void synthdef_init(uint8_t *store) { v = store; running = -1; restart = -1; }
+void synthdef_init(uint8_t *store)
+{
+    saved = store;
+    memcpy(live, store, RL_SYNTH_BYTES);
+    v = live;
+    running = -1; restart = -1; save_req = 0;
+}
+
+int synthdef_dirty(void) { return v && memcmp(live, saved, RL_SYNTH_BYTES) != 0; }
 
 int synthdef_count(int kind) { int n; block(kind, &n); return v ? n : 0; }
 
@@ -64,7 +74,7 @@ int synthdef_get(int kind, int par)
     return v[o + par];
 }
 
-int synthdef_set(int kind, int par, int value, uint32_t now_ms)
+int synthdef_set(int kind, int par, int value)
 {
     int n, o = block(kind, &n);
     if (!v || o < 0 || par < 0 || par >= n) return 0;
@@ -75,7 +85,6 @@ int synthdef_set(int kind, int par, int value, uint32_t now_ms)
     }
     if (v[o + par] == w) return 0;
     v[o + par] = w;
-    vol_touch(now_ms);
     return 1;
 }
 
@@ -150,30 +159,33 @@ void synthdef_post(int src, const uint8_t *syx, uint16_t len)
 }
 
 // ---- the card-manager commands -------------------------------------------------------
-void synthdef_cmd(const uint8_t *s, uint16_t len, uint32_t now_ms)
+void synthdef_cmd(const uint8_t *s, uint16_t len)
 {
     int kind = len >= 7 ? s[5] : -1;
     if (s[4] == 0x08 && len == 10) {
         int par = s[6], set = s[7], val = s[8];
-        if (!synthdef_set(kind, par, set ? val : -1, now_ms) || kind != running) return;
+        if (!synthdef_set(kind, par, set ? val : -1) || kind != running) return;
         // the new value now; a GS reverb or chorus macro resets its block's
         // other parameters, so after one the whole set goes again
         if (set) emit(MIDI_SRC_USB, kind, (!is_mt(kind) && (par == 4 || par == 10)) ? -1 : par);
         else restart = kind;                           // the original: from a fresh start
     } else if (s[4] == 0x09 && len == 7) {
-        uint8_t r[8 + 2 * SYNTHDEF_GS_N];
+        uint8_t r[9 + 2 * SYNTHDEF_GS_N];
         int n = synthdef_count(kind), k = 0;
-        r[k++] = 0xF0; r[k++] = 0x7D; r[k++] = 'R'; r[k++] = 'L'; r[k++] = 0x09; r[k++] = (uint8_t)(kind & 0x7F); r[k++] = (uint8_t)n;
+        r[k++] = 0xF0; r[k++] = 0x7D; r[k++] = 'R'; r[k++] = 'L'; r[k++] = 0x09; r[k++] = (uint8_t)(kind & 0x7F);
+        r[k++] = (uint8_t)synthdef_dirty(); r[k++] = (uint8_t)n;
         for (int i = 0; i < n; i++) { int x = synthdef_get(kind, i); r[k++] = x >= 0; r[k++] = (uint8_t)(x >= 0 ? x : 0); }
         r[k++] = 0xF7;
         hal_midi_reply(r, (unsigned)k);
     } else if (s[4] == 0x0A && len == 7) {
-        int n, o = block(kind, &n), changed = 0;
+        int n, o = block(kind, &n);
         if (!v || o < 0) return;
-        for (int i = 0; i < n; i++) if (v[o + i] != SYNTHDEF_UNSET) { v[o + i] = SYNTHDEF_UNSET; changed = 1; }
-        if (changed) vol_touch(now_ms);
+        for (int i = 0; i < n; i++) v[o + i] = SYNTHDEF_UNSET;
         if (kind == running) restart = kind;           // the ROM's values: from a fresh start
+    } else if (s[4] == 0x0B && len == 6) {
+        if (synthdef_dirty()) { memcpy(saved, live, RL_SYNTH_BYTES); save_req = 1; }
     }
 }
 
 int synthdef_take_restart(void) { int k = restart; restart = -1; return k; }
+int synthdef_take_save(void) { int k = save_req; save_req = 0; return k; }

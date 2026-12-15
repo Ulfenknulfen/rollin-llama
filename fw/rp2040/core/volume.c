@@ -63,7 +63,6 @@ void an_push(void)
     bulk_write_halfword(RL_AN_HW, hw);
 }
 void vol_saved(void) { dirty = 0; }
-void vol_touch(uint32_t now_ms) { dirty = 1; t_change = now_ms; }
 
 int vol_save_due(uint32_t now_ms, uint32_t last_midi_ms, int audio_streaming)
 {

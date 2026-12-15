@@ -11,15 +11,18 @@
 // point and whatever the music sets afterwards still wins.
 //
 // Stored in the settings record (settings.h v3, RL_SYNTH_BYTES, 0xFF =
-// original) and saved by the volume's idle auto-save. The web flasher
-// edits them live over the card-manager SysEx (persona_select.h):
+// original). Edits change a copy in RAM, which the synths get at once;
+// the flash is written only by the save command, so trying values out
+// costs no flash writes. The web flasher edits them live over the
+// card-manager SysEx (persona_select.h):
 //   F0 7D 52 4C 08 <kind> <param> <set> <value> F7   set (set 1) or back
 //        to original (set 0); a running persona gets the value at once, or
 //        restarts for the original
-//   F0 7D 52 4C 09 <kind> F7    query -> F0 7D 52 4C 09 <kind> <n>
-//        { <set> <value> } x n F7
+//   F0 7D 52 4C 09 <kind> F7    query -> F0 7D 52 4C 09 <kind> <unsaved>
+//        <n> { <set> <value> } x n F7   (<unsaved> 1: RAM differs from flash)
 //   F0 7D 52 4C 0A <kind> F7    every parameter of that persona back to
 //        original; restarts it if it runs
+//   F0 7D 52 4C 0B F7           save: the RAM copy into the settings record
 // <kind> is the persona kind (persona_select.h PSEL_KIND_*); kinds
 // without parameters (BB_BTS, OPL3) answer with n = 0.
 // =============================================================================
@@ -32,17 +35,18 @@
 #define RL_SYNTH_BYTES  (2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N)   // 70
 #define SYNTHDEF_UNSET  0xFF
 
-void synthdef_init(uint8_t *store);          // RL_SYNTH_BYTES in the settings record
+void synthdef_init(uint8_t *store);          // RL_SYNTH_BYTES in the settings record (copied to RAM)
+int  synthdef_dirty(void);                   // the RAM copy differs from the record
 int  synthdef_count(int kind);               // parameters of a persona kind, 0 = none
 int  synthdef_get(int kind, int par);        // value, or -1 for original
-// set (value >= 0) or back to original (-1); clamps; marks the record dirty.
-// Returns 1 if it changed.
-int  synthdef_set(int kind, int par, int value, uint32_t now_ms);
+// set (value >= 0) or back to original (-1) in RAM; clamps. Returns 1 if it changed.
+int  synthdef_set(int kind, int par, int value);
 void synthdef_running(int kind);             // the persona now running, -1 none
 void synthdef_apply(int src);                // the running persona's values, queued on src
 // midi_merge SysEx post tap (midi_merge_set_sysex_post): a reset -> apply
 void synthdef_post(int src, const uint8_t *syx, uint16_t len);
-// card-manager commands 08..0A (len and F7 checked by the caller's frame)
-void synthdef_cmd(const uint8_t *syx, uint16_t len, uint32_t now_ms);
+// card-manager commands 08..0B (len and F7 checked by the caller's frame)
+void synthdef_cmd(const uint8_t *syx, uint16_t len);
 int  synthdef_take_restart(void);            // a kind to restart, or -1; clears
+int  synthdef_take_save(void);               // 1: the record changed, write it now; clears
 #endif

@@ -327,7 +327,7 @@ int main(void)
     // the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank
-    synthdef_init(settings.synth);      // edited live, saved with the volume's idle auto-save
+    synthdef_init(settings.synth);      // edited live in RAM, written only on the flasher's Save
     settings_compact();                  // log back to one slot: the erase runs here,
                                          // before core 1 (USB) starts
     rl_usb_flags = settings.flags;
@@ -423,7 +423,8 @@ int main(void)
                     save_due = 0;
                     save_persona(save_name);
                 }
-                if (vol_save_due(now, last_midi_ms, usb_audio_streaming)) {
+                if (synthdef_take_save() || vol_save_due(now, last_midi_ms, usb_audio_streaming)) {
+                    // the synth defaults: on the flasher's Save only (synthdef.h)
                     settings.volume = vol_get();
                     settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
                     if (settings_save(&settings) == 0) vol_saved();
