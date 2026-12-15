@@ -58,6 +58,7 @@ typedef struct {
 static midi_src_t srcs[MIDI_MERGE_SOURCES];
 static int rr;
 static midi_syx_filter_t syx_filter;
+static midi_syx_post_t syx_post;
 static int discarding;          // persona booting: parse (framing + SysEx
                                 // filter stay live) but deliver NOTHING
 static uint32_t bytes_in;       // activity counter (midi_merge_bytes_in)
@@ -94,11 +95,17 @@ void midi_merge_init(void)
     }
     rr = 0;
     syx_filter = 0;
+    syx_post = 0;
 }
 
 void midi_merge_set_sysex_filter(midi_syx_filter_t fn)
 {
     syx_filter = fn;
+}
+
+void midi_merge_set_sysex_post(midi_syx_post_t fn)
+{
+    syx_post = fn;
 }
 
 static void q_push_unit(midi_src_t *s, const uint8_t *b, uint16_t n)
@@ -147,8 +154,10 @@ void midi_merge_byte(int src, uint8_t b)
                 s->syx[s->syx_len++] = b;
                 if (syx_housekeeping(s->syx, s->syx_len))
                     syx_ignored++;
-                else if (!(syx_filter && syx_filter(s->syx, s->syx_len)))
+                else if (!(syx_filter && syx_filter(s->syx, s->syx_len))) {
                     q_push_unit(s, s->syx, s->syx_len);
+                    if (syx_post) syx_post(src, s->syx, s->syx_len);
+                }
             }
             s->in_syx = 0; s->syx_drop = 0; s->syx_len = 0;
             return;
@@ -314,6 +323,12 @@ int midi_merge_poll(void)
         return 1;
     }
     return 0;
+}
+
+void midi_merge_inject(int src, const uint8_t *b, uint16_t n)
+{
+    if (src >= 0 && src < MIDI_MERGE_SOURCES && n)
+        q_push_unit(&srcs[src], b, n);
 }
 
 uint32_t midi_merge_dropped(int src)

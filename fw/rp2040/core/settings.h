@@ -24,7 +24,7 @@
 //
 // Record (little-endian, at the start of a slot, the rest of the slot 0xFF):
 //   0   u32  magic "RLST"
-//   4   u32  version (RL_SETTINGS_VERSION, 2; version 1 is still read)
+//   4   u32  version (RL_SETTINGS_VERSION, 3; versions 1 and 2 are still read)
 //   8   u32  flags   bit0 USB vendor (capture) interface enabled
 //                    bit1 USB audio-class interface enabled
 //                    bit3 vintage output stage on, MT-32/CM-32L (design/analog-stage.md)
@@ -33,22 +33,29 @@
 //   20  u8   volume  DAC volume 0..127 (127 = 0 dB)  [v2]
 //   21  u8   pad (0)                                                          [v2]
 //   22  u16  crc16 (CCITT-FALSE over bytes 0..21)                             [v2]
+//   22  u8   synth[RL_SYNTH_BYTES]  the synths' defaults (synthdef.h),
+//            0xFF = the ROM's value                                           [v3]
+//   92  u16  crc16 (CCITT-FALSE over bytes 0..91)                             [v3]
 // A version-1 record (22 bytes: crc over 0..19 at offset 20, no volume) is
-// still accepted and reads as volume 127, so a card upgrades in place.
+// still accepted and reads as volume 127, a version-2 record reads with
+// every synth parameter original, so a card upgrades in place.
 // Anything else (blank sector, bad magic/crc) = defaults.
 //
 // The web flasher reads the whole sector and takes the newest valid record
 // (docs/settings.js decodeSettingsSector), and saves by erasing the sector
-// and writing version 2 in slot 0, which compacts the log; the firmware
+// and writing version 3 in slot 0 (the synth bytes it read kept), which
+// compacts the log; the firmware
 // writes on persona changes and by the volume idle auto-save (volume.h).
 // =============================================================================
 #ifndef SETTINGS_H
 #define SETTINGS_H
 #include <stdint.h>
+#include "synthdef.h"
 
 #define RL_SETTINGS_MAGIC    0x54534C52u   /* "RLST" */
-#define RL_SETTINGS_VERSION  2u
-#define RL_SETTINGS_REC_LEN  24          /* v2 record bytes incl. crc */
+#define RL_SETTINGS_VERSION  3u
+#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v3 record bytes incl. crc: 94 */
+#define RL_SETTINGS_V2_LEN   24
 #define RL_SETTINGS_V1_LEN   22
 #define RL_SETTINGS_SLOT_LEN 256         /* one flash page */
 #define RL_SETTINGS_SLOTS    16          /* 4 KB sector */
@@ -65,6 +72,7 @@ typedef struct {
     uint32_t flags;
     char     last_persona[8];    // NUL-terminated within 8
     uint8_t  volume;             // 0..127, default RL_VOL_DEFAULT (127)
+    uint8_t  synth[RL_SYNTH_BYTES];   // synthdef.h, 0xFF = original
 } rl_settings_t;
 
 void settings_load(rl_settings_t *s);        // newest valid slot, or defaults
@@ -75,6 +83,6 @@ int  settings_service(int busy);             // main loop: erase + write a pendi
                                              // unless busy; 1 written, 0 nothing, -1 failed
 int  settings_pending(void);                 // a record waits for settings_service
 int  settings_encode(const rl_settings_t *s, uint8_t *rec);     // RL_SETTINGS_REC_LEN bytes; for tests/tools
-int  settings_decode(const uint8_t *rec, rl_settings_t *s);     // v2 or v1 record; 0 ok, -1 invalid
+int  settings_decode(const uint8_t *rec, rl_settings_t *s);     // v3, v2 or v1 record; 0 ok, -1 invalid
 
 #endif

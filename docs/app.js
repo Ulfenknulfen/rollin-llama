@@ -224,6 +224,7 @@ $('btn-connect').addEventListener('click', async () => {
     $('roms').classList.remove('hidden');
     $('settings').classList.remove('hidden');
     $('persona').classList.add('hidden');     // live controls: MIDI mode only
+    $('synth').classList.add('hidden');
     $('volume').classList.add('hidden');
     $('stage').classList.add('hidden');
     // Read again when the board is back in MIDI mode: the firmware flashed
@@ -463,7 +464,7 @@ $('btn-save-settings').addEventListener('click', async () => {
     // Re-read first: the record may have changed since connect (it never
     // does while in BOOTSEL, but the name must be the board's, not ours).
     const cur = await readSettingsSector();
-    const rec = encodeSettings({ flags, lastPersona: cur.lastPersona, volume: cur.volume });
+    const rec = encodeSettings({ flags, lastPersona: cur.lastPersona, volume: cur.volume, synth: cur.synth });
     const page = new Uint8Array(PAGE).fill(0xff);
     page.set(rec);
     await picoboot.erase(FLASH_BASE + SETTINGS_OFF, SECTOR);
@@ -517,6 +518,7 @@ for (const p of SWITCH_PERSONAS) {
 
 function showPersonaSection() {
   $('persona').classList.toggle('hidden', !personaSupported || !!picoboot);
+  showSynthSection();
 }
 
 function showPersona() {
@@ -581,6 +583,143 @@ async function selectPersona(id) {
   }
 }
 
+// ---- synth defaults (live, MIDI mode) -----------------------------------------
+// The user's starting values per synth (fw/rp2040/core/synthdef.h): SysEx
+// 08 <kind> <param> <set> <value> sets one (set 0 = back to the ROM's
+// value; the board restarts the persona if it runs), 09 <kind> reads them
+// (reply 09 <kind> <n> {<set> <value>} x n), 0A <kind> sets all of a
+// persona back. <kind> is the firmware's persona kind. The section shows
+// once the board has answered a 09 query.
+const SYNTH_SYX = (k, i, set, v) => [0xF0, 0x7D, 0x52, 0x4C, 0x08, k, i, set ? 1 : 0, v & 0x7F, 0xF7];
+const SYNTH_QUERY = k => [0xF0, 0x7D, 0x52, 0x4C, 0x09, k, 0xF7];
+const SYNTH_RESTORE = k => [0xF0, 0x7D, 0x52, 0x4C, 0x0A, k, 0xF7];
+const sgn = x => (x > 0 ? '+' : '') + x;
+const MT_PARAMS = [
+  { h: 'System' },
+  { i: 0, label: 'Master tune', min: 0, max: 127, start: 74, fmt: v => (432.1 + v * 25.5 / 127).toFixed(1) + ' Hz' },
+  { i: 4, label: 'Master volume', min: 0, max: 100, start: 100 },
+  { h: 'Reverb' },
+  { i: 1, label: 'Reverb mode', options: ['Room', 'Hall', 'Plate', 'Tap delay'], start: 0 },
+  { i: 2, label: 'Reverb time', min: 0, max: 7, start: 5, fmt: v => String(v + 1) },
+  { i: 3, label: 'Reverb level', min: 0, max: 7, start: 3 },
+];
+const GS_PARAMS = [
+  { h: 'System' },
+  { i: 0, label: 'Master tune', min: 0, max: 127, start: 64, fmt: v => sgn(v - 64) + ' cent', gs2k: false },
+  { i: 1, label: 'Master volume', min: 0, max: 127, start: 127 },
+  { i: 2, label: 'Transpose', min: 0x28, max: 0x58, start: 0x40, fmt: v => sgn(v - 64) + ' st', gs2k: false },
+  { i: 3, label: 'Master pan', min: 1, max: 127, start: 64, fmt: v => v === 64 ? 'centre' : (v < 64 ? 'L' + (64 - v) : 'R' + (v - 64)), gs2k: false },
+  { h: 'Reverb' },
+  { i: 4, label: 'Reverb type', options: ['Room 1', 'Room 2', 'Room 3', 'Hall 1', 'Hall 2', 'Plate', 'Delay', 'Panning delay'], start: 4 },
+  { i: 5, label: 'Character', min: 0, max: 7, start: 4 },
+  { i: 6, label: 'Pre-LPF', min: 0, max: 7, start: 0 },
+  { i: 7, label: 'Level', min: 0, max: 127, start: 64 },
+  { i: 8, label: 'Time', min: 0, max: 127, start: 64 },
+  { i: 9, label: 'Delay feedback', min: 0, max: 127, start: 0 },
+  { i: 18, label: 'Send, all parts', min: 0, max: 127, start: 40 },
+  { h: 'Chorus' },
+  { i: 10, label: 'Chorus type', options: ['Chorus 1', 'Chorus 2', 'Chorus 3', 'Chorus 4', 'Feedback chorus', 'Flanger', 'Short delay', 'Short delay (FB)'], start: 2 },
+  { i: 11, label: 'Pre-LPF', min: 0, max: 7, start: 0 },
+  { i: 12, label: 'Level', min: 0, max: 127, start: 64 },
+  { i: 13, label: 'Feedback', min: 0, max: 127, start: 8 },
+  { i: 14, label: 'Delay', min: 0, max: 127, start: 80 },
+  { i: 15, label: 'Rate', min: 0, max: 127, start: 3 },
+  { i: 16, label: 'Depth', min: 0, max: 127, start: 19 },
+  { i: 17, label: 'Send to reverb', min: 0, max: 127, start: 0 },
+  { i: 19, label: 'Send, all parts', min: 0, max: 127, start: 0 },
+];
+// firmware persona kinds (persona_select.h PSEL_KIND_*)
+const SYNTHS = [
+  { kind: 1, id: 'mt32',    label: 'MT-32',      params: MT_PARAMS },
+  { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: MT_PARAMS },
+  { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: GS_PARAMS },
+  { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: GS_PARAMS },
+  { kind: 4, id: 'gs2k',    label: 'GS2K',       params: GS_PARAMS.filter(p => p.gs2k !== false) },
+];
+let synthSupported = false;
+let synthTab = SYNTHS[0];
+let synthVals = null;               // [{ set, value }] of synthTab, from the board
+
+function showSynthSection() {
+  $('synth').classList.toggle('hidden', !synthSupported || !personaSupported || !!picoboot);
+}
+
+for (const s of SYNTHS) {
+  const b = document.createElement('button');
+  b.textContent = s.label;
+  b.addEventListener('click', () => { synthTab = s; synthVals = null; setStatus('synth-status', ''); renderSynth(); querySynth(); });
+  $('synth-tabs').append(b);
+}
+
+async function synthSend(msg) {
+  const out = await midiOut('synth-status');
+  if (!out) {
+    setStatus('synth-status', `No "${MIDI_NAME}" MIDI device found. The board must be in normal (MIDI) mode.`, 'err');
+    return null;
+  }
+  out.send(msg);
+  return out;
+}
+async function querySynth() { try { await synthSend(SYNTH_QUERY(synthTab.kind)); } catch (e) { /* no MIDI */ } }
+
+const synthRunning = () => personaKnown && persona.state === PSTATE_RUNNING &&
+  buttonId(persona.id).toLowerCase() === synthTab.id.toLowerCase();
+
+function renderSynth() {
+  for (const b of $('synth-tabs').children) b.classList.toggle('active', b.textContent === synthTab.label);
+  const box = $('synth-params');
+  box.textContent = '';
+  $('btn-synth-restore').disabled = !synthVals;
+  for (const p of synthTab.params) {
+    if (p.h) { const h = document.createElement('h3'); h.textContent = p.h; box.append(h); continue; }
+    const cur = synthVals?.[p.i];
+    const set = !!cur?.set;
+    const lab = document.createElement('label'); lab.textContent = p.label;
+    let ctl;
+    if (p.options) {
+      ctl = document.createElement('select');
+      p.options.forEach((o, k) => { const op = document.createElement('option'); op.value = k; op.textContent = o; ctl.append(op); });
+    } else {
+      ctl = document.createElement('input'); ctl.type = 'range'; ctl.min = p.min; ctl.max = p.max; ctl.step = 1;
+    }
+    ctl.value = set ? cur.value : p.start;
+    ctl.disabled = !synthVals;
+    const val = document.createElement('span'); val.className = 'val' + (set ? ' set' : '');
+    const text = v => p.options ? 'set' : (p.fmt ? p.fmt(+v) : String(v));
+    val.textContent = set ? text(ctl.value) : 'Original';
+    const rst = document.createElement('button'); rst.textContent = '↺'; rst.title = 'Back to the original value';
+    rst.className = set ? '' : 'off';
+    ctl.addEventListener('input', () => { val.textContent = text(ctl.value); val.className = 'val set'; });
+    ctl.addEventListener('change', async () => {
+      synthVals[p.i] = { set: 1, value: +ctl.value };
+      rst.className = ''; val.className = 'val set'; val.textContent = text(ctl.value);
+      try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+    });
+    rst.addEventListener('click', async () => {
+      const restart = synthRunning();
+      synthVals[p.i] = { set: 0, value: 0 };
+      renderSynth();
+      try {
+        await synthSend(SYNTH_SYX(synthTab.kind, p.i, 0, 0));
+        setStatus('synth-status', restart ? `${synthTab.label} restarts with the original value…` : '', 'ok');
+      } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+    });
+    box.append(lab, ctl, val, rst);
+  }
+}
+
+$('btn-synth-restore').addEventListener('click', async () => {
+  const restart = synthRunning();
+  try {
+    await synthSend(SYNTH_RESTORE(synthTab.kind));
+    synthVals = synthVals.map(() => ({ set: 0, value: 0 }));
+    renderSynth();
+    setStatus('synth-status', restart ? `${synthTab.label}: every parameter original; it restarts…`
+                                      : `${synthTab.label}: every parameter original.`, 'ok');
+  } catch (e) { setStatus('synth-status', 'MIDI access failed: ' + e.message, 'err'); }
+});
+renderSynth();
+
 // ---- volume (live, MIDI mode) ----------------------------------------------
 // 128 steps of 0.5 dB, 127 = 0 dB, 0 = mute; the board persists the last
 // value itself (idle auto-save), so nothing is written from here. The
@@ -629,6 +768,23 @@ function onMidiMessage(e) {
     showPersona();
     personaSupported = true;
     showPersonaSection();
+    // the synth defaults: the running synth's tab, read from the board
+    const s = SYNTHS.find(x => x.id.toLowerCase() === buttonId(persona.id).toLowerCase());
+    if (!synthSupported || (s && s !== synthTab && persona.state === PSTATE_RUNNING)) {
+      if (s) { synthTab = s; synthVals = null; renderSynth(); }
+      querySynth();
+    }
+  }
+  if (d.length >= 8 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
+      d[3] === 0x4C && d[4] === 0x09 && d[d.length - 1] === 0xF7 && d.length === 8 + 2 * d[6]) {
+    const s = SYNTHS.find(x => x.kind === d[5]);
+    synthSupported = true;
+    showSynthSection();
+    if (s === synthTab) {
+      synthVals = [];
+      for (let i = 0; i < d[6]; i++) synthVals[i] = { set: d[7 + 2 * i], value: d[8 + 2 * i] };
+      renderSynth();
+    }
   }
 }
 // Ask the board for its level, stage and persona; silent when it is not in

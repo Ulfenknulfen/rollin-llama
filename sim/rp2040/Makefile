@@ -29,14 +29,14 @@ SC55MK1_SV := $(SC55_RTL)/h8532_cpu.sv $(HDL)/h8532/h8532_core.sv \
            $(COMMON_SV) $(CARD)/rl_top_sc55mk1.sv tb_rl_fw.sv
 
 C_SRCS := $(abspath hal_sim.c fw_tests.c \
-          $(FW)/bulk_push.c $(FW)/midi_pump.c $(FW)/midi_merge.c $(FW)/telemetry.c $(FW)/link_rx.c $(FW)/settings.c $(FW)/volume.c \
+          $(FW)/bulk_push.c $(FW)/midi_pump.c $(FW)/midi_merge.c $(FW)/telemetry.c $(FW)/link_rx.c $(FW)/settings.c $(FW)/volume.c $(FW)/synthdef.c \
           $(FW)/fpga_config.c $(FW)/persona.c $(FW)/flash_layout.c \
           $(FW)/persona_select.c)
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
-run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
 	cc -Wall -o obj_unit_vol unit_vol.c $(FW)/volume.c && ./obj_unit_vol
@@ -67,11 +67,15 @@ unitopl3:
 unitopl3dmx:
 	cc -Wall -o obj_unit_opl3dmx unit_opl3dmx.c $(FW)/opl3_dmx.c $(FW)/fw_check.c -lm -lz && ./obj_unit_opl3dmx
 
+# The synths' user defaults: messages, resets, the card-manager commands.
+unitsynthdef:
+	cc -Wall -o obj_unit_sd unit_synthdef.c $(FW)/synthdef.c && ./obj_unit_sd
+
 unitstatus:
 	cc -Wall -o obj_unit_st unit_status.c $(FW)/status.c && ./obj_unit_st
 
 unitpsel:
-	cc -Wall -o obj_unit_ps unit_psel.c $(FW)/persona_select.c $(FW)/flash_layout.c $(FW)/volume.c && ./obj_unit_ps
+	cc -Wall -o obj_unit_ps unit_psel.c $(FW)/persona_select.c $(FW)/flash_layout.c $(FW)/volume.c $(FW)/synthdef.c && ./obj_unit_ps
 
 manifest: obj_fw/Vtb data
 	./obj_fw/Vtb +test=6
@@ -114,4 +118,4 @@ $(SC55MK1_DATA):
 	ln -sf ../sc55mk1top/$@ $@
 
 clean:
-	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw obj_unit_opl3 obj_unit_opl3dmx obj_settings_img $(SC55MK1_DATA)
+	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw obj_unit_opl3 obj_unit_opl3dmx obj_unit_sd obj_settings_img $(SC55MK1_DATA)

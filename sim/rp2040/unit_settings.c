@@ -40,6 +40,7 @@ static void erase_sector(void) { memset(SEC, 0xFF, 4096); }
 static void set_rec(rl_settings_t *s, const char *name, uint32_t flags, uint8_t vol)
 {
     memset(s, 0, sizeof *s);
+    memset(s->synth, 0xFF, sizeof s->synth);
     strcpy(s->last_persona, name); s->flags = flags; s->volume = vol;
 }
 static int slot_is_empty(int i)
@@ -55,7 +56,8 @@ static int slots_used(void)
 }
 static int same(const rl_settings_t *a, const rl_settings_t *b)
 {
-    return a->flags == b->flags && a->volume == b->volume && strcmp(a->last_persona, b->last_persona) == 0;
+    return a->flags == b->flags && a->volume == b->volume && strcmp(a->last_persona, b->last_persona) == 0
+        && memcmp(a->synth, b->synth, RL_SYNTH_BYTES) == 0;
 }
 
 // Sector images for the web flasher's decoder: <dir>/<name>.bin is the
@@ -200,9 +202,9 @@ static void log_tests(void)
         set_rec(&s, "mt32", RL_SET_USB_AUDIO, RL_VOL_DEFAULT);
         CHECK(same(&s, &t), "v1 in slot 0: read as volume 127");
         programs = 0;
-        CHECK(settings_save(&t) == 0 && programs == 1 && !slot_is_empty(1), "v1 in slot 0: an unchanged save still writes v2 to slot 1");
+        CHECK(settings_save(&t) == 0 && programs == 1 && !slot_is_empty(1), "v1 in slot 0: an unchanged save still writes v3 to slot 1");
         settings_load(&t);
-        CHECK(same(&s, &t) && SLOT(1)[4] == 2, "v1 in slot 0: slot 1 is v2");
+        CHECK(same(&s, &t) && SLOT(1)[4] == 3, "v1 in slot 0: slot 1 is v3");
     }
     erase_sector();
     dump("blank");
@@ -225,7 +227,30 @@ int main(int argc, char **argv)
     CHECK(t.flags == RL_SETTINGS_DEFAULT_FLAGS && t.last_persona[0] == 0, "bad crc -> defaults");
     uint8_t r[RL_SETTINGS_REC_LEN]; settings_encode(&s, r);
     CHECK(r[0] == 'R' && r[1] == 'L' && r[2] == 'S' && r[3] == 'T', "magic bytes");
-    CHECK(r[4] == 2 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v2 layout: version 2, volume at 20, pad 0");
+    CHECK(r[4] == 3 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v3 layout: version 3, volume at 20, pad 0");
+    CHECK(r[22] == 0xFF && r[21 + RL_SYNTH_BYTES] == 0xFF, "v3 layout: the synth bytes at 22, original = 0xFF");
+
+    // the synth defaults round trip
+    s.synth[0] = 5; s.synth[RL_SYNTH_BYTES - 1] = 127;
+    CHECK(settings_save(&s) == 0, "save synth defaults");
+    settings_load(&t);
+    CHECK(same(&s, &t), "synth defaults round trip");
+    s.synth[0] = s.synth[RL_SYNTH_BYTES - 1] = 0xFF;
+    CHECK(settings_save(&s) == 0, "synth defaults back to original");
+    // a version-2 record (24 bytes, crc over 0..21) reads with every synth parameter original
+    {
+        uint8_t v2[RL_SETTINGS_V2_LEN];
+        memset(v2, 0, sizeof v2);
+        memcpy(v2, "RLST", 4); v2[4] = 2; v2[8] = RL_SET_USB_AUDIO; memcpy(v2 + 12, "gs2k", 4); v2[20] = 90;
+        uint16_t c = 0xFFFF;
+        for (int i = 0; i < 22; i++) c = link_crc16(c, v2[i]);
+        v2[22] = (uint8_t)c; v2[23] = (uint8_t)(c >> 8);
+        uint8_t slot[RL_SETTINGS_REC_LEN]; memset(slot, 0xFF, sizeof slot); memcpy(slot, v2, sizeof v2);
+        rl_settings_t u; memset(u.synth, 0, RL_SYNTH_BYTES);
+        CHECK(settings_decode(slot, &u) == 0 && u.volume == 90 && strcmp(u.last_persona, "gs2k") == 0, "v2 record decodes");
+        int all = 1; for (int i = 0; i < RL_SYNTH_BYTES; i++) all &= u.synth[i] == 0xFF;
+        CHECK(all, "v2 record: every synth parameter original");
+    }
 
     // volume round trip + clamp
     s.volume = 100;

@@ -27,6 +27,7 @@
 #include "flash_layout.h"
 #include "rl_hal.h"
 #include "volume.h"
+#include "synthdef.h"
 
 // Keep in step with status.h's STATUS_PERSONA_*: the LED table is keyed on
 // these same numbers.
@@ -264,6 +265,11 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
     // (persona_select.h). The web flasher's persona section reads it.
     if (syx[4] == 0x07 && len == 6 && syx[5] == 0xF7) {
         send_state();
+        return 1;
+    }
+    // 0x08..0x0A: the synths' defaults (synthdef.h)
+    if (syx[4] >= 0x08 && syx[4] <= 0x0A && syx[len - 1] == 0xF7) {
+        synthdef_cmd(syx, len, hal_millis());
         return 1;
     }
     if (syx[4] == 0x01 && len >= 7 && len <= 14 && syx[len - 1] == 0xF7) {

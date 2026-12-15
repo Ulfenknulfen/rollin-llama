@@ -22,6 +22,14 @@ uint32_t midi_merge_dropped(int src);
 // NOT forwarded to the card). Cleared by midi_merge_init().
 typedef int (*midi_syx_filter_t)(const uint8_t *syx, uint16_t len);
 void     midi_merge_set_sysex_filter(midi_syx_filter_t fn);
+// Optional SysEx post tap: called with every SysEx unit that WAS queued for
+// the card, right after it (synthdef.c: a reset, then its own settings).
+// midi_merge_inject from inside it lands directly behind the unit.
+typedef void (*midi_syx_post_t)(int src, const uint8_t *syx, uint16_t len);
+void     midi_merge_set_sysex_post(midi_syx_post_t fn);
+// Queue one complete unit (status + data, or F0..F7) on a source's queue,
+// as if it had come in there: paced, sunk and dropped like the rest.
+void     midi_merge_inject(int src, const uint8_t *b, uint16_t n);
 // >0: drain at most one byte per this many us toward the FPGA (matches the
 // FPGA pacing FIFO's own 322 us drain so long SysEx cannot overflow it);
 // 0 = legacy whole-unit-per-poll (default; sim harness and unit tests).

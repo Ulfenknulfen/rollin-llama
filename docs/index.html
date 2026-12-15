@@ -96,6 +96,22 @@
   #persona-buttons button.active {
     background: var(--btn); color: #1a1608; border-color: var(--btn); font-weight: 600;
   }
+  #synth-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+  #synth-tabs button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line); font-weight: 500;
+  }
+  #synth-tabs button.active { background: var(--btn); color: #1a1608; border-color: var(--btn); font-weight: 600; }
+  #synth-params { display: grid; grid-template-columns: max-content 1fr 6.5rem 1.8rem; column-gap: .8rem;
+                  row-gap: .35rem; align-items: center; margin-top: .9rem; }
+  #synth-params h3 { grid-column: 1 / -1; margin: .7rem 0 0; font-size: .9rem; color: var(--dim); font-weight: 600; }
+  #synth-params input[type=range] { width: 100%; accent-color: var(--accent); }
+  #synth-params select { width: 100%; }
+  #synth-params .val { font-family: ui-monospace, monospace; font-size: .82rem; color: var(--dim); text-align: right; }
+  #synth-params .val.set { color: var(--text); }
+  #synth-params button { padding: .1rem .35rem; font-weight: 500; background: var(--panel2); color: var(--text);
+                         border: 1px solid var(--line); }
+  #synth-params button.off { visibility: hidden; }
+  #synth p { margin: .9rem 0 0; }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
   #volume .val { font-family: ui-monospace, monospace; font-size: .82rem;
@@ -260,6 +276,24 @@
       stored: the OPL3 always starts with the Windows instruments. A long press
       (1 s) on the board's button switches it too.</span></label>
     <div class="status" id="persona-status"></div>
+  </section>
+
+  <section id="synth" class="hidden">
+    <h2>Synth defaults</h2>
+    <p class="tag">
+      The starting values of each synth, for the parameters the originals
+      take over MIDI. The board sends them after the persona starts and again
+      after every reset a game or MIDI file sends (GS Reset, GM System On, an
+      MT-32 reset); anything the music sets afterwards still wins. "Original"
+      leaves the synth's own value. Changes apply live while the persona runs
+      and are stored on the board a few seconds later. ↺ and "Restore
+      defaults" set parameters back to original and restart the persona if it
+      is running.
+    </p>
+    <div id="synth-tabs"></div>
+    <div id="synth-params"></div>
+    <p><button id="btn-synth-restore" disabled>Restore defaults</button></p>
+    <div class="status" id="synth-status"></div>
   </section>
 
   <section id="volume">

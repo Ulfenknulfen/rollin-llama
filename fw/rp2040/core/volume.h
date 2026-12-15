@@ -37,6 +37,7 @@ uint8_t vol_get(void);
 void    vol_push(void);                           // bulk write of the current value (persona boot, after DONE)
 int     vol_dirty(void);                          // 1 = unsaved change pending
 void    vol_saved(void);                          // caller wrote the record: clear dirty
+void    vol_touch(uint32_t now_ms);               // another part of the record changed (synthdef.h): same idle auto-save
 // Idle auto-save decision (pure; see the header comment). Returns 1 when the
 // caller should write the settings record NOW (dirty is left set until
 // vol_saved(); a save that fails simply retries next pass).

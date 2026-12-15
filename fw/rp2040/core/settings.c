@@ -28,8 +28,9 @@ int settings_encode(const rl_settings_t *s, uint8_t *r)
     strncpy((char *)(r + 12), s->last_persona, 8);
     r[20] = s->volume > RL_VOL_MAX ? RL_VOL_MAX : s->volume;
     r[21] = 0;
-    uint16_t c = rec_crc(r, 22);
-    r[22] = (uint8_t)c; r[23] = (uint8_t)(c >> 8);
+    memcpy(r + 22, s->synth, RL_SYNTH_BYTES);
+    uint16_t c = rec_crc(r, 22 + RL_SYNTH_BYTES);
+    r[22 + RL_SYNTH_BYTES] = (uint8_t)c; r[23 + RL_SYNTH_BYTES] = (uint8_t)(c >> 8);
     return REC_LEN;
 }
 
@@ -38,12 +39,18 @@ int settings_decode(const uint8_t *r, rl_settings_t *s)
     uint32_t m = 0, v = 0, f = 0;
     for (int i = 3; i >= 0; i--) { m = (m << 8) | r[i]; v = (v << 8) | r[4+i]; f = (f << 8) | r[8+i]; }
     if (m != RL_SETTINGS_MAGIC) return -1;
+    memset(s->synth, SYNTHDEF_UNSET, RL_SYNTH_BYTES);   // v1, v2: every synth parameter original
     if (v == 1) {                                   // pre-volume record
         if ((uint16_t)(r[20] | (r[21] << 8)) != rec_crc(r, 20)) return -1;
         s->volume = RL_VOL_DEFAULT;
-    } else if (v == RL_SETTINGS_VERSION) {
+    } else if (v == 2) {
         if ((uint16_t)(r[22] | (r[23] << 8)) != rec_crc(r, 22)) return -1;
         s->volume = r[20] > RL_VOL_MAX ? RL_VOL_MAX : r[20];
+    } else if (v == RL_SETTINGS_VERSION) {
+        int k = 22 + RL_SYNTH_BYTES;
+        if ((uint16_t)(r[k] | (r[k + 1] << 8)) != rec_crc(r, k)) return -1;
+        s->volume = r[20] > RL_VOL_MAX ? RL_VOL_MAX : r[20];
+        memcpy(s->synth, r + 22, RL_SYNTH_BYTES);
     } else
         return -1;
     s->flags = f;
@@ -98,6 +105,7 @@ void settings_load(rl_settings_t *s)
         s->flags = RL_SETTINGS_DEFAULT_FLAGS;
         s->last_persona[0] = 0;
         s->volume = RL_VOL_DEFAULT;
+        memset(s->synth, SYNTHDEF_UNSET, RL_SYNTH_BYTES);
     }
 }
 

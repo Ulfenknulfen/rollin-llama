@@ -34,6 +34,12 @@ static void expect(const char *name, const uint8_t *want, int n)
     midi_merge_init();
 }
 static void drain(void) { while (midi_merge_poll()) ; }
+static void test_post(int src, const uint8_t *syx, uint16_t len)
+{
+    (void)syx; (void)len;
+    const uint8_t cc[] = {0xB0, 91, 10};
+    midi_merge_inject(src, cc, sizeof cc);
+}
 
 // filter for test 8: consume the RL subspace (F0 7D 'R' 'L' ...), record len
 static int filtered_len;
@@ -167,6 +173,20 @@ int main(void)
         if (activity != 1) { printf("FAIL housekeeping-activity pulses=%d\n", activity); failures++; }
         if (midi_merge_syx_ignored() != 2) { printf("FAIL housekeeping-count=%u\n", (unsigned)midi_merge_syx_ignored()); failures++; }
         expect("housekeeping-sysex-swallowed", gm, sizeof gm);
+    }
+
+    // post tap: a unit injected from it lands right behind the SysEx it saw,
+    // ahead of what the same source sends next
+    {
+        midi_merge_init(); outn = 0;
+        midi_merge_set_sysex_post(test_post);
+        const uint8_t gm[] = {0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7};
+        for (unsigned i = 0; i < sizeof gm; i++) midi_merge_byte(MIDI_SRC_JACK, gm[i]);
+        midi_merge_byte(MIDI_SRC_JACK, 0x90); midi_merge_byte(MIDI_SRC_JACK, 60); midi_merge_byte(MIDI_SRC_JACK, 100);
+        drain();
+        const uint8_t want[] = {0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7, 0xB0, 91, 10, 0x90, 60, 100};
+        expect("post-tap-inject-order", want, sizeof want);
+        midi_merge_set_sysex_post(0);
     }
 
     if (failures) { printf("*** MIDI-MERGE-UNIT FAIL (%d) ***\n", failures); return 1; }

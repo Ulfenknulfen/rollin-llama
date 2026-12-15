@@ -27,6 +27,7 @@
 #include "../core/synth_ctl.h"
 #include "../core/opl3_ctl.h"
 #include "../core/opl3_dmx.h"
+#include "../core/synthdef.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -224,6 +225,7 @@ static void boot_current(void)
 {
     int idx = psel_current();
     midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
+    synthdef_running(-1);
     status_persona_starting(led_kind(idx));
     psel_report(idx, PSEL_STATE_STARTING);
     usb_audio_pause(1);                    // UAC2: zeros until the new persona is up
@@ -269,6 +271,11 @@ static void boot_current(void)
             uint8_t fmt = rl_manifest_persona(idx)->telem_fmt;
             usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 48000 : 32000);
             usb_audio_pause(0);            // new ratio in place, ring flushed
+        }
+        // the user's synth defaults (synthdef.h), behind the boot's own setup
+        if (synth_ok) {
+            synthdef_running(psel_kind(idx));
+            synthdef_apply(MIDI_SRC_USB);
         }
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
     } else {
@@ -320,6 +327,7 @@ int main(void)
     // the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank
+    synthdef_init(settings.synth);      // edited live, saved with the volume's idle auto-save
     settings_compact();                  // log back to one slot: the erase runs here,
                                          // before core 1 (USB) starts
     rl_usb_flags = settings.flags;
@@ -366,6 +374,7 @@ int main(void)
     // With no manifest the select
     // op finds no name and the volume ops have nothing to push: harmless.
     midi_merge_set_sysex_filter(psel_sysex_filter);
+    midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
     if (manifest_ok && psel_init() > 0) {
         have_card = 1;
         persona_set_confirmed_hook(save_persona_confirmed);
@@ -471,6 +480,10 @@ int main(void)
                 want = (req == running) ? -1 : psel_set(req);
                 if (want >= 0 && req_dmx == 1)
                     psel_set_dmx(1);       // OPL3_DMX: boot the OPL3 with DMXOPL
+            }
+            {   // a synth default back to the ROM's value: the persona from a fresh start
+                int rk = synthdef_take_restart();
+                if (want < 0 && rk >= 0 && running >= 0 && psel_kind(running) == rk) want = running;
             }
             if (want >= 0)
                 boot_current();

@@ -47,6 +47,7 @@ part of the release.
 - [Getting started](#getting-started)
   - [Windows: one-time driver setup](#windows-one-time-driver-setup)
 - [Using the board](#using-the-board)
+  - [Synth defaults](#synth-defaults)
 - [DOS utility: ROLLIN.COM](#dos-utility-rollincom)
 - [MIDI mode files](#midi-mode-files)
 - [Releases](#releases)
@@ -99,7 +100,10 @@ Use the **[web flasher](https://eivindbohler.github.io/rollin-llama/)**
    in normal MIDI mode) switches on a model of the original units' output
    circuit, one switch for the MT-32/CM-32L and one for the SC-55s (GS2K
    has none); see the [FAQ](#faq). The board remembers each choice.
-6. Optional: the *Settings* section (shown while the board is in BOOTSEL
+6. Optional: the *Synth defaults* section (shown while the board is in
+   normal MIDI mode) sets the starting values of the MT-32, CM-32L, SC-55s
+   and GS2K; see [Synth defaults](#synth-defaults).
+7. Optional: the *Settings* section (shown while the board is in BOOTSEL
    mode) switches the board's extra USB interfaces (audio capture stream,
    USB audio) on; both are off until you enable them. Your computer sees
    each one as its own device, so it may ask for permission once per
@@ -149,6 +153,29 @@ a switch the same way: a long press (1 s) on the button while OPL3 runs, the
 switch in the web flasher, `ROLLIN /D1` and `/D0`, or the two DMXOPL files.
 It switches live, without restarting the persona, and is not stored either:
 the OPL3 always starts with the Windows instruments.
+
+### Synth defaults
+
+The web flasher's *Synth defaults* section sets the starting values of each
+synth, for the parameters the originals take over MIDI:
+
+| Persona | Parameters |
+|---|---|
+| MT-32, CM-32L | master tune, master volume, reverb mode (room, hall, plate, tap delay), reverb time and level |
+| SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts |
+| GS2K | as the SC-55s, without master tune, transpose and master pan |
+
+Each parameter is either *Original*, the synth's own value, or yours. The
+board sends yours after the persona starts and again right after every
+reset a game or MIDI file sends (GS Reset, GM / GM2 System On, an MT-32
+reset), so they are the synth's starting point and anything the music sets
+afterwards still wins. A typical use: the GS default chorus send is 0, so
+the SC-55's chorus is rarely heard unless a song asks for it; a default
+send of, say, 30 brings it in for every song. Changes apply live while the
+persona runs and are stored on the board a few seconds later. ↺ next to a
+parameter, or *Restore defaults* for the whole synth, sets parameters back to
+original; the persona restarts if it runs, so the ROM's values are back.
+The BeepBlaster and the OPL3 have no such parameters.
 
 ## DOS utility: ROLLIN.COM
 

@@ -30,14 +30,16 @@ add_executable(rl_tierb
     ../core/synth_ctl.c
     ../core/opl3_ctl.c
     ../core/opl3_dmx.c
+    ../core/synthdef.c
     fw_trailer.c
 )
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/bulk_link.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/cfg_ser.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
-# The OPL3 GM driver runs once per MIDI event, not per sample: size over speed,
-# so the firmware stays inside its 128 KB slot.
-set_source_files_properties(../core/opl3_ctl.c ../core/opl3_dmx.c PROPERTIES COMPILE_OPTIONS "-Os")
+# The OPL3 GM drivers run once per MIDI event and the synth defaults once per
+# reset, not per sample: size over speed, so the firmware stays inside its
+# 128 KB slot.
+set_source_files_properties(../core/opl3_ctl.c ../core/opl3_dmx.c ../core/synthdef.c PROPERTIES COMPILE_OPTIONS "-Os")
 target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
 # The firmware prints only integers (main.c's refusal messages, persona.c's

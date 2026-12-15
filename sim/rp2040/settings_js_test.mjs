@@ -7,7 +7,7 @@
 //   node settings_js_test.mjs <dir>
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { decodeSettingsSector, encodeSettings, SECTOR_LEN, SLOT_LEN } from '../../docs/settings.js';
+import { decodeSettingsSector, encodeSettings, SECTOR_LEN, SLOT_LEN, SYNTH_BYTES } from '../../docs/settings.js';
 
 const dir = process.argv[2];
 if (!dir) { console.error('usage: node settings_js_test.mjs <dir>'); process.exit(2); }
@@ -35,6 +35,11 @@ sec.set(encodeSettings({ flags: 3, lastPersona: 'sc55mk2', volume: 99 }));
 const d = decodeSettingsSector(sec);
 check(d.valid && d.flags === 3 && d.lastPersona === 'sc55mk2' && d.volume === 99, 'flasher save round trip');
 check(SLOT_LEN * 16 === SECTOR_LEN, 'slot geometry');
+// the synth defaults survive the flasher's save
+const syn = new Uint8Array(SYNTH_BYTES).fill(0xff); syn[0] = 3; syn[SYNTH_BYTES - 1] = 127;
+sec.fill(0xff); sec.set(encodeSettings({ flags: 1, lastPersona: 'mt32', volume: 50, synth: syn }));
+const e = decodeSettingsSector(sec);
+check(e.valid && e.synth[0] === 3 && e.synth[SYNTH_BYTES - 1] === 127 && e.synth[1] === 0xff, 'synth defaults round trip');
 
 console.log(`settings_js_test: ${n} images, ${fails ? 'FAIL' : 'ALL PASS'}`);
 process.exit(fails ? 1 : 0);
