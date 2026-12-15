@@ -52,9 +52,11 @@ set_source_files_properties(
     PROPERTIES COMPILE_OPTIONS "-Os")
 target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
-# The firmware prints only integers (main.c's refusal messages, persona.c's
-# BOOT_TRACE): printf without floating point and exponents saves about 2 KB
-# of the 128 KB slot.
+# No console: the firmware never initialises stdio (UART0 is the MIDI jack,
+# GP0 / GP1 the FPGA configuration pins), so it links no stdio driver and no
+# printf. persona.c's BOOT_TRACE prints in the sims only (RL_SIM_TRACE).
+pico_enable_stdio_uart(rl_tierb 0)
+pico_enable_stdio_usb(rl_tierb 0)
 target_compile_definitions(rl_tierb PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0)
 # Diagnostic UAC2 builds (usb_audio.c), off by default; never for a release.
 # RL_UAC2_TEST_COUNTER: the USB audio input carries a sample counter (L) and
