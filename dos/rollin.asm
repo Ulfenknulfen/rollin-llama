@@ -5,10 +5,14 @@
 ;
 ;   ROLLIN <mode> [port]
 ;   ROLLIN /V<n>  [port]
-;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | BB_Beep | OPL3
-;           (any case: the name is sent lowercased, the card matches it either way)
-;           (as named in the manifest)
+;   ROLLIN /B1 | /B0 [port]
+;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | OPL3
+;           (as named in the manifest, any case: the name is sent
+;           lowercased, the card matches it either way; bb_beep still
+;           works: BB_BTS with Beep mode on)
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
+;     /B1, /B0: the BeepBlaster's Beep mode (its mode jumper) on / off:
+;           selects BB_BTS in that mode
 ;     port: MPU-401 base in hex, default 330
 ;
 ; Sends the card's vendor SysEx  F0 7D 'R' 'L' 01 <name> F7  (mode) or
@@ -167,6 +171,8 @@ start:
 .switch:
         lodsb
         call    lower
+        cmp     al, 'b'
+        je      .bsw
         cmp     al, 'v'
         jne     usage
         mov     byte [vmode], 1
@@ -204,6 +210,27 @@ start:
         ja      badvol
         mov     [volval], bl
         mov     [namelen], cl
+        jmp     .portarg
+
+        ; ---- "/B1" / "/B0": the BeepBlaster's Beep mode on / off, sent as a
+        ; select of bb_beep / bb_bts (the card starts the BeepBlaster in that
+        ; mode); falls into the port parser with AL = the terminating char ----
+.bsw:   lodsb
+        mov     dx, s_beep
+        mov     cx, 7
+        cmp     al, '1'
+        je      .bset
+        mov     dx, s_bts
+        mov     cx, 6
+        cmp     al, '0'
+        jne     usage
+.bset:  mov     [namelen], cl
+        push    si
+        mov     si, dx
+        mov     di, namebuf
+        rep     movsb
+        pop     si
+        lodsb
         jmp     .portarg
 
 usage:
@@ -348,21 +375,26 @@ names:      db 4, 'mt32'
             db 7, 'bb_beep'         ; (the card matches names in any case)
             db 4, 'opl3'
             db 0
+s_bts:      db 'bb_bts'             ; /B0
+s_beep:     db 'bb_beep'            ; /B1
 
 msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
+            db '       ROLLIN /B1|/B0 [port]', 0x0D, 0x0A
             db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '             BB_BTS, BB_Beep, OPL3', 0x0D, 0x0A
+            db '             BB_BTS, OPL3', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
+            db '       /B1, /B0: BB_BTS with Beep mode on / off', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Example: ROLLIN cm32l', 0x0D, 0x0A
             db '         ROLLIN sc55mk1 300', 0x0D, 0x0A
+            db '         ROLLIN /B1', 0x0D, 0x0A
             db '         ROLLIN /V100', 0x0D, 0x0A, '$'
 msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '              BB_BTS, BB_Beep, OPL3)', 0x0D, 0x0A, '$'
+            db '              BB_BTS, OPL3)', 0x0D, 0x0A, '$'
 msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
 msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'
 msg_nompu:  db 'MPU-401 not responding on that port', 0x0D, 0x0A, '$'
