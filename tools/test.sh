@@ -185,7 +185,7 @@ T sim-analog_stage quick "$VL cmd:python3 py:numpy" "" "make -C sim/analog_stage
 T bb-core quick "$VL cmd:python3 py:numpy py:scipy py:mido" "" "make -C sim/bb core" \
     "the BeepBlaster core in both modes against its audio model, bit for bit"
 T bbtop quick "$VL" "" "make -C sim/bbtop run" "the BeepBlaster / OPL3 card top in all three modes: boot, MIDI over the UART, OPL3 register writes, I2S, telemetry"
-T bb-datasector quick "cmd:python3 py:numpy" "" "python3 tools/rl_ds_v6.py --selftest && python3 tools/rl_ds_v7.py --selftest" \
+T bb-datasector quick "cmd:python3 py:numpy" "" "python3 tools/rl_ds_check.py" \
     "the BeepBlaster and OPL3 entries of the data sector against rl_mkflash.py"
 T bb-lockstep long "$VL cmd:python3 py:mido env:SIMAVR" "" "make -C sim/bb lockstep" \
     "the BeepBlaster MCU against simavr, one instruction at a time"

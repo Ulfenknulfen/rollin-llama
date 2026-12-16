@@ -9,12 +9,12 @@
 // BB_BTS, OPL3, then any unrecognized names in manifest order. An image with
 // fewer personas yields a shorter cycle.
 //
-// The BeepBlaster is ONE persona to the user, BB_BTS, with its Beep mode
-// (the real board's mode jumper) as a switch. The manifest keeps both
-// records of the one bitstream; BB_Beep is not in the cycle, and while Beep
-// mode is on psel_current() names the BB_Beep record instead of BB_BTS.
-// Beep mode is not saved: it starts off, and goes off on any switch to
-// another persona.
+// The BeepBlaster is ONE persona, BB_BTS, with its Beep mode (the real
+// board's mode jumper) as a switch, kept here as `beep`; main.c boots the
+// persona anew with the mode's select bit (PSEL_SEL_BEEP). The SysEx name
+// BB_Beep selects BB_BTS with Beep mode on, BB_BTS with it off, and while it
+// is on the persona reports itself as BB_Beep. Beep mode is not saved: it
+// starts off, and goes off on any switch to another persona.
 //
 // The OPL3 has two instrument banks, the Windows 9x SB16 FM driver's
 // (default, opl3_ctl.c) and DMXOPL (opl3_dmx.c). The bank is a switch of the
@@ -32,12 +32,10 @@
 // Keep in step with status.h's STATUS_PERSONA_*: the LED table is keyed on
 // these same numbers.
 static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k",
-                                          "BB_BTS", "BB_Beep", "OPL3" };
+                                          "BB_BTS", 0 /* unused */, "OPL3" };
 static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1,
                                   PSEL_KIND_MK2, PSEL_KIND_GS2K,
-                                  PSEL_KIND_BB_BTS, PSEL_KIND_BB_BEEP, PSEL_KIND_OPL3 };
-// BB_Beep stays in cycle_pref only for an image without a BB_BTS record,
-// where it is the BeepBlaster's only way in.
+                                  PSEL_KIND_BB_BTS, PSEL_KIND_OPL3 };
 
 static int cycle[RL_MAX_PERSONAS];     // manifest indices in cycle order
 static int n_cycle;
@@ -48,19 +46,19 @@ static int pending;                    // SysEx-latched manifest index or -1
 static uint8_t st_state = PSEL_STATE_NONE;
 static char    st_name[9];
 
-static int beep;                       // BeepBlaster Beep mode (BB_Beep record) on
-static int bb_bts_idx, bb_beep_idx;    // their manifest indices, -1 = absent
+static int beep;                       // BeepBlaster with Beep mode on
+static int bb_idx;                     // its manifest index, -1 = absent
 static int dmx;                        // OPL3 with the DMXOPL bank
 static int opl3_idx;                   // its manifest index, -1 = absent
-static int pending_dmx;                // SysEx-latched bank: -1 none, 0 default, 1 DMXOPL
+static int pending_mode;               // SysEx-latched switch: -1 none, 0 off, 1 on (Beep mode / DMXOPL)
+static const char beep_name[] = "BB_Beep";   // a mode's name, not a manifest record
 static const char dmx_name[] = "OPL3_DMX";
 
 static uint8_t  btn_stable, btn_raw_last, btn_long_sent;
 static uint32_t btn_raw_since, btn_press_ms;
 
 // Names match whatever their case: ROLLIN.COM sends them lowercased, and
-// BB_BTS / BB_Beep are mixed case in the manifest. Selecting BB_Beep
-// selects BB_BTS with Beep mode on, BB_BTS with it off (psel_set).
+// BB_BTS is upper case in the manifest.
 static char lc(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
 static int name_eq(const char *name, const char *want)
 {
@@ -75,7 +73,7 @@ int psel_kind(int manifest_idx)
 {
     const char *name = rl_manifest_persona(manifest_idx)->name;
     for (int k = 0; k < (int)(sizeof kind_names / sizeof kind_names[0]); k++)
-        if (name_eq(name, kind_names[k]))
+        if (kind_names[k] && name_eq(name, kind_names[k]))
             return k;
     return PSEL_KIND_UNKNOWN;
 }
@@ -83,26 +81,24 @@ int psel_kind(int manifest_idx)
 int psel_init(void)
 {
     int n = rl_manifest_count();
-    bb_bts_idx = bb_beep_idx = opl3_idx = -1;
+    bb_idx = opl3_idx = -1;
     for (int i = 0; i < n; i++) {
-        if (psel_kind(i) == PSEL_KIND_OPL3    && opl3_idx    < 0) opl3_idx    = i;
-        if (psel_kind(i) == PSEL_KIND_BB_BTS  && bb_bts_idx  < 0) bb_bts_idx  = i;
-        if (psel_kind(i) == PSEL_KIND_BB_BEEP && bb_beep_idx < 0) bb_beep_idx = i;
+        if (psel_kind(i) == PSEL_KIND_OPL3   && opl3_idx < 0) opl3_idx = i;
+        if (psel_kind(i) == PSEL_KIND_BB_BTS && bb_idx   < 0) bb_idx   = i;
     }
     n_cycle = 0;
     for (unsigned p = 0; p < sizeof cycle_pref / sizeof cycle_pref[0]; p++) {
-        if (cycle_pref[p] == PSEL_KIND_BB_BEEP && bb_bts_idx >= 0)
-            continue;                  // a mode of BB_BTS, not a persona of its own
         for (int i = 0; i < n; i++)
             if (psel_kind(i) == cycle_pref[p])
                 cycle[n_cycle++] = i;
     }
-    for (int i = 0; i < n; i++)        // unrecognized names stay reachable
-        if (psel_kind(i) == PSEL_KIND_UNKNOWN)
+    for (int i = 0; i < n; i++)        // unrecognized names stay reachable (an older
+                                       // image's BB_Beep record is no persona)
+        if (psel_kind(i) == PSEL_KIND_UNKNOWN && !name_eq(rl_manifest_persona(i)->name, beep_name))
             cycle[n_cycle++] = i;
     cur_pos = 0;
     pending = -1;
-    pending_dmx = -1;
+    pending_mode = -1;
     beep = 0;
     dmx = 0;
     btn_stable = btn_raw_last = btn_long_sent = 0;
@@ -112,13 +108,12 @@ int psel_init(void)
 
 static int bb_selected(void)
 {
-    return n_cycle && bb_bts_idx >= 0 && bb_beep_idx >= 0 && cycle[cur_pos] == bb_bts_idx;
+    return n_cycle && bb_idx >= 0 && cycle[cur_pos] == bb_idx;
 }
 
 int psel_current(void)
 {
-    if (!n_cycle) return -1;
-    return (beep && bb_selected()) ? bb_beep_idx : cycle[cur_pos];
+    return n_cycle ? cycle[cur_pos] : -1;
 }
 
 int psel_beep(void)
@@ -126,11 +121,16 @@ int psel_beep(void)
     return beep && bb_selected();
 }
 
-int psel_toggle_beep(void)
+int psel_set_beep(int on)
 {
     if (!bb_selected()) return -1;
-    beep = !beep;
-    return psel_current();
+    beep = on != 0;
+    return beep;
+}
+
+int psel_toggle_beep(void)
+{
+    return psel_set_beep(!beep) < 0 ? -1 : psel_current();
 }
 
 int psel_dmx(void)
@@ -156,15 +156,10 @@ int psel_advance(void)
 
 int psel_set(int manifest_idx)
 {
-    int want_beep = 0;
-    if (manifest_idx >= 0 && manifest_idx == bb_beep_idx && bb_bts_idx >= 0) {
-        manifest_idx = bb_bts_idx;     // BB_Beep = BB_BTS with Beep mode on
-        want_beep = 1;
-    }
     for (int i = 0; i < n_cycle; i++)
         if (cycle[i] == manifest_idx) {
             cur_pos = i;
-            beep = want_beep;
+            beep = 0;
             dmx = 0;
         }
     return psel_current();
@@ -213,6 +208,7 @@ void psel_report(int manifest_idx, int state)
     if (state != PSEL_STATE_NONE && manifest_idx >= 0 && manifest_idx < rl_manifest_count()) {
         const char *name = rl_manifest_persona(manifest_idx)->name;
         if (manifest_idx == opl3_idx && psel_dmx()) name = dmx_name;
+        if (manifest_idx == bb_idx && psel_beep()) name = beep_name;
         int i = 0;
         for (; i < 8 && name[i]; i++)
             st_name[i] = name[i];
@@ -280,23 +276,26 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         name[n] = 0;
         if (opl3_idx >= 0 && name_eq(dmx_name, name)) {
             pending = opl3_idx;        // the OPL3 with DMXOPL
-            pending_dmx = 1;
+            pending_mode = 1;
+        } else if (bb_idx >= 0 && name_eq(beep_name, name)) {
+            pending = bb_idx;          // the BeepBlaster with Beep mode on
+            pending_mode = 1;
         } else
             for (int i = 0; i < rl_manifest_count(); i++)
                 if (name_eq(rl_manifest_persona(i)->name, name)) {
                     pending = i;
-                    pending_dmx = i == opl3_idx ? 0 : -1;
+                    pending_mode = (i == opl3_idx || i == bb_idx) ? 0 : -1;
                     break;
                 }
     }
     return 1;                          // ours: consumed even if unrecognized
 }
 
-int psel_take_pending_dmx(void)
+int psel_take_pending_mode(void)
 {
-    int d = pending_dmx;
-    pending_dmx = -1;
-    return d;
+    int m = pending_mode;
+    pending_mode = -1;
+    return m;
 }
 
 int psel_take_pending(void)

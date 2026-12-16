@@ -172,8 +172,8 @@ def main():
         if codec == 0 and raw_bytes not in (0, bit_bytes):
             bad(f"persona {p}: stored codec but raw_bytes={raw_bytes}")
         got = stored
-        # BB_BTS, BB_Beep and OPL3 are one bitstream: --bit bb=... checks all three
-        if name in ('BB_Beep', 'BB_BTS', 'OPL3') and 'bb' in originals and name not in originals:
+        # BB_BTS and OPL3 are one bitstream: --bit bb=... checks both
+        if name in ('BB_BTS', 'OPL3') and 'bb' in originals and name not in originals:
             originals[name] = originals['bb']
         if name in originals:
             if got == originals[name]:

@@ -29,10 +29,10 @@
 //                                                +0x340000
 //   0xBA0000  gs2k    bitstream          1.75 MB
 //   0xD60000  gs2k    control tables      256 KB  read in place (RL_FW_TABLE_HW)
-//   0xDA0000  bb      bitstream           1.5 MB  BB_BTS, BB_Beep AND OPL3: one
-//                                                bitstream, three records (the select
-//                                                value picks the BeepBlaster's mode
-//                                                or the OPL3)
+//   0xDA0000  bb      bitstream           1.5 MB  BB_BTS AND OPL3: one
+//                                                bitstream, two records (the select
+//                                                value picks the OPL3 or the
+//                                                BeepBlaster and its mode)
 //   0xF20000  sc55mk2 rom1                 32 KB
 //   0xF28000  sc55mk2 rom_sm                4 KB
 //   0xF30000  OPL3 DMXOPL bank              8 KB  read in place by core/opl3_dmx.c
@@ -109,7 +109,7 @@
 #define RL_HW_REV_1_0           0x0100u
 #define RL_HW_REV_1_1           0x0101u
 
-/* Eight personas (manifest v7): the records (12 + 8 x 80 = 652 B from
+/* Up to eight personas (manifest v7; the image has seven): the records (12 + 8 x 80 = 652 B from
  * 0x020000, below RLVR at 0x020300), the RLRM table (16 + 8 x 24 = 208 B at
  * 0x020400), RLSH and RLFT (16 + 8 x 8 = 80 B each at 0x020500 / 0x020600)
  * and the RLPH table (8 + 8 x 8 = 72 B, at 0x020700 from v6 on) all fit

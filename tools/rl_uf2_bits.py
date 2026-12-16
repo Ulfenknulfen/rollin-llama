@@ -7,7 +7,7 @@ A release UF2 (rl_mkflash.py --uf2-release or --uf2-full) carries the
 manifest sector and every bitstream slot. This writes each bitstream the
 manifest names, as raw configuration bytes, to <outdir>/<name>_card.bin,
 which rl_mkflash.py takes in place of a .bit (--<name>-bit). Personas that
-share a bitstream (BB_BTS, BB_Beep, OPL3) give one file, bb_card.bin. Useful to
+share a bitstream (BB_BTS, OPL3) give one file, bb_card.bin. Useful to
 build an image with a changed firmware or one new bitstream without
 rebuilding the others in Vivado.
 

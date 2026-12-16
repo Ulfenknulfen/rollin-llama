@@ -12,6 +12,10 @@ typedef enum {
                                    this hash is the only thing that can say so */
 } persona_status_t;
 persona_status_t persona_boot(const rl_persona_t *p);
+
+/* Bits ORed into the record's select value by the next persona_boot calls:
+   the BeepBlaster's Beep mode (PSEL_SEL_BEEP), 0 for everything else. */
+void persona_set_sel_bits(uint16_t bits);
 /* Optional: called once per boot right after the persona's firmware is
    ready (or that wait timed out), in place of the 50 ms post-ready margin
    (the margin is topped up to 50 ms if the hook returns sooner). The MIDI

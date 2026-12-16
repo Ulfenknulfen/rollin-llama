@@ -145,9 +145,8 @@ static void save_persona(const char *name)
 
 static void save_persona_confirmed(const rl_persona_t *p)
 {
-    // Beep mode is not saved: the BeepBlaster comes back as BB_BTS with it off
-    const char *name = strncmp(p->name, "BB_Beep", 8) == 0 ? "BB_BTS" : p->name;
-    strncpy(save_name, name, sizeof save_name - 1);
+    // the modes (Beep, DMXOPL) are not saved: only the persona's own name
+    strncpy(save_name, p->name, sizeof save_name - 1);
     save_name[sizeof save_name - 1] = 0;
     save_due = 1;
     save_due_ms = hal_millis();
@@ -182,12 +181,11 @@ static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
 static void start_modes(void)
 {
     int k = psel_kind(psel_current());
-    if (k == PSEL_KIND_BB_BTS && synthdef_get(PSEL_KIND_BB_BTS, 0) == 1 && !psel_beep())
-        psel_toggle_beep();
+    if (k == PSEL_KIND_BB_BTS && synthdef_get(PSEL_KIND_BB_BTS, 0) == 1)
+        psel_set_beep(1);
     if (k == PSEL_KIND_OPL3 && synthdef_get(PSEL_KIND_OPL3, 0) == 1)
         psel_set_dmx(1);
 }
-static int bb_kind(int k) { return k == PSEL_KIND_BB_BTS || k == PSEL_KIND_BB_BEEP; }
 
 // The OPL3's two banks (persona_select.c psel_dmx): the default driver with
 // the Windows 9x SB16 FM timbres in the firmware, or DMXOPL from its flash
@@ -201,11 +199,13 @@ static int dmx_ok(void)
     return dmx_block;
 }
 
-// the LED colour of a persona kind: the OPL3 with DMXOPL has its own
+// the LED colour of a persona kind: the OPL3 with DMXOPL and the BeepBlaster
+// in Beep mode have their own
 static int led_kind(int idx)
 {
     int k = psel_kind(idx);
-    return (k == PSEL_KIND_OPL3 && psel_dmx()) ? STATUS_PERSONA_OPL3_DMX : k;
+    return (k == PSEL_KIND_OPL3 && psel_dmx()) ? STATUS_PERSONA_OPL3_DMX
+         : (k == PSEL_KIND_BB_BTS && psel_beep()) ? STATUS_PERSONA_BB_BEEP : k;
 }
 
 // FPGA-bound MIDI, us per byte (main). In OPL3 mode the MIDI goes to the
@@ -251,6 +251,7 @@ static void boot_current(void)
     status_persona_starting(led_kind(idx));
     psel_report(idx, PSEL_STATE_STARTING);
     usb_audio_pause(1);                    // UAC2: zeros until the new persona is up
+    persona_set_sel_bits(psel_beep() ? PSEL_SEL_BEEP : 0);
     int ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
     // A warm switch whose BRAM push did not hash (the resident map is gone),
     // or a full cold fill that missed because another persona's ROMs are not
@@ -405,7 +406,6 @@ int main(void)
                 psel_set(i);
                 break;
             }
-        if (psel_beep()) psel_toggle_beep();   // an older firmware saved BB_Beep: Beep mode starts off
         start_modes();                          // unless the user's start value says Beep / DMXOPL
         boot_current();
     }
@@ -499,20 +499,22 @@ int main(void)
                 start_modes();
             }
             int req = psel_take_pending();
-            int req_dmx = psel_take_pending_dmx();
-            if (req >= 0 && req == running && psel_kind(req) == PSEL_KIND_OPL3) {
-                if (req_dmx >= 0 && req_dmx != psel_dmx())
-                    opl3_switch(req_dmx);  // the bank only: no new boot
+            int req_mode = psel_take_pending_mode();
+            if (req >= 0 && req == running) {
+                // runs already: the switch only. The OPL3's bank changes live,
+                // Beep mode with a new boot.
                 want = -1;
+                if (psel_kind(req) == PSEL_KIND_OPL3 && req_mode >= 0 && req_mode != psel_dmx())
+                    opl3_switch(req_mode);
+                else if (psel_kind(req) == PSEL_KIND_BB_BTS && req_mode >= 0 && req_mode != psel_beep())
+                    want = psel_toggle_beep();
             } else if (req >= 0) {
-                int rk = psel_kind(req), from_bb = running >= 0 && bb_kind(psel_kind(running));
-                want = (req == running) ? -1 : psel_set(req);
-                if (want >= 0 && req_dmx == 1)
-                    psel_set_dmx(1);       // OPL3_DMX: boot the OPL3 with DMXOPL
-                else if (want >= 0 && req_dmx < 0 && rk != PSEL_KIND_BB_BEEP && !(rk == PSEL_KIND_BB_BTS && from_bb))
+                want = psel_set(req);
+                if (req_mode == 1) {       // BB_Beep / OPL3_DMX: boot it in that mode
+                    psel_set_beep(1);
+                    psel_set_dmx(1);       // each only on its own persona
+                } else
                     start_modes();         // a plain name from another persona: the start value
-                else if (want >= 0 && req_dmx == 0 && !(running >= 0 && psel_kind(running) == PSEL_KIND_OPL3))
-                    start_modes();
             }
             if (want >= 0)
                 boot_current();

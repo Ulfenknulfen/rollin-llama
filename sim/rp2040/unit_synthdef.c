@@ -46,7 +46,7 @@ int main(void)
     CHECK(synthdef_get(PSEL_KIND_MT32, 0) == 9 && !synthdef_dirty(), "init: the saved values, nothing unsaved");
     synthdef_set(PSEL_KIND_MT32, 0, -1);
     CHECK(synthdef_count(PSEL_KIND_MT32) == 6 && synthdef_count(PSEL_KIND_MK2) == 21 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 2
-          && synthdef_count(PSEL_KIND_BB_BTS) == 1 && synthdef_count(PSEL_KIND_BB_BEEP) == 0, "counts");
+          && synthdef_count(PSEL_KIND_BB_BTS) == 1 && synthdef_count(6) == 0, "counts");
 
     // nothing set: nothing sent
     synthdef_running(PSEL_KIND_SC55MK1); clear(); synthdef_apply(0);
@@ -172,7 +172,7 @@ int main(void)
         { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MT32, 0xF7 }; synthdef_cmd(c, sizeof c);
           CHECK(hw_val == 0 && synthdef_get(PSEL_KIND_MT32, 5) == -1, "0A: the stage off at once"); }
         CHECK(synthdef_set(PSEL_KIND_GS2K, 20, 1) == 0 && synthdef_set(PSEL_KIND_BB_BTS, 1, 1) == 0
-              && synthdef_set(PSEL_KIND_OPL3, 2, 1) == 0 && synthdef_set(PSEL_KIND_BB_BEEP, 0, 1) == 0 && !synthdef_dirty(), "no stage on the others");
+              && synthdef_set(PSEL_KIND_OPL3, 2, 1) == 0 && synthdef_set(6, 0, 1) == 0 && !synthdef_dirty(), "no stage on the others");
         // SysEx 05 / 06: per family, the tap live only
         synthdef_stage_set(RL_AN_SC | RL_AN_TAP);
         CHECK(hw_val == 2 && synthdef_stage_get() == 6, "05: SC-55 + tap with the MT-32 running: tap alone");

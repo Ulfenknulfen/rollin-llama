@@ -3,9 +3,9 @@
 // Manifest + push-hash-table parsing, the push-hash model itself, and where
 // the board keeps each persona's data. The firmware accepts manifest
 // versions 4 to 7 with the same 80-byte record; rl_mkflash.py writes
-// version 7 with eight records (mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-// BB_BTS, BB_Beep, OPL3). From version 6 on the records run past 0x020200,
-// so the RLPH table sits at 0x020700 (pushTableOff). BB_BTS, BB_Beep and
+// version 7 with seven records (mt32, cm32l, sc55mk1, sc55mk2, gs2k,
+// BB_BTS, OPL3). From version 6 on the records run past 0x020200,
+// so the RLPH table sits at 0x020700 (pushTableOff). BB_BTS and
 // OPL3 have no data images: the BeepBlaster's firmware is in their shared
 // bitstream, the OPL3's instruments in the RP2040 firmware. Flash offsets
 // are 32-bit and may lie in the W25Q256's upper 16 MB.
@@ -19,7 +19,7 @@ export const FWTAB_TBL_OFF = 0x020600;
 const FWTAB_MAGIC = 0x54464c52;            // 'RLFT'
 const MANIFEST_MAGIC = 0x4c464c52;   // "RLFL"
 const PUSH_TBL_MAGIC = 0x48504c52;   // "RLPH"
-const MANIFEST_VERSION_MAX = 7;      // 6: up to seven records (BB_BTS, BB_Beep), 7: eight (OPL3); same 80-byte record
+const MANIFEST_VERSION_MAX = 7;      // 6: up to seven records, 7: up to eight; same 80-byte record
 export const MAX_PERSONAS = 8;       // firmware RL_MAX_PERSONAS
 const MAX_IMAGES = 4;                // firmware RL_MAX_IMAGES: more and it zeroes the manifest
 const RECORD = 80;                   // record stride; the fields fill all 80 bytes (raw length at 0x4C)

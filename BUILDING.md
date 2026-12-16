@@ -222,8 +222,7 @@ These need no ROMs and no local inputs:
 | `make -C sim/analog_stage run` | the vintage output stage, see below |
 | `make -C sim/bb core` | the BeepBlaster core (two AVR MCUs, the board's output network) on `phrase.mid` in both modes; its output must equal the model in `tools/bb_mkfir.py` bit for bit |
 | `make -C sim/bbtop run` | the BeepBlaster / OPL3 card top in all three modes: boot, MIDI over the service UART (OPL3: register writes over the bulk link, the frame time, no FIFO underruns), FIFO order, I2S pins, telemetry, the output hash |
-| `python3 tools/rl_ds_v6.py --selftest` | the derivation of the BeepBlaster entries in `build/v8-data-sector.hex` against `rl_mkflash.py` |
-| `python3 tools/rl_ds_v7.py --selftest` | the same for the OPL3 entry (manifest v7) |
+| `python3 tools/rl_ds_check.py` | the BeepBlaster and OPL3 entries of `build/v8-data-sector.hex` against `rl_mkflash.py` |
 | `make -C sim/rp2040 unitopl3` | the OPL3 GM driver (`fw/rp2040/core/opl3_ctl.c`) against a register file: pitch against a real SB16, levels, pan, voice stealing, sustain, drums, resets |
 
 `make -C sim/bb lockstep` runs the BeepBlaster MCU (`hdl/bb/bb_mcu.sv`)
@@ -360,7 +359,7 @@ its own path, so run it from an empty directory anywhere:
 | `sc55mk1` | `build/sc55mk1/build_sc55mk1.tcl` | `sc55mk1_card.bit` |
 | `sc55mk2` | `build/sc55mk2/build_sc55mk2.tcl` | `sc55mk2_card.bit` |
 | `gs2k` | `build/gs2k/build_gs2k.tcl` | `gs2k_card.bit` |
-| `BB_BTS`, `BB_Beep`, `OPL3` | `build/bb/build_bb.tcl` | `bb_card.bit` (one bitstream, all three personas) |
+| `BB_BTS`, `OPL3` | `build/bb/build_bb.tcl` | `bb_card.bit` (one bitstream, both personas) |
 
 The part is `xc7s50csga324-2`, the FPGA on rev 1.1 boards. The bitstreams
 are compressed. Each run also writes timing and utilization reports and a

@@ -17,8 +17,8 @@ export const PERSONAS = [
 // which is in the bitstream, and the OPL3's instruments are in the RP2040
 // firmware. They only get a switch button.
 // The BeepBlaster is one persona, BB_BTS; its Beep mode (the board's mode
-// jumper) is the manifest's BB_Beep record, which the board reports while the
-// mode is on and starts when it is selected by name.
+// jumper) is a switch: the board reports BB_Beep while it is on and starts in
+// it when that name is selected.
 export const BB_BEEP_ID = 'BB_Beep';
 // The OPL3's second instrument bank, DMXOPL, is a switch of the OPL3 too: the
 // board reports OPL3_DMX while it plays and switches live when it is selected

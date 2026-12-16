@@ -141,7 +141,7 @@ static int wait_boot_telemetry(uint8_t fmt, uint32_t timeout_ms)
 //   0x33/0x34 mt32/cm32l, 0x35/0x36 instrumented: signon_sticky, [4] bit 1
 //   0x51/0x52 sc55mk1/mk2, 0x53/0x54 instrumented: RX-enable latch, [37] bit 1
 //   0x60/0x61 gs2k: [37] bit 1, equal to boot_done (no synth firmware)
-//   0x70 BB_BTS/BB_Beep: [37] bit 1, both BeepBlaster MCUs up and settled
+//   0x70 BB_BTS: [37] bit 1, both BeepBlaster MCUs up and settled
 // Any other format counts as ready at once (boot_done is its only signal).
 static int wait_fw_ready(uint8_t fmt, uint32_t timeout_ms)
 {
@@ -289,6 +289,9 @@ static void push_base(uint32_t base_hw)
 static void (*confirmed_hook)(const rl_persona_t *p);
 void persona_set_confirmed_hook(void (*fn)(const rl_persona_t *p)) { confirmed_hook = fn; }
 
+static uint16_t sel_bits;              // persona.h
+void persona_set_sel_bits(uint16_t bits) { sel_bits = bits; }
+
 persona_status_t persona_boot(const rl_persona_t *p)
 {
     hal_mute(1);
@@ -343,7 +346,7 @@ persona_status_t persona_boot(const rl_persona_t *p)
         if (mode == FILL_FULL) {
             for (int q = 0; q < rl_manifest_count(); q++) {
                 const rl_persona_t *pq = rl_manifest_persona(q);
-                // a persona with no PSRAM data (BB_BTS, BB_Beep: their
+                // a persona with no PSRAM data (BB_BTS, OPL3: their
                 // firmware is in the bitstream) adds nothing to the fill,
                 // not even its base write (rl_mkflash.py resident_map)
                 if (!has_psram(pq)) continue;
@@ -408,7 +411,7 @@ persona_status_t persona_boot(const rl_persona_t *p)
     else if (mode == FILL_SOLO) { res_mask |= 1u << idx; g_resident_diag[3]++; }
 
     g_boot_diag[3] = hal_millis();
-    bulk_write_halfword(p->sel_hw, p->sel_val);
+    bulk_write_halfword(p->sel_hw, (uint16_t)(p->sel_val | sel_bits));
     bulk_done();
     vol_push();                        // DAC volume register, after DONE (not in the push hash)
     synthdef_stage_push(psel_kind(idx));   // vintage output stage: this synth's switch, same path
