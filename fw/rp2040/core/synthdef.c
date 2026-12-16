@@ -23,6 +23,7 @@
 #include "persona_select.h"
 #include "midi_merge.h"
 #include "rl_hal.h"
+#include "bulk_push.h"
 #include <string.h>
 
 static uint8_t *saved;             // the settings record's RL_SYNTH_BYTES, 0xFF = original
@@ -50,7 +51,7 @@ static int block(int kind, int *n)
     case PSEL_KIND_MK2:     *n = SYNTHDEF_GS_N; return 2 * SYNTHDEF_MT_N + SYNTHDEF_GS_N;
     case PSEL_KIND_GS2K:    *n = SYNTHDEF_GS_N; return 2 * SYNTHDEF_MT_N + 2 * SYNTHDEF_GS_N;
     case PSEL_KIND_BB_BTS:  *n = 1; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N;
-    case PSEL_KIND_OPL3:    *n = 1; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 1;
+    case PSEL_KIND_OPL3:    *n = 2; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 1;
     default:                *n = 0; return -1;
     }
 }
@@ -110,6 +111,10 @@ static void dt1(int src, uint8_t model, uint8_t a2, uint8_t a1, uint8_t a0, cons
 static void emit(int src, int kind, int only)   // only >= 0: that parameter alone
 {
     int n, o = block(kind, &n);
+    if (kind == PSEL_KIND_OPL3 && v && (only < 0 || only == 1)) {   // the SB16 filter: bank 1 register 0xFF
+        bulk_write_halfword(0x800000u + 0x1FF, v[o + 1] == 1);
+        return;
+    }
     if (!v || o < 0 || !(is_mt(kind) || is_gs(kind))) return;   // the start modes send nothing
     const uint8_t *p = v + o;
     if (is_mt(kind)) {
@@ -167,7 +172,9 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
     int kind = len >= 7 ? s[5] : -1;
     if (s[4] == 0x08 && len == 10) {
         int par = s[6], set = s[7], val = s[8];
-        if (!synthdef_set(kind, par, set ? val : -1) || kind != running || !(is_mt(kind) || is_gs(kind))) return;
+        if (!synthdef_set(kind, par, set ? val : -1) || kind != running) return;
+        if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way
+        if (!(is_mt(kind) || is_gs(kind))) return;
         // the new value now; a GS reverb or chorus macro resets its block's
         // other parameters, so after one the whole set goes again
         if (set) emit(MIDI_SRC_USB, kind, (!is_mt(kind) && (par == 4 || par == 10)) ? -1 : par);
@@ -185,6 +192,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         int n, o = block(kind, &n);
         if (!v || o < 0) return;
         for (int i = 0; i < n; i++) v[o + i] = SYNTHDEF_UNSET;
+        if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter off now
     } else if (s[4] == 0x0B && len == 6) {
         if (synthdef_dirty()) { memcpy(saved, live, RL_SYNTH_BYTES); save_req = 1; }
     }

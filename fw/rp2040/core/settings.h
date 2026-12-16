@@ -24,7 +24,7 @@
 //
 // Record (little-endian, at the start of a slot, the rest of the slot 0xFF):
 //   0   u32  magic "RLST"
-//   4   u32  version (RL_SETTINGS_VERSION, 3; versions 1 and 2 are still read)
+//   4   u32  version (RL_SETTINGS_VERSION, 4; versions 1 to 3 are still read)
 //   8   u32  flags   bit0 USB vendor (capture) interface enabled
 //                    bit1 USB audio-class interface enabled
 //                    bit3 vintage output stage on, MT-32/CM-32L (design/analog-stage.md)
@@ -34,11 +34,12 @@
 //   21  u8   pad (0)                                                          [v2]
 //   22  u16  crc16 (CCITT-FALSE over bytes 0..21)                             [v2]
 //   22  u8   synth[RL_SYNTH_BYTES]  the synths' defaults (synthdef.h),
-//            0xFF = the ROM's value                                           [v3]
-//   94  u16  crc16 (CCITT-FALSE over bytes 0..93)                             [v3]
+//            0xFF = the ROM's value                                     [v3, v4]
+//   95  u16  crc16 (CCITT-FALSE over bytes 0..94)                             [v4]
 // A version-1 record (22 bytes: crc over 0..19 at offset 20, no volume) is
 // still accepted and reads as volume 127, a version-2 record reads with
-// every synth parameter original, so a card upgrades in place.
+// every synth parameter original, a version-3 record (72 synth bytes, crc
+// at 94) without the OPL3 filter's byte, so a card upgrades in place.
 // Anything else (blank sector, bad magic/crc) = defaults.
 //
 // The web flasher reads the whole sector and takes the newest valid record
@@ -53,8 +54,8 @@
 #include "synthdef.h"
 
 #define RL_SETTINGS_MAGIC    0x54534C52u   /* "RLST" */
-#define RL_SETTINGS_VERSION  3u
-#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v3 record bytes incl. crc: 96 */
+#define RL_SETTINGS_VERSION  4u
+#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v4 record bytes incl. crc: 97 */
 #define RL_SETTINGS_V2_LEN   24
 #define RL_SETTINGS_V1_LEN   22
 #define RL_SETTINGS_SLOT_LEN 256         /* one flash page */

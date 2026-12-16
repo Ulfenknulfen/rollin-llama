@@ -167,7 +167,7 @@ synth, for the parameters the originals take over MIDI:
 | SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts |
 | GS2K | as the SC-55s, without master tune, transpose and master pan |
 | BeepBlaster | start mode: BTS or Beep |
-| OPL3 | start bank: SB16 Windows Instruments or DMXOPL |
+| OPL3 | start bank: SB16 Windows Instruments or DMXOPL; SB16 output filter on or off (live) |
 
 Each parameter is either *Original*, the synth's own value, or yours. The
 board sends yours after the persona starts and again right after every

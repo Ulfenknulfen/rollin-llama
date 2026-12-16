@@ -31,6 +31,11 @@
 // write per audio clock, far faster than the link can fill it; a write that
 // finds it full is dropped and counted.
 //
+// The SB16's output filter (rl_opl3_lpf.sv) sits behind the chip, off after
+// a reset. The RP2040 switches it with a write to bank 1, register 0xFF
+// (bulk address 0x8001FF), which the YMF262 does not have: data bit 0 = on.
+// That write stays here and never reaches the chip's FIFO.
+//
 // Frames back to the system clock: the chip's output holds for a whole
 // frame, so a toggle through a 2FF synchronizer marks each new one and the
 // system side takes the held sample (sys <-> clk245 are declared async, with
@@ -53,25 +58,32 @@ module rl_opl3
     input  wire        clk_opl,
     input  wire        rst_opl,
     input  wire        frame_tick,          // clk_opl: the DAC starts a frame
-    // audio out (system clock): one frame per aud_tick
-    output reg         aud_tick,
-    output reg  signed [15:0] aud_l, aud_r,
+    // audio out (system clock): one frame per aud_tick, after the SB16 filter
+    output wire        aud_tick,
+    output wire signed [15:0] aud_l, aud_r,
     // diagnostics (system clock)
     output reg  [31:0] frames,
     output reg  [63:0] hash,
     output reg  [15:0] wr_cnt,
     output reg  [7:0]  wr_drops
 );
+    // ---- the filter switch: bank 1 register 0xFF, kept on this side -------------
+    wire ctl_wr = wr_valid && wr_bank && wr_addr == 8'hFF;
+    reg  lpf_en;
+    always_ff @(posedge clk)
+        if (rst) lpf_en <= 1'b0;
+        else if (ctl_wr) lpf_en <= wr_data[0];
+
     // ---- register writes: sys -> clk_opl ------------------------------------------
     wire        wf_full, rf_empty;
     wire [16:0] rf_data;
     rl_afifo #(.WIDTH(17), .LOG2DEPTH(4)) u_wfifo (
-        .wclk(clk), .wrst(rst), .wpush(wr_valid), .wdata({wr_bank, wr_addr, wr_data}), .wfull(wf_full),
+        .wclk(clk), .wrst(rst), .wpush(wr_valid && !ctl_wr), .wdata({wr_bank, wr_addr, wr_data}), .wfull(wf_full),
         .rclk(clk_opl), .rrst(rst_opl), .rpop(!rf_empty), .rdata(rf_data), .rempty(rf_empty)
     );
     always_ff @(posedge clk) begin
         if (rst) begin wr_cnt <= '0; wr_drops <= '0; end
-        else if (wr_valid) begin
+        else if (wr_valid && !ctl_wr) begin
             if (wf_full) begin if (wr_drops != 8'hFF) wr_drops <= wr_drops + 8'd1; end
             else wr_cnt <= wr_cnt + 16'd1;
         end
@@ -107,20 +119,31 @@ module rl_opl3
         if (s_valid) begin hold_l <= s_l; hold_r <= s_r; tgl <= ~tgl; end
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "no" *) reg t_s1 = 1'b0, t_s2 = 1'b0;
     reg t_s3 = 1'b0;
+    reg               raw_tick;
+    reg signed [15:0] raw_l, raw_r;
     always_ff @(posedge clk) begin
         t_s1 <= tgl; t_s2 <= t_s1; t_s3 <= t_s2;
-        aud_tick <= 1'b0;
+        raw_tick <= 1'b0;
         if (t_s2 != t_s3 && run && !rst) begin
-            aud_tick <= 1'b1; aud_l <= hold_l; aud_r <= hold_r;
+            raw_tick <= 1'b1; raw_l <= hold_l; raw_r <= hold_r;
         end
     end
 
+    // ---- the SB16's output filter: 12 clocks, then the frame goes out -------------
+    rl_opl3_lpf u_lpf (
+        .clk(clk), .rst(rst), .en(lpf_en),
+        .in_tick(raw_tick), .in_l(raw_l), .in_r(raw_r),
+        .out_tick(aud_tick), .out_l(aud_l), .out_r(aud_r)
+    );
+
+    // the hash is of the chip's frames, before the filter: the regression
+    // baseline (sim/bbtop) holds with the filter on or off
     always_ff @(posedge clk) begin
         if (rst) begin
             frames <= '0; hash <= '0;
-        end else if (aud_tick) begin
+        end else if (raw_tick) begin
             frames <= frames + 32'd1;
-            hash <= {hash[62:0], hash[63]} ^ {32'd0, aud_l, aud_r};
+            hash <= {hash[62:0], hash[63]} ^ {32'd0, raw_l, raw_r};
         end
     end
 endmodule

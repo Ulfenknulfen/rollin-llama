@@ -28,6 +28,7 @@ read_verilog -sv $REPO/hdl/opl3/vendor/opl3_pkg.sv
 foreach f [lsort [glob $REPO/hdl/opl3/vendor/*.sv]] {
     if {[file tail $f] ne "opl3_pkg.sv"} { read_verilog -sv $f }
 }
+read_verilog -sv $REPO/hdl/opl3/rl_opl3_lpf.sv
 read_verilog -sv $REPO/hdl/opl3/rl_opl3.sv
 
 read_verilog -sv $REPO/hdl/card/rl_psram_ctrl.sv

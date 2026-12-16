@@ -13,6 +13,8 @@
 static uint8_t out[4096]; static int out_n, units;
 void midi_merge_inject(int src, const uint8_t *b, uint16_t n) { (void)src; memcpy(out + out_n, b, n); out_n += n; units++; }
 static uint8_t reply[64]; static unsigned reply_n;
+static int hw_writes; static uint32_t hw_addr; static uint16_t hw_val;
+void bulk_write_halfword(uint32_t a, uint16_t v) { hw_writes++; hw_addr = a; hw_val = v; }
 void hal_midi_reply(const uint8_t *m, unsigned n) { reply_n = n; memcpy(reply, m, n); }
 
 static int fails;
@@ -43,7 +45,7 @@ int main(void)
     synthdef_init(store);
     CHECK(synthdef_get(PSEL_KIND_MT32, 0) == 9 && !synthdef_dirty(), "init: the saved values, nothing unsaved");
     synthdef_set(PSEL_KIND_MT32, 0, -1);
-    CHECK(synthdef_count(PSEL_KIND_MT32) == 5 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 1
+    CHECK(synthdef_count(PSEL_KIND_MT32) == 5 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 2
           && synthdef_count(PSEL_KIND_BB_BTS) == 1 && synthdef_count(PSEL_KIND_BB_BEEP) == 0, "counts");
 
     // nothing set: nothing sent
@@ -93,7 +95,25 @@ int main(void)
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 0, 0, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
     CHECK(synthdef_get(PSEL_KIND_OPL3, 0) == -1 && units == 0, "OPL3 start mode back to original: nothing sent");
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(c, sizeof c); }
-    CHECK(units == 0, "0A on the OPL3: nothing sent");
+    CHECK(units == 0, "0A on the OPL3: no MIDI");
+    // the OPL3's SB16 filter: a write to bank 1 register 0xFF, at the start and live
+    hw_writes = 0;
+    synthdef_running(PSEL_KIND_OPL3); synthdef_apply(0);
+    CHECK(hw_writes == 1 && hw_addr == 0x8001FF && hw_val == 0, "OPL3 start: filter written off (original)");
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 1, 1, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(hw_writes == 2 && hw_val == 1 && synthdef_get(PSEL_KIND_OPL3, 1) == 1, "filter on: written at once");
+    synthdef_apply(0);
+    CHECK(hw_writes == 3 && hw_val == 1, "OPL3 start with the filter set: on");
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 0, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(hw_writes == 4 && hw_val == 0, "filter back to original: off at once");
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 1, 1, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(hw_val == 0 && synthdef_get(PSEL_KIND_OPL3, 1) == -1, "0A: filter off at once");
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 0, 1, 1, 0xF7 }; int w = hw_writes; synthdef_cmd(c, sizeof c);
+      CHECK(hw_writes == w, "the start mode writes nothing"); synthdef_set(PSEL_KIND_OPL3, 0, -1); }
+    synthdef_running(PSEL_KIND_MT32); { int w = hw_writes;
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 1, 1, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(hw_writes == w, "filter set while another persona runs: stored only"); synthdef_set(PSEL_KIND_OPL3, 1, -1); }
 
     // commands: 08 set while running -> that value now; 08 unset -> the reset value now; 09 query; 0A
     synthdef_running(PSEL_KIND_SC55MK1); clear();
@@ -111,7 +131,7 @@ int main(void)
     CHECK(reply_n == 9 + 40 && reply[4] == 0x09 && reply[5] == PSEL_KIND_MK2 && reply[6] == 1 && reply[7] == 20 && reply[48] == 0xF7, "09 reply frame, unsaved (%u)", reply_n);
     CHECK(reply[8] == 1 && reply[9] == 74 && reply[10] == 0 && reply[8 + 2 * 19] == 1 && reply[9 + 2 * 19] == 30, "09 reply values");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(q, sizeof q); }
-    CHECK(reply_n == 9 + 2 && reply[7] == 1, "09 for the OPL3: its start mode");
+    CHECK(reply_n == 9 + 4 && reply[7] == 2, "09 for the OPL3: start mode and filter");
     synthdef_running(PSEL_KIND_MK2);
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MK2, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
     int any = 0; for (int i = 0; i < 20; i++) any |= synthdef_get(PSEL_KIND_MK2, i) >= 0;

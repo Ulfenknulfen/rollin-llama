@@ -91,3 +91,20 @@ default bank. `main.c` switches between the two drivers live (a long
 press, or the SysEx names `OPL3_DMX` and `OPL3`): the notes end, the other
 driver initialises the chip. `sim/rp2040` `make unitopl3dmx` tests the
 driver on the block.
+
+## The SB16 output filter
+
+A recording of a Sound Blaster 16 with a real YMF262 and of the OPL3 persona,
+both playing the same MIDI file, matches within 1 dB up to 6 kHz; above, the
+SB16 falls off as an analogue second-order low-pass at 9.8 kHz would (4 dB
+down at 11 kHz, 10 dB at 18 kHz): the card's output stage after its DAC.
+`rl_opl3_lpf.sv` adds that filter behind the chip, switchable: a biquad
+matched to the analogue magnitude (Vicanek 2016; within 0.5 dB up to 18 kHz,
+where a bilinear design would cut 20 dB), one multiplier, 12 system clocks a
+frame. It is off after a reset; the RP2040 switches it with a write to bank
+1 register 0xFF (bulk address 0x8001FF, data bit 0), a register the YMF262
+does not have, which `rl_opl3.sv` keeps and never passes to the chip. The
+firmware writes it when the OPL3 starts and whenever the setting changes
+(Synth defaults, the OPL3's "SB16 output filter"; original = off). The
+audio hash is taken before the filter, so `sim/bbtop`'s baseline holds either
+way.

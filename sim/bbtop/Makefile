@@ -23,7 +23,7 @@ BB_HASH_0 := 5d79dc2eed3652c1
 BB_HASH_2 := b578ab1918804bb9
 OPL3 := $(HDL)/opl3/vendor
 
-SRCS := $(OPL3)/opl3_pkg.sv $(filter-out $(OPL3)/opl3_pkg.sv,$(wildcard $(OPL3)/*.sv)) $(HDL)/opl3/rl_opl3.sv \
+SRCS := $(OPL3)/opl3_pkg.sv $(filter-out $(OPL3)/opl3_pkg.sv,$(wildcard $(OPL3)/*.sv)) $(HDL)/opl3/rl_opl3_lpf.sv $(HDL)/opl3/rl_opl3.sv \
         $(HDL)/bb/bb_mcu.sv $(HDL)/bb/bb_core.sv \
         $(CARD)/rl_afifo.sv $(CARD)/rl_bulk_rx.sv $(CARD)/rl_uart.sv $(CARD)/rl_audio_stream.sv \
         $(CARD)/rl_i2s_tx.sv $(CARD)/rl_dac_gain.sv $(CARD)/rl_vol_rom.sv $(CARD)/rl_psram_ctrl.sv $(CARD)/rl_psram_bridge.sv \

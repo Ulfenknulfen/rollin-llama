@@ -40,6 +40,17 @@ const syn = new Uint8Array(SYNTH_BYTES).fill(0xff); syn[0] = 3; syn[SYNTH_BYTES 
 sec.fill(0xff); sec.set(encodeSettings({ flags: 1, lastPersona: 'mt32', volume: 50, synth: syn }));
 const e = decodeSettingsSector(sec);
 check(e.valid && e.synth[0] === 3 && e.synth[SYNTH_BYTES - 1] === 127 && e.synth[1] === 0xff, 'synth defaults round trip');
+// a v3 record (72 synth bytes, CRC at 94) still reads; the filter byte is original
+{
+  const r = new Uint8Array(96); const dv = new DataView(r.buffer);
+  r.set([0x52, 0x4C, 0x53, 0x54]); dv.setUint32(4, 3, true); r[20] = 50;
+  r.fill(0xff, 22, 94); r[22] = 7;
+  let c = 0xffff; for (let i = 0; i < 94; i++) { c ^= r[i] << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
+  dv.setUint16(94, c, true);
+  sec.fill(0xff); sec.set(r);
+  const d3 = decodeSettingsSector(sec);
+  check(d3.valid && d3.volume === 50 && d3.synth[0] === 7 && d3.synth[72] === 0xff, 'v3 record reads');
+}
 
 console.log(`settings_js_test: ${n} images, ${fails ? 'FAIL' : 'ALL PASS'}`);
 process.exit(fails ? 1 : 0);

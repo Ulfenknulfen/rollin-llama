@@ -204,7 +204,7 @@ static void log_tests(void)
         programs = 0;
         CHECK(settings_save(&t) == 0 && programs == 1 && !slot_is_empty(1), "v1 in slot 0: an unchanged save still writes v3 to slot 1");
         settings_load(&t);
-        CHECK(same(&s, &t) && SLOT(1)[4] == 3, "v1 in slot 0: slot 1 is v3");
+        CHECK(same(&s, &t) && SLOT(1)[4] == 4, "v1 in slot 0: slot 1 is v4");
     }
     erase_sector();
     dump("blank");
@@ -227,8 +227,8 @@ int main(int argc, char **argv)
     CHECK(t.flags == RL_SETTINGS_DEFAULT_FLAGS && t.last_persona[0] == 0, "bad crc -> defaults");
     uint8_t r[RL_SETTINGS_REC_LEN]; settings_encode(&s, r);
     CHECK(r[0] == 'R' && r[1] == 'L' && r[2] == 'S' && r[3] == 'T', "magic bytes");
-    CHECK(r[4] == 3 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v3 layout: version 3, volume at 20, pad 0");
-    CHECK(r[22] == 0xFF && r[21 + RL_SYNTH_BYTES] == 0xFF, "v3 layout: the synth bytes at 22, original = 0xFF");
+    CHECK(r[4] == 4 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v4 layout: version 4, volume at 20, pad 0");
+    CHECK(r[22] == 0xFF && r[21 + RL_SYNTH_BYTES] == 0xFF, "v4 layout: the synth bytes at 22, original = 0xFF");
 
     // the synth defaults round trip
     s.synth[0] = 5; s.synth[RL_SYNTH_BYTES - 1] = 127;
@@ -237,6 +237,18 @@ int main(int argc, char **argv)
     CHECK(same(&s, &t), "synth defaults round trip");
     s.synth[0] = s.synth[RL_SYNTH_BYTES - 1] = 0xFF;
     CHECK(settings_save(&s) == 0, "synth defaults back to original");
+    // a version-3 record (72 synth bytes, crc at 94) reads with the OPL3 filter's byte original
+    {
+        uint8_t v3[96]; memset(v3, 0, sizeof v3);
+        memcpy(v3, "RLST", 4); v3[4] = 3; memcpy(v3 + 12, "OPL3", 4); v3[20] = 77;
+        memset(v3 + 22, 0xFF, 72); v3[22] = 9; v3[22 + 71] = 1;
+        uint16_t c = 0xFFFF;
+        for (int i = 0; i < 94; i++) c = link_crc16(c, v3[i]);
+        v3[94] = (uint8_t)c; v3[95] = (uint8_t)(c >> 8);
+        uint8_t slot[RL_SETTINGS_REC_LEN]; memset(slot, 0xFF, sizeof slot); memcpy(slot, v3, sizeof v3);
+        rl_settings_t u; memset(u.synth, 0, RL_SYNTH_BYTES);
+        CHECK(settings_decode(slot, &u) == 0 && u.volume == 77 && u.synth[0] == 9 && u.synth[71] == 1 && u.synth[72] == 0xFF, "v3 record decodes, filter byte original");
+    }
     // a version-2 record (24 bytes, crc over 0..21) reads with every synth parameter original
     {
         uint8_t v2[RL_SETTINGS_V2_LEN];

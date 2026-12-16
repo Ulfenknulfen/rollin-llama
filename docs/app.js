@@ -648,7 +648,9 @@ const SYNTHS = [
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
-    params: [{ i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL'], start: 0 }] },
+    params: [{ i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL'], start: 0 },
+             // the SB16's output filter (hdl/opl3/rl_opl3_lpf.sv): live, the board switches it at once
+             { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 0, live: true }] },
 ];
 let synthSupported = false;
 let synthTab = SYNTHS[0];
@@ -763,7 +765,7 @@ function renderSynth() {
     ctl.addEventListener('change', async () => {
       synthVals[p.i] = { set: 1, value: +ctl.value };
       synthUnsaved = true;
-      if (synthTab.startOnly)
+      if (synthTab.startOnly && !p.live)
         setStatus('synth-status', tr('{name}: applies the next time it starts (power-up, or switched to from another persona).', { name: synthTab.label }), 'ok');
       rst.className = ''; val.className = 'val set'; val.textContent = text(ctl.value);
       $('btn-synth-save').disabled = false; setText($('btn-synth-save'), tr('Save (unsaved changes)'));
