@@ -109,7 +109,13 @@ static uint8_t tap;                          // capture tap after the stage, liv
 
 static int stage_on(int kind) { return has_stage(kind) && v && v[SYNTHDEF_STAGE_OFS + kind] == 1; }
 
-void synthdef_stage_push(int kind) { bulk_write_halfword(RL_AN_HW, (uint16_t)(stage_on(kind) | tap << 1)); }
+// With the stage on, the capture stream and USB audio tap after it too, so they
+// carry what the DAC plays; with it off they stay on the bit-exact frames.
+void synthdef_stage_push(int kind)
+{
+    int on = stage_on(kind);
+    bulk_write_halfword(RL_AN_HW, (uint16_t)(on | (on | tap) << 1));
+}
 
 void synthdef_stage_set(uint8_t mode)
 {

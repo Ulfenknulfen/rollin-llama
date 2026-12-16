@@ -46,10 +46,10 @@ export const DE = {
   'Set': 'Setzen',
   'Vintage output stage': 'Vintage-Ausgangsstufe',
   'Output': 'Ausgang',
-  'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible.':
-    'Der Frequenzgang von DAC und analogem Ausgang des Originals. Präsenzanhebung: +4 bis +5 dB um 12 kHz, darüber steiler Abfall. Deutlich hörbar.',
-  'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle.':
-    'Der Frequenzgang von DAC und analogem Ausgang des Originals. Sanfter Höhenabfall: −1 dB bei 8 kHz, −2 dB bei 12 kHz. Dezent.',
+  'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible. Analog output and USB audio alike.':
+    'Der Frequenzgang von DAC und analogem Ausgang des Originals. Präsenzanhebung: +4 bis +5 dB um 12 kHz, darüber steiler Abfall. Deutlich hörbar. Analoger Ausgang und USB-Audio gleichermaßen.',
+  'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle. Analog output and USB audio alike.':
+    'Der Frequenzgang von DAC und analogem Ausgang des Originals. Sanfter Höhenabfall: −1 dB bei 8 kHz, −2 dB bei 12 kHz. Dezent. Analoger Ausgang und USB-Audio gleichermaßen.',
   '2 · Firmware': '2 · Firmware',
   'Currently installed firmware:': 'Installierte Firmware:',
   'reading…': 'wird gelesen …',

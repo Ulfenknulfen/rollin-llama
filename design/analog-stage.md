@@ -84,16 +84,18 @@ into clk_sys). The tap bit leaves every hash and golden unchanged.
 Firmware (`core/synthdef.c`, `synthdef_stage_*`): one on/off per synth, the
 last parameter of its synth defaults: index 5 on the MT-32 and CM-32L, 20 on
 the SC-55 mk1 and mk2 (SysEx `F0 7D 52 4C 08 <kind> <param> <set> <value>
-F7`, off by default). The card's register gets the RUNNING synth's switch
-(+ the tap bit), pushed after `bulk_done()` at persona boot like the volume
-and on every change. The web flasher shows it in each synth's tab under
-"Synth defaults"; like the other values it is written to flash on Save.
+F7`, off by default). The card's register gets the RUNNING synth's switch,
+pushed after `bulk_done()` at persona boot like the volume and on every
+change. With the stage on, the firmware sets the tap bit too, so the capture
+stream and USB audio carry the filtered signal like the DAC; off, they stay
+on the bit-exact frames. The web flasher shows the switch in each synth's tab
+under "Synth defaults"; like the other values it is written to flash on Save.
 Settings records up to version 4 held one flag per family (bits 3 and 4);
 they read as on for both synths of the family.
 
 For measurements, SysEx `F0 7D 52 4C 05 <mm> F7` sets whole families live
 and unsaved: bit 0 = MT-32 and CM-32L on, bit 1 = both SC-55s on, bit 2 =
-capture tap after the stage (never saved); `06` queries (reply `... 06 <mm>
+capture tap after the stage even with the stage off (never saved); `06` queries (reply `... 06 <mm>
 F7`, a family bit is set if either synth is on).
 The synths switch independently because the stage does different things. On
 the MT-32/CM-32L it is a +5 dB presence peak. On the SC-55s it is a 2 dB

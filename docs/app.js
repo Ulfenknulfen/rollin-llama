@@ -608,7 +608,7 @@ const MT_PARAMS = [
   { i: 3, label: 'Reverb level', min: 0, max: 7, start: 3 },
   { h: 'Output', i: 5 },
   { i: 5, label: 'Vintage output stage', options: ['Off', 'On'], start: 0, board: true,
-    hint: 'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible.' },
+    hint: 'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible. Analog output and USB audio alike.' },
 ];
 const GS_PARAMS = [
   { h: 'System' },
@@ -638,7 +638,7 @@ const GS_PARAMS = [
 const SC55_PARAMS = [...GS_PARAMS,
   { h: 'Output', i: 20 },
   { i: 20, label: 'Vintage output stage', options: ['Off', 'On'], start: 0, board: true,
-    hint: 'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle.' },
+    hint: 'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle. Analog output and USB audio alike.' },
 ];
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [

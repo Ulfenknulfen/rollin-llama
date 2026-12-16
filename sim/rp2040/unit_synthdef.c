@@ -157,10 +157,10 @@ int main(void)
             synthdef_running(kinds[a]); clear(); hw_writes = 0;
             uint8_t on[]  = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)kinds[a], (uint8_t)par[a], 1, 9, 0xF7 };
             synthdef_cmd(on, sizeof on);
-            CHECK(hw_writes == 1 && hw_addr == RL_AN_HW && hw_val == 1 && units == 0 && synthdef_dirty(), "stage %d on: one register write, no MIDI", a);
+            CHECK(hw_writes == 1 && hw_addr == RL_AN_HW && hw_val == 3 && units == 0 && synthdef_dirty(), "stage %d on: one register write, no MIDI", a);
             int n = 0; for (int i = 0; i < 4; i++) n += synthdef_get(kinds[i], par[i]) == 1;
             CHECK(n == 1, "stage %d on: the other synths' stay off (%d on)", a, n);
-            for (int b = 0; b < 4; b++) { synthdef_stage_push(kinds[b]); CHECK(hw_val == (a == b), "boot of %d with %d on: %d", b, a, hw_val); }
+            for (int b = 0; b < 4; b++) { synthdef_stage_push(kinds[b]); CHECK(hw_val == (a == b ? 3 : 0), "boot of %d with %d on: %d", b, a, hw_val); }
             synthdef_apply(0); CHECK(units == 0, "the stage is not a MIDI default");
             uint8_t off[] = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)kinds[a], (uint8_t)par[a], 0, 0, 0xF7 };
             hw_val = 9; synthdef_cmd(off, sizeof off);

@@ -192,7 +192,8 @@ take (the others keep what the board holds), and changes only what differs. As w
 any edit, *Save* keeps the imported values. The file opens in any
 spreadsheet program, so presets can be kept and shared.
 The vintage output stage is not a MIDI parameter: the board switches it in
-the FPGA, at once and for that synth alone, and it is off by default. A
+the FPGA, at once and for that synth alone, on the analog output and on USB
+audio alike, and it is off by default. A
 board that had it on per family (MT-32/CM-32L, SC-55s) in older firmware
 comes up with it on for both synths of that family.
 The BeepBlaster's and the OPL3's originals have no such parameters; for
