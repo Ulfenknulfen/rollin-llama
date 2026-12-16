@@ -83,10 +83,7 @@
   #connect button + button { margin-left: .5rem; }
   #firmware p { margin-top: 1.1rem; }
   #firmware .facts { display: grid; grid-template-columns: max-content 1fr; column-gap: .6rem; row-gap: .15rem; }
-  #settings .opt, #stage .opt { display: block; margin: .35rem 0; }
-  #stage .opt { margin: .6rem 0; display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: baseline; }
-  #stage .opt input { margin: 0; grid-row: 1 / span 2; align-self: start; position: relative; top: .15rem; }
-  #stage .opt .sub { grid-column: 2; margin: .15rem 0 0; }
+  #settings .opt { display: block; margin: .35rem 0; }
   #persona .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
   #persona .opt { margin: .6rem 0 0; display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: baseline; }
   #persona .opt input { margin: 0; grid-row: 1 / span 2; align-self: start; position: relative; top: .15rem; }
@@ -109,6 +106,7 @@
   #synth-params { display: grid; grid-template-columns: max-content 1fr 13rem max-content; column-gap: .8rem;
                   row-gap: .35rem; align-items: center; margin-top: .9rem; }
   #synth-params h3 { grid-column: 1 / -1; margin: .7rem 0 0; font-size: .9rem; color: var(--dim); font-weight: 600; }
+  #synth-params .hint { grid-column: 2 / -1; margin: 0; }
   #synth-params input[type=range] { width: 100%; accent-color: var(--accent); }
   #synth-params select { width: 100%; }
   #synth-params .val { font-family: ui-monospace, monospace; font-size: .82rem; color: var(--dim); text-align: right; }
@@ -318,6 +316,9 @@
       writes). "Default" next to a parameter and "Restore defaults" set it back
       to original and send that value at once. For the BeepBlaster and the OPL3 it sets the
       mode they start in; their switches still flip it while they run.
+      The vintage output stage is a switch of its own for each of the MT-32,
+      CM-32L, SC-55 mk1 and SC-55 mk2: no MIDI message, and off by default
+      (flat, bit-exact).
       "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an
       import is checked first and needs "Save" like any edit.
     </p>
@@ -344,25 +345,6 @@
       <button id="btn-set-volume" data-i18n>Set</button>
     </div>
     <div class="status" id="volume-status"></div>
-  </section>
-
-  <section id="stage">
-    <h2 data-i18n>Vintage output stage</h2>
-    <p class="tag" data-i18n>
-      Reproduces the frequency response of the original units' DAC and
-      analog output stage, per synth family. Switches live while the board
-      is in normal (MIDI) mode; the board remembers each choice. Off =
-      flat, bit-exact.
-    </p>
-    <label class="opt"><input type="checkbox" id="stage-mt" disabled>
-      MT-32 / CM-32L
-      <span class="tag sub" data-i18n>Presence lift: +4 to +5 dB around 12 kHz, then a
-      steep roll-off. Clearly audible.</span></label>
-    <label class="opt"><input type="checkbox" id="stage-sc" disabled>
-      SC-55 mk1 / mk2
-      <span class="tag sub" data-i18n>Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz.
-      Subtle.</span></label>
-    <div class="status" id="stage-status"></div>
   </section>
 
   <section id="firmware" class="hidden">

@@ -4,8 +4,8 @@
 //
 // Normal mode: the board is a USB-MIDI device ("Rollin' Llama"). The live-mode
 // operations are the BOOTSEL doorbell SysEx (F0 7D 52 4C 02 F7), persona
-// select and query (01, 07), volume (03, 04) and the vintage output stage
-// (05, 06); everything else — version read,
+// select and query (01, 07), volume (03, 04) and the synth defaults (08..0B);
+// everything else — version read,
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
 import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, OPL3_DMX_ID, sha1hex } from './roms.js';
@@ -15,7 +15,7 @@ import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
 import { filePlan, applyXform, applyXformFwd } from './transforms.js';
 import { openPicoboot, parseUf2, flashUf2, ClaimBlockedError,
          FLASH_BASE, SECTOR, PAGE } from './picoboot.js';
-import { SETTINGS_OFF, RECORD_LEN, SECTOR_LEN, FLAG_USB_VENDOR, FLAG_USB_AUDIO, FLAG_ANALOG_MASK,
+import { SETTINGS_OFF, RECORD_LEN, SECTOR_LEN, FLAG_USB_VENDOR, FLAG_USB_AUDIO,
          VOLUME_MAX, decodeSettingsSector, encodeSettings } from './settings.js';
 import { readBoardRev, minHwFromVerBlk, revText } from './boardrev.js';
 import { hashPersona, blockErase, ledPulse, forgetStubs,
@@ -93,10 +93,6 @@ const RPI_VID = 0x2e8a, RPI_BOOT_PID = 0x0003;
 const DOORBELL = [0xF0, 0x7D, 0x52, 0x4C, 0x02, 0xF7];
 const VOLUME_SYX = v => [0xF0, 0x7D, 0x52, 0x4C, 0x03, v & 0x7F, 0xF7];
 const VOLUME_QUERY = [0xF0, 0x7D, 0x52, 0x4C, 0x04, 0xF7];   // reply: same, + vv before F7
-// vintage output stage: bit 0 MT-32 family, bit 1 SC-55 family, bit 2 capture
-// tap after the stage (live only, the firmware does not save it)
-const STAGE_SYX = m => [0xF0, 0x7D, 0x52, 0x4C, 0x05, m & 0x07, 0xF7];
-const STAGE_QUERY = [0xF0, 0x7D, 0x52, 0x4C, 0x06, 0xF7];   // reply: same, + mode before F7
 const PERSONA_SYX = id => [0xF0, 0x7D, 0x52, 0x4C, 0x01, ...[...id].map(c => c.charCodeAt(0) & 0x7F), 0xF7];
 const PERSONA_QUERY = [0xF0, 0x7D, 0x52, 0x4C, 0x07, 0xF7];   // reply: 07 <state> <name> F7, also sent unasked on every switch
 const PSTATE_STARTING = 0, PSTATE_RUNNING = 1, PSTATE_FAILED = 2, PSTATE_NONE = 3;
@@ -227,7 +223,6 @@ $('btn-connect').addEventListener('click', async () => {
     $('persona').classList.add('hidden');     // live controls: MIDI mode only
     $('synth').classList.add('hidden');
     $('volume').classList.add('hidden');
-    $('stage').classList.add('hidden');
     // Read again when the board is back in MIDI mode: the firmware flashed
     // here may not answer the persona query.
     personaKnown = false;
@@ -319,7 +314,6 @@ navigator.usb?.addEventListener('disconnect', e => {
   $('settings').classList.add('hidden');
   showPersonaSection();
   $('volume').classList.remove('hidden');
-  $('stage').classList.remove('hidden');
   $('fw-progress').classList.add('hidden');
   verifyBar.hide();
   $('btn-flash-fw').disabled = false;
@@ -460,8 +454,7 @@ $('btn-save-settings').addEventListener('click', async () => {
     return;
   }
   const flags = ($('set-vendor').checked ? FLAG_USB_VENDOR : 0) |
-                ($('set-audio').checked ? FLAG_USB_AUDIO : 0) |
-                (settings.flags & FLAG_ANALOG_MASK);     // the firmware's (live card); carried through
+                ($('set-audio').checked ? FLAG_USB_AUDIO : 0);
   linkBusy = true;
   $('btn-save-settings').disabled = true;
   try {
@@ -599,6 +592,10 @@ const SYNTH_SYX = (k, i, set, v) => [0xF0, 0x7D, 0x52, 0x4C, 0x08, k, i, set ? 1
 const SYNTH_QUERY = k => [0xF0, 0x7D, 0x52, 0x4C, 0x09, k, 0xF7];
 const SYNTH_RESTORE = k => [0xF0, 0x7D, 0x52, 0x4C, 0x0A, k, 0xF7];
 const SYNTH_SAVE = [0xF0, 0x7D, 0x52, 0x4C, 0x0B, 0xF7];
+// The vintage output stage (design/analog-stage.md), a switch per synth that
+// the board applies at once and nothing sends as MIDI. Off is the default,
+// not the original's sound, so its row says Default (board: true). A firmware
+// before it reports fewer parameters: the row stays hidden.
 const sgn = x => (x > 0 ? '+' : '') + x;
 const MT_PARAMS = [
   { h: 'System' },
@@ -609,6 +606,9 @@ const MT_PARAMS = [
   { i: 1, label: 'Reverb mode', options: ['Room', 'Hall', 'Plate', 'Tap delay'], start: 0 },
   { i: 2, label: 'Reverb time', min: 0, max: 7, start: 5, fmt: v => String(v + 1) },
   { i: 3, label: 'Reverb level', min: 0, max: 7, start: 3 },
+  { h: 'Output', i: 5 },
+  { i: 5, label: 'Vintage output stage', options: ['Off', 'On'], start: 0, board: true,
+    hint: 'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible.' },
 ];
 const GS_PARAMS = [
   { h: 'System' },
@@ -635,12 +635,17 @@ const GS_PARAMS = [
   { i: 17, label: 'Send to reverb', min: 0, max: 127, start: 0 },
   { i: 19, label: 'Send, all parts', min: 0, max: 127, start: 0 },
 ];
+const SC55_PARAMS = [...GS_PARAMS,
+  { h: 'Output', i: 20 },
+  { i: 20, label: 'Vintage output stage', options: ['Off', 'On'], start: 0, board: true,
+    hint: 'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle.' },
+];
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [
   { kind: 1, id: 'mt32',    label: 'MT-32',      params: MT_PARAMS },
   { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: MT_PARAMS },
-  { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: GS_PARAMS },
-  { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: GS_PARAMS },
+  { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: SC55_PARAMS },
+  { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: SC55_PARAMS },
   // the GS2K's reverb resets to an MU2000 state that no GS reverb type gives
   { kind: 4, id: 'gs2k',    label: 'GS2K',       params: GS_PARAMS.filter(p => p.gs2k !== false)
       .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000', noLive: true } : p) },
@@ -740,6 +745,7 @@ function renderSynth() {
   $('btn-synth-save').disabled = !synthUnsaved;
   setText($('btn-synth-save'), synthUnsaved ? tr('Save (unsaved changes)') : tr('Save'));
   for (const p of synthTab.params) {
+    if (synthVals && p.i >= synthVals.length) continue;   // not in this firmware
     if (p.h) { const h = document.createElement('h3'); h.textContent = tr(p.h); box.append(h); continue; }
     const cur = synthVals?.[p.i];
     const set = !!cur?.set;
@@ -756,7 +762,7 @@ function renderSynth() {
     const val = document.createElement('span'); val.className = 'val' + (set ? ' set' : '');
     const text = v => p.options ? tr('set') : (p.fmt ? dec(tr(p.fmt(+v))) : String(v));
     const defv = p.defText ?? (p.options ? tr(p.options[p.start]) : text(p.start));
-    const orig = tr('Original ({v})', { v: defv });
+    const orig = p.board ? tr('Default ({v})', { v: defv }) : tr('Original ({v})', { v: defv });
     val.textContent = set ? text(ctl.value) : orig;
     const rst = document.createElement('button'); rst.textContent = tr('Default ({v})', { v: defv });
     rst.title = tr('Back to the original value, {v}, live', { v: defv });
@@ -783,6 +789,7 @@ function renderSynth() {
       } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
     });
     box.append(lab, ctl, val, rst);
+    if (p.hint) { const t = document.createElement('span'); t.className = 'tag hint'; t.textContent = tr(p.hint); box.append(t); }
   }
 }
 
@@ -943,7 +950,7 @@ onLanguage(renderSynth);
 function volumeLabel(v) {
   return v === 0 ? tr('0 · mute') : dec(`${v} · ${(-0.5 * (VOLUME_MAX - v)).toFixed(1)} dB`);
 }
-let volumeKnown = false, stageKnown = false;
+let volumeKnown = false;
 function showVolume() {
   const v = +$('vol-slider').value;
   setText($('vol-value'), volumeKnown ? volumeLabel(v) : tr('{v} (not read)', { v: volumeLabel(v) }));
@@ -963,15 +970,6 @@ function onMidiMessage(e) {
     $('vol-slider').value = Math.min(d[5], VOLUME_MAX);
     showVolume();
     setStatus('volume-status', '');
-  }
-  if (d.length === 7 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
-      d[3] === 0x4C && d[4] === 0x06 && d[6] === 0xF7) {
-    stageKnown = true;
-    $('stage-mt').checked = !!(d[5] & 1);
-    $('stage-sc').checked = !!(d[5] & 2);
-    $('stage-mt').disabled = false;
-    $('stage-sc').disabled = false;
-    setStatus('stage-status', '');
   }
   if (d.length >= 7 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x07 && d[d.length - 1] === 0xF7) {
@@ -1001,7 +999,7 @@ function onMidiMessage(e) {
     renderSynth();
   }
 }
-// Ask the board for its level, stage and persona; silent when it is not in
+// Ask the board for its level and persona; silent when it is not in
 // MIDI mode. The
 // query is repeated every QUERY_MS until a reply lands — a board that has
 // just (re)appeared on USB may not be draining MIDI yet, and a single lost
@@ -1014,9 +1012,8 @@ async function queryLive() {
     const inp = midiIn();
     if (!out || !inp) return;
     inp.onmidimessage = onMidiMessage;
-    volumeKnown = false; stageKnown = false; personaKnown = false;
+    volumeKnown = false; personaKnown = false;
     showPersona();
-    $('stage-mt').disabled = true; $('stage-sc').disabled = true;
     clearTimeout(queryTimer);
     readingDone();
     readingDone = slowStatus('volume-status', tr('Reading the current level…'));
@@ -1040,7 +1037,6 @@ async function queryLive() {
         return;
       }
       out.send(VOLUME_QUERY);
-      if (!stageKnown) out.send(STAGE_QUERY);   // older firmware: no reply, box stays disabled
       if (!personaKnown) out.send(PERSONA_QUERY);   // older firmware: no reply, section stays hidden
       queryTimer = setTimeout(tick, QUERY_MS);
     };
@@ -1066,27 +1062,6 @@ navigator.permissions?.query({ name: 'midi', sysex: true }).then(async st => {
   await queryLive();
   watchArrivals();
 }).catch(() => { /* no permissions API for midi: wait for the first Set */ });
-
-// Vintage output stage: one SysEx per click carrying both family bits,
-// live; the board persists them with the volume's idle auto-save. The boxes
-// are enabled by the query reply, so a firmware without the stage never
-// gets switches it would ignore.
-async function sendStage(box) {
-  const mt = $('stage-mt').checked, sc = $('stage-sc').checked;
-  try {
-    const out = await midiOut('stage-status');
-    if (!out) { box.checked = !box.checked; return; }
-    out.send(STAGE_SYX((mt ? 1 : 0) | (sc ? 2 : 0)));
-    setStatus('stage-status',
-      tr('MT-32 / CM-32L {mt}, SC-55 {sc} — the board stores it after a few idle seconds.',
-        { mt: mt ? tr('on') : tr('off'), sc: sc ? tr('on') : tr('off') }), 'ok');
-  } catch (e) {
-    box.checked = !box.checked;
-    setStatus('stage-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err');
-  }
-}
-$('stage-mt').addEventListener('change', e => sendStage(e.target));
-$('stage-sc').addEventListener('change', e => sendStage(e.target));
 
 $('btn-set-volume').addEventListener('click', async () => {
   const v = Math.min(Math.max(+$('vol-slider').value, 0), VOLUME_MAX);

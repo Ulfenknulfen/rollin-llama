@@ -96,14 +96,12 @@ Use the **[web flasher](https://eivindbohler.github.io/rollin-llama/)**
 4. Optional: the *Volume* section (shown while the board is in normal MIDI
    mode) sets the headphone/line-out level live; the board stores it a few
    seconds after the last change and restores it on power-up.
-5. Optional: the *Vintage output stage* section (shown while the board is
-   in normal MIDI mode) switches on a model of the original units' output
-   circuit, one switch for the MT-32/CM-32L and one for the SC-55s (GS2K
-   has none); see the [FAQ](#faq). The board remembers each choice.
-6. Optional: the *Synth defaults* section (shown while the board is in
+5. Optional: the *Synth defaults* section (shown while the board is in
    normal MIDI mode) sets the starting values of the MT-32, CM-32L, SC-55s
-   and GS2K; see [Synth defaults](#synth-defaults).
-7. Optional: the *Settings* section (shown while the board is in BOOTSEL
+   and GS2K, and switches the vintage output stage, a model of the original
+   unit's output circuit, for each of the MT-32, CM-32L and SC-55s (GS2K has
+   none, see the [FAQ](#faq)); see [Synth defaults](#synth-defaults).
+6. Optional: the *Settings* section (shown while the board is in BOOTSEL
    mode) switches the board's extra USB interfaces (audio capture stream,
    USB audio) on; both are off until you enable them. Your computer sees
    each one as its own device, so it may ask for permission once per
@@ -163,9 +161,9 @@ synth, for the parameters the originals take over MIDI:
 
 | Persona | Parameters |
 |---|---|
-| MT-32, CM-32L | master tune, master volume, reverb mode (room, hall, plate, tap delay), reverb time and level |
-| SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts |
-| GS2K | as the SC-55s, without master tune, transpose and master pan |
+| MT-32, CM-32L | master tune, master volume, reverb mode (room, hall, plate, tap delay), reverb time and level; vintage output stage on or off (live) |
+| SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts; vintage output stage on or off (live) |
+| GS2K | as the SC-55s, without master tune, transpose, master pan and output stage |
 | BeepBlaster | start mode: BTS or Beep |
 | OPL3 | start bank: SB16 Windows Instruments or DMXOPL; SB16 output filter on or off (live) |
 
@@ -193,6 +191,10 @@ checks every value's range first, asks which of the synths in the file to
 take (the others keep what the board holds), and changes only what differs. As with
 any edit, *Save* keeps the imported values. The file opens in any
 spreadsheet program, so presets can be kept and shared.
+The vintage output stage is not a MIDI parameter: the board switches it in
+the FPGA, at once and for that synth alone, and it is off by default. A
+board that had it on per family (MT-32/CM-32L, SC-55s) in older firmware
+comes up with it on for both synths of that family.
 The BeepBlaster's and the OPL3's originals have no such parameters; for
 them the section sets the mode they start in after a power-up or a switch
 from another persona (BB_Beep and OPL3_DMX by name, or `ROLLIN /B1` and
@@ -506,11 +508,11 @@ filter that lifts the presence region by 4 to 5 dB, and some units let
 through hum and noise. The card plays the same samples through a modern
 DAC, so by default it is flat, quieter and cleaner than the real thing.
 
-If you want the original's tone, switch on the vintage output stage in the
-web flasher. It is a digital filter in the FPGA, placed just before the
+If you want the original's tone, switch on the synth's vintage output stage
+in the web flasher, under [Synth defaults](#synth-defaults). It is a digital filter in the FPGA, placed just before the
 DAC, that applies the frequency response of the original unit's output
 circuit, taken from the component values in Roland's service manuals.
-There is one switch per synth family. For the MT-32 and CM-32L it adds
+The MT-32, CM-32L, SC-55 mk1 and SC-55 mk2 each have their own switch. For the MT-32 and CM-32L it adds
 the lift around 12 kHz that their output filter gave every sound, followed
 by a steep roll-off above that; the difference is easy to hear. For the
 SC-55s it adds the gentle loss of treble from their DAC, about 2 dB at

@@ -81,18 +81,22 @@ bit-exact proof, hash and golden); with bit 1 set it sees the stage's
 output instead (mt32/cm32l: same clock domain; sc55: toggle-synced back
 into clk_sys). The tap bit leaves every hash and golden unchanged.
 
-Firmware (`core/volume.c an_*`): one on/off per synth FAMILY — SysEx
-`F0 7D 52 4C 05 <mm> F7` with bit 0 = MT-32/CM-32L on, bit 1 = SC-55
-mk1/mk2 on, bit 2 = capture tap after the stage (live only, for
-measurement); `06`
-queries (reply `... 06 <mm> F7`). The card's register gets the RUNNING
-persona's family bit (+ the tap bit), pushed after `bulk_done()` at persona
-boot like the volume and on every change. Bits 0-1 persist as settings
-flags bit 3/4 (`RL_SET_ANALOG_MT/_SC`) through the volume's idle auto-save.
-The web flasher has a "Vintage output stage" card with the two checkboxes
-(live, MIDI mode); its Settings card carries the flags through unchanged.
-The design requires the two families to switch independently. On the
-MT-32/CM-32L the stage is a +5 dB presence peak. On the SC-55s it is a 2 dB
+Firmware (`core/synthdef.c`, `synthdef_stage_*`): one on/off per synth, the
+last parameter of its synth defaults: index 5 on the MT-32 and CM-32L, 20 on
+the SC-55 mk1 and mk2 (SysEx `F0 7D 52 4C 08 <kind> <param> <set> <value>
+F7`, off by default). The card's register gets the RUNNING synth's switch
+(+ the tap bit), pushed after `bulk_done()` at persona boot like the volume
+and on every change. The web flasher shows it in each synth's tab under
+"Synth defaults"; like the other values it is written to flash on Save.
+Settings records up to version 4 held one flag per family (bits 3 and 4);
+they read as on for both synths of the family.
+
+For measurements, SysEx `F0 7D 52 4C 05 <mm> F7` sets whole families live
+and unsaved: bit 0 = MT-32 and CM-32L on, bit 1 = both SC-55s on, bit 2 =
+capture tap after the stage (never saved); `06` queries (reply `... 06 <mm>
+F7`, a family bit is set if either synth is on).
+The synths switch independently because the stage does different things. On
+the MT-32/CM-32L it is a +5 dB presence peak. On the SC-55s it is a 2 dB
 top-octave droop that is hard to hear.
 
 Firmware and bitstreams must match. A bitstream without the stage forwards
@@ -105,7 +109,8 @@ Firmware and bitstreams must match. A bitstream without the stage forwards
   + 3094 frames bit-exact against the generator's integer model, latency
   38 clocks in both modes, CDC and tap bit.
 - `sim/bulk`: test 10, register consumed, neighbours forwarded.
-- `sim/rp2040 make unitvol unitsettings unitpsel`: an_* and SysEx 05/06.
+- `sim/rp2040 make unitsynthdef unitsettings unitpsel`: the switch per synth,
+  the settings upgrade and SysEx 05/06.
 - Persona tops: Verilator builds of mt32top/sc55mk1top/cm32ltop.
 - Synthesis: Block RAM Tile count must NOT move; DSP48E1 +1 per persona.
 - On the card: capture the same piece with the tap after and before the

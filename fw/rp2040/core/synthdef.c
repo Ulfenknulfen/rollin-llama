@@ -55,6 +55,16 @@ static int block(int kind, int *n)
     default:                *n = 0; return -1;
     }
 }
+// the output stage's switch comes after a synth's own parameters and is
+// stored behind all the blocks (records before v5 end there)
+static int has_stage(int kind) { return kind >= 0 && kind < SYNTHDEF_STAGE_N; }
+static int count(int kind) { int n; block(kind, &n); return n + has_stage(kind); }
+static int slot(int kind, int par)           // index into v, -1 = no such parameter
+{
+    int n, o = block(kind, &n);
+    if (!v || par < 0 || par >= n + has_stage(kind)) return -1;
+    return par == n ? SYNTHDEF_STAGE_OFS + kind : o + par;
+}
 static int is_mt(int kind) { return kind == PSEL_KIND_MT32 || kind == PSEL_KIND_CM32L; }
 static int is_gs(int kind) { return kind == PSEL_KIND_SC55MK1 || kind == PSEL_KIND_MK2 || kind == PSEL_KIND_GS2K; }
 
@@ -68,31 +78,54 @@ void synthdef_init(uint8_t *store)
 
 int synthdef_dirty(void) { return v && memcmp(live, saved, RL_SYNTH_BYTES) != 0; }
 
-int synthdef_count(int kind) { int n; block(kind, &n); return v ? n : 0; }
+int synthdef_count(int kind) { return v ? count(kind) : 0; }
 
 int synthdef_get(int kind, int par)
 {
-    int n, o = block(kind, &n);
-    if (!v || o < 0 || par < 0 || par >= n || v[o + par] == SYNTHDEF_UNSET) return -1;
-    return v[o + par];
+    int s = slot(kind, par);
+    return s < 0 || v[s] == SYNTHDEF_UNSET ? -1 : v[s];
 }
 
 int synthdef_set(int kind, int par, int value)
 {
-    int n, o = block(kind, &n);
-    if (!v || o < 0 || par < 0 || par >= n) return 0;
+    int s = slot(kind, par);
+    if (s < 0) return 0;
     uint8_t w = SYNTHDEF_UNSET;
     if (value >= 0) {
-        int lo = is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
-        int hi = is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par] : 1;   // the start modes: 0 / 1
+        int st = s >= SYNTHDEF_STAGE_OFS;
+        int lo = st ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
+        int hi = st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par] : 1;   // the switches: 0 / 1
         w = (uint8_t)(value < lo ? lo : value > hi ? hi : value);
     }
-    if (v[o + par] == w) return 0;
-    v[o + par] = w;
+    if (v[s] == w) return 0;
+    v[s] = w;
     return 1;
 }
 
 void synthdef_running(int kind) { running = kind; }
+
+// ---- the vintage output stage ------------------------------------------------------
+static uint8_t tap;                          // capture tap after the stage, live only
+
+static int stage_on(int kind) { return has_stage(kind) && v && v[SYNTHDEF_STAGE_OFS + kind] == 1; }
+
+void synthdef_stage_push(int kind) { bulk_write_halfword(RL_AN_HW, (uint16_t)(stage_on(kind) | tap << 1)); }
+
+void synthdef_stage_set(uint8_t mode)
+{
+    tap = (mode & RL_AN_TAP) != 0;
+    for (int k = 0; v && k < SYNTHDEF_STAGE_N; k++)
+        v[SYNTHDEF_STAGE_OFS + k] = (mode & (is_mt(k) ? RL_AN_MT : RL_AN_SC)) != 0;
+    synthdef_stage_push(running);
+}
+
+uint8_t synthdef_stage_get(void)
+{
+    uint8_t m = tap ? RL_AN_TAP : 0;
+    for (int k = 0; k < SYNTHDEF_STAGE_N; k++)
+        if (stage_on(k)) m |= is_mt(k) ? RL_AN_MT : RL_AN_SC;
+    return m;
+}
 
 // ---- the messages ------------------------------------------------------------------
 // a Roland DT1: F0 41 10 <model> 12 a2 a1 a0 data... sum F7
@@ -174,6 +207,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         int par = s[6], set = s[7], val = s[8];
         if (!synthdef_set(kind, par, set ? val : -1) || kind != running) return;
         if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way
+        if (slot(kind, par) >= SYNTHDEF_STAGE_OFS) { synthdef_stage_push(kind); return; }   // so is the output stage
         if (!(is_mt(kind) || is_gs(kind))) return;
         // the new value now; a GS reverb or chorus macro resets its block's
         // other parameters, so after one the whole set goes again
@@ -181,7 +215,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         // back to original: nothing here; the web flasher sends the original
         // value itself while it tries things out
     } else if (s[4] == 0x09 && len == 7) {
-        uint8_t r[9 + 2 * SYNTHDEF_GS_N];
+        uint8_t r[9 + 2 * (SYNTHDEF_GS_N + 1)];
         int n = synthdef_count(kind), k = 0;
         r[k++] = 0xF0; r[k++] = 0x7D; r[k++] = 'R'; r[k++] = 'L'; r[k++] = 0x09; r[k++] = (uint8_t)(kind & 0x7F);
         r[k++] = (uint8_t)synthdef_dirty(); r[k++] = (uint8_t)n;
@@ -189,9 +223,8 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         r[k++] = 0xF7;
         hal_midi_reply(r, (unsigned)k);
     } else if (s[4] == 0x0A && len == 7) {
-        int n, o = block(kind, &n);
-        if (!v || o < 0) return;
-        for (int i = 0; i < n; i++) v[o + i] = SYNTHDEF_UNSET;
+        for (int i = 0, n = synthdef_count(kind); i < n; i++) v[slot(kind, i)] = SYNTHDEF_UNSET;
+        if (kind == running && has_stage(kind)) synthdef_stage_push(kind);   // the output stage off now (original)
         if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter on now (original)
     } else if (s[4] == 0x0B && len == 6) {
         if (synthdef_dirty()) { memcpy(saved, live, RL_SYNTH_BYTES); save_req = 1; }

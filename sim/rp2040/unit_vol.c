@@ -72,36 +72,6 @@ int main(void)
     eq("wrap-due", vol_save_due((uint32_t)(0xFFFFFF00u + VOL_SAVE_IDLE_MS), 0xFFFFFF00u, 0), 1);
     vol_saved();
 
-    // vintage output stage mode: init from the flag (no push, clean), set =
-    // mask + push to RL_AN_HW + dirty (the volume's auto-save carries it)
-    // per family: the card gets the RUNNING persona's bit (+ the tap bit)
-    {
-        int p0 = pushes;
-        an_init(1);                                 // MT-32 family on
-        eq("an-init-value", an_get(), 1);
-        eq("an-init-no-push", pushes, p0);
-        eq("an-init-clean", vol_dirty(), 0);
-        an_persona("mt32");
-        an_push();      eq("an-mt32-on", last_hw, 1); eq("an-push-addr", last_addr, RL_AN_HW);
-        an_persona("cm32l");
-        an_push();      eq("an-cm32l-on", last_hw, 1);
-        an_persona("sc55mk1");
-        an_push();      eq("an-mk1-off", last_hw, 0);
-        an_set(RL_AN_SC | RL_AN_TAP, 30000);        // SC-55 on + tap, MT-32 off
-        eq("an-set-value", an_get(), 6);
-        eq("an-set-dirty", vol_dirty(), 1);
-        eq("an-set-hw-mk1", last_hw, 3);           // on + tap for the running SC-55
-        eq("an-set-due", vol_save_due(30000 + VOL_SAVE_IDLE_MS, 0, 0), 1);
-        an_persona("sc55mk2");
-        an_push();      eq("an-mk2-on-tap", last_hw, 3);
-        an_persona("mt32");
-        an_push();      eq("an-mt32-off-tap", last_hw, 2);
-        an_set(0xFF, 30000);
-        eq("an-set-mask", an_get(), 7);
-        eq("an-push-count", pushes, p0 + 7);
-        vol_saved();
-    }
-
     printf("unit_vol: %s\n", failures ? "FAIL" : "ALL PASS");
     return failures ? 1 : 0;
 }

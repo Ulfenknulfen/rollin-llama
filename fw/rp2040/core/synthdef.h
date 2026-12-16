@@ -33,13 +33,32 @@
 
 #define SYNTHDEF_MT_N   5     // MT-32, CM-32L: master tune, reverb mode / time / level, master volume
 #define SYNTHDEF_GS_N   20    // SC-55 mk1 / mk2, GS2K: see synthdef.c gs_par
-#define RL_SYNTH_BYTES  (2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 3)   // 73: + BB_BTS 1, OPL3 2
+#define SYNTHDEF_STAGE_OFS (2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 3)   // 73: after BB_BTS 1, OPL3 2
+#define SYNTHDEF_STAGE_N   4  // the vintage output stage of SC-55 mk1, MT-32, CM-32L, SC-55 mk2 (PSEL_KIND_* 0..3)
+#define RL_SYNTH_BYTES  (SYNTHDEF_STAGE_OFS + SYNTHDEF_STAGE_N)          // 77
 // BB_BTS and OPL3 send no MIDI. Their parameter 0 is the switch's start
 // value (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL), read by main.c when the
 // persona is entered. The OPL3's parameter 1 is the SB16 output filter
 // (hdl/opl3/rl_opl3_lpf.sv, 0 = off, original = on): a register write to the
 // bitstream when the OPL3 starts and whenever it changes while it runs.
 #define SYNTHDEF_UNSET  0xFF
+
+// The vintage output stage (design/analog-stage.md), one switch per synth:
+// the last parameter of the MT-32 and CM-32L (5) and of the SC-55 mk1 and
+// mk2 (20); 0 = off, 1 = on, original = off. The GS2K has no stage. The
+// card's register (RL_AN_HW, rl_bulk_rx -> rl_analog_stage: bit 0 stage on,
+// bit 1 capture tap after the stage) is written at persona boot after DONE,
+// like the volume, and on every change while the synth runs.
+// SysEx F0 7D 'R' 'L' 05 <mm> F7 sets the stages per family, live and
+// unsaved: bit 0 MT-32 and CM-32L, bit 1 both SC-55s, bit 2 the
+// capture tap (never saved). 06 queries: a family bit is 1 if either is on.
+#define RL_AN_HW        0xFFFF04u
+#define RL_AN_MT        0x01u
+#define RL_AN_SC        0x02u
+#define RL_AN_TAP       0x04u
+void    synthdef_stage_push(int kind);       // register write for this persona kind
+void    synthdef_stage_set(uint8_t mode);    // SysEx 05
+uint8_t synthdef_stage_get(void);            // SysEx 06
 
 void synthdef_init(uint8_t *store);          // RL_SYNTH_BYTES in the settings record (copied to RAM)
 int  synthdef_dirty(void);                   // the RAM copy differs from the record

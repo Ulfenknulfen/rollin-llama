@@ -52,5 +52,12 @@ check(e.valid && e.synth[0] === 3 && e.synth[SYNTH_BYTES - 1] === 127 && e.synth
   check(d3.valid && d3.volume === 50 && d3.synth[0] === 7 && d3.synth[72] === 0xff, 'v3 record reads');
 }
 
+// the v4 images: family flags -> the switch of each synth (SC-55 mk1, MT-32, CM-32L, SC-55 mk2)
+for (let fl = 0; fl < 4; fl++) {
+  const g = decodeSettingsSector(new Uint8Array(readFileSync(join(dir, `v4_stage${fl}.bin`))));
+  const mt = fl & 1 ? 1 : 0xff, sc = fl & 2 ? 1 : 0xff;
+  check(g.valid && g.flags === 2 && g.synth[0] === 9 && [sc, mt, mt, sc].every((x, i) => g.synth[73 + i] === x), `v4 stage flags ${fl}`);
+}
+
 console.log(`settings_js_test: ${n} images, ${fails ? 'FAIL' : 'ALL PASS'}`);
 process.exit(fails ? 1 : 0);

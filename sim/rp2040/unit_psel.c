@@ -12,6 +12,7 @@
 #include "../../fw/rp2040/core/persona_select.h"
 #include "../../fw/rp2040/core/flash_layout.h"
 #include "../../fw/rp2040/core/volume.h"
+#include "../../fw/rp2040/core/synthdef.h"
 
 // flash model: manifest lives at RL_FLASH_MANIFEST_OFF
 static uint8_t flash_img[RL_FLASH_MANIFEST_OFF + 0x1000];
@@ -185,25 +186,26 @@ int main(void)
     const uint8_t other_7d[] = { 0xF0, 0x7D, 0x01, 0x02, 0xF7 };
     eq("syx-other-7d-passes", psel_sysex_filter(other_7d, sizeof other_7d), 0);
 
-    // 0x05 <mm>: vintage output stage mode — consumed, 2-bit value set, one
+    // 0x05 <mm>: vintage output stage per family — consumed, the synths' switches set, one
     // halfword pushed to RL_AN_HW; 0x06 query replies 7 bytes with the mode
     {
-        an_persona("sc55mk2");
+        static uint8_t store[RL_SYNTH_BYTES]; memset(store, SYNTHDEF_UNSET, sizeof store);
+        synthdef_init(store); synthdef_running(PSEL_KIND_MK2);
         uint8_t m[] = { 0xF0, 0x7D, 'R', 'L', 0x05, 0x06, 0xF7 };   // SC-55 on + tap
         int wb = bulk_writes;
         eq("syx-an-consumed", psel_sysex_filter(m, sizeof m), 1);
-        eq("syx-an-value", an_get(), 6);
+        eq("syx-an-value", synthdef_stage_get(), 6);
         eq("syx-an-pushed", bulk_writes - wb, 1);
         eq("syx-an-push-addr", (int)bulk_last_addr, (int)RL_AN_HW);
         eq("syx-an-push-hw", bulk_last_hw, 3);                      // running SC-55: on + tap
         uint8_t m1[] = { 0xF0, 0x7D, 'R', 'L', 0x05, 0x79, 0xF7 };   // masked to 3 bits -> 1
         psel_sysex_filter(m1, sizeof m1);
-        eq("syx-an-mask", an_get(), 1);
+        eq("syx-an-mask", synthdef_stage_get(), 1);
         eq("syx-an-push-hw-other-family", bulk_last_hw, 0);        // MT-32 bit, SC-55 running
         uint8_t mbad[] = { 0xF0, 0x7D, 'R', 'L', 0x05, 0xF7 };
         wb = bulk_writes;
         eq("syx-an-short-consumed", psel_sysex_filter(mbad, sizeof mbad), 1);
-        eq("syx-an-short-ignored", an_get(), 1);
+        eq("syx-an-short-ignored", synthdef_stage_get(), 1);
         eq("syx-an-short-nopush", bulk_writes - wb, 0);
         uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x06, 0xF7 };
         int rb = replies;
@@ -214,7 +216,7 @@ int main(void)
         eq("syx-anq-value", reply[5], 1);
         uint8_t m0[] = { 0xF0, 0x7D, 'R', 'L', 0x05, 0x00, 0xF7 };
         psel_sysex_filter(m0, sizeof m0);
-        eq("syx-an-off", an_get(), 0);
+        eq("syx-an-off", synthdef_stage_get(), 0);
     }
 
     // 0x03 <vv>: DAC volume — consumed, RAM value set, one halfword pushed to

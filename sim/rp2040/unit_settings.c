@@ -204,7 +204,7 @@ static void log_tests(void)
         programs = 0;
         CHECK(settings_save(&t) == 0 && programs == 1 && !slot_is_empty(1), "v1 in slot 0: an unchanged save still writes v3 to slot 1");
         settings_load(&t);
-        CHECK(same(&s, &t) && SLOT(1)[4] == 4, "v1 in slot 0: slot 1 is v4");
+        CHECK(same(&s, &t) && SLOT(1)[4] == 5, "v1 in slot 0: slot 1 is v5");
     }
     erase_sector();
     dump("blank");
@@ -227,8 +227,8 @@ int main(int argc, char **argv)
     CHECK(t.flags == RL_SETTINGS_DEFAULT_FLAGS && t.last_persona[0] == 0, "bad crc -> defaults");
     uint8_t r[RL_SETTINGS_REC_LEN]; settings_encode(&s, r);
     CHECK(r[0] == 'R' && r[1] == 'L' && r[2] == 'S' && r[3] == 'T', "magic bytes");
-    CHECK(r[4] == 4 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v4 layout: version 4, volume at 20, pad 0");
-    CHECK(r[22] == 0xFF && r[21 + RL_SYNTH_BYTES] == 0xFF, "v4 layout: the synth bytes at 22, original = 0xFF");
+    CHECK(r[4] == 5 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v5 layout: version 5, volume at 20, pad 0");
+    CHECK(r[22] == 0xFF && r[21 + RL_SYNTH_BYTES] == 0xFF, "v5 layout: the synth bytes at 22, original = 0xFF");
 
     // the synth defaults round trip
     s.synth[0] = 5; s.synth[RL_SYNTH_BYTES - 1] = 127;
@@ -248,6 +248,25 @@ int main(int argc, char **argv)
         uint8_t slot[RL_SETTINGS_REC_LEN]; memset(slot, 0xFF, sizeof slot); memcpy(slot, v3, sizeof v3);
         rl_settings_t u; memset(u.synth, 0, RL_SYNTH_BYTES);
         CHECK(settings_decode(slot, &u) == 0 && u.volume == 77 && u.synth[0] == 9 && u.synth[71] == 1 && u.synth[72] == 0xFF, "v3 record decodes, filter byte original");
+    }
+    // a version-4 record (73 synth bytes, crc at 95): its two family flags
+    // become the switches of both synths of the family, all other bits stay
+    for (int fl = 0; fl < 4; fl++) {
+        uint8_t slot[RL_SETTINGS_REC_LEN]; memset(slot, 0xFF, sizeof slot);
+        memset(slot, 0, 22);
+        memcpy(slot, "RLST", 4); slot[4] = 4; slot[8] = (uint8_t)(RL_SET_USB_AUDIO | fl << 3); memcpy(slot + 12, "mt32", 4); slot[20] = 66;
+        slot[22] = 9; slot[22 + 72] = 0;
+        uint16_t c = 0xFFFF;
+        for (int i = 0; i < 95; i++) c = link_crc16(c, slot[i]);
+        slot[95] = (uint8_t)c; slot[96] = (uint8_t)(c >> 8);
+        rl_settings_t u; memset(u.synth, 0, RL_SYNTH_BYTES);
+        int mt = fl & 1 ? 1 : 0xFF, sc = fl & 2 ? 1 : 0xFF;
+        CHECK(settings_decode(slot, &u) == 0 && u.volume == 66 && u.synth[0] == 9 && u.synth[72] == 0 && u.flags == RL_SET_USB_AUDIO, "v4 record decodes, stage flags dropped");
+        CHECK(u.synth[73] == sc && u.synth[74] == mt && u.synth[75] == mt && u.synth[76] == sc, "v4 stage flags -> the switch of each synth");
+        char nm[16]; snprintf(nm, sizeof nm, "v4_stage%d", fl);
+        erase_sector(); memcpy(SEC, slot, 97); dump(nm);
+        rl_settings_t w; uint8_t out[RL_SETTINGS_REC_LEN]; settings_encode(&u, out);
+        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "rewritten as v5: the same");
     }
     // a version-2 record (24 bytes, crc over 0..21) reads with every synth parameter original
     {

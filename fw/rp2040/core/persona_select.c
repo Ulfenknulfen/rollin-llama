@@ -248,16 +248,16 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         hal_midi_reply(r, sizeof r);
         return 1;
     }
-    // 0x05 <mm>: vintage output stage (bit 0 MT-32/CM-32L on, bit 1 SC-55 on,
-    // bit 2 capture tap after the stage), live; bits 0-1 persisted by the
-    // idle auto-save (volume.h)
+    // 0x05 <mm>: vintage output stage per family (bit 0 MT-32/CM-32L on, bit 1
+    // SC-55 on, bit 2 capture tap after the stage), live (synthdef.h: the
+    // switch per synth is a parameter of 0x08)
     if (syx[4] == 0x05 && len == 7 && syx[6] == 0xF7) {
-        an_set(syx[5], hal_millis());
+        synthdef_stage_set(syx[5]);
         return 1;
     }
     // 0x06: mode query -> reply F0 7D 52 4C 06 <mm> F7
     if (syx[4] == 0x06 && len == 6 && syx[5] == 0xF7) {
-        uint8_t r[7] = { 0xF0, 0x7D, 'R', 'L', 0x06, an_get(), 0xF7 };
+        uint8_t r[7] = { 0xF0, 0x7D, 'R', 'L', 0x06, synthdef_stage_get(), 0xF7 };
         hal_midi_reply(r, sizeof r);
         return 1;
     }

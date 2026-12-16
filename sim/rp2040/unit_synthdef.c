@@ -45,7 +45,7 @@ int main(void)
     synthdef_init(store);
     CHECK(synthdef_get(PSEL_KIND_MT32, 0) == 9 && !synthdef_dirty(), "init: the saved values, nothing unsaved");
     synthdef_set(PSEL_KIND_MT32, 0, -1);
-    CHECK(synthdef_count(PSEL_KIND_MT32) == 5 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 2
+    CHECK(synthdef_count(PSEL_KIND_MT32) == 6 && synthdef_count(PSEL_KIND_MK2) == 21 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 2
           && synthdef_count(PSEL_KIND_BB_BTS) == 1 && synthdef_count(PSEL_KIND_BB_BEEP) == 0, "counts");
 
     // nothing set: nothing sent
@@ -128,13 +128,13 @@ int main(void)
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_GS2K, 7, 1, 10, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
     CHECK(units == 0 && synthdef_get(PSEL_KIND_GS2K, 7) == 10, "08 for a persona not running: stored only");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_MK2, 0xF7 }; synthdef_cmd(q, sizeof q); }
-    CHECK(reply_n == 9 + 40 && reply[4] == 0x09 && reply[5] == PSEL_KIND_MK2 && reply[6] == 1 && reply[7] == 20 && reply[48] == 0xF7, "09 reply frame, unsaved (%u)", reply_n);
+    CHECK(reply_n == 9 + 42 && reply[4] == 0x09 && reply[5] == PSEL_KIND_MK2 && reply[6] == 1 && reply[7] == 21 && reply[50] == 0xF7, "09 reply frame, unsaved (%u)", reply_n);
     CHECK(reply[8] == 1 && reply[9] == 74 && reply[10] == 0 && reply[8 + 2 * 19] == 1 && reply[9 + 2 * 19] == 30, "09 reply values");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(q, sizeof q); }
     CHECK(reply_n == 9 + 4 && reply[7] == 2, "09 for the OPL3: start mode and filter");
     synthdef_running(PSEL_KIND_MK2);
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MK2, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
-    int any = 0; for (int i = 0; i < 20; i++) any |= synthdef_get(PSEL_KIND_MK2, i) >= 0;
+    int any = 0; for (int i = 0; i < 21; i++) any |= synthdef_get(PSEL_KIND_MK2, i) >= 0;
     CHECK(!any && units == 0, "0A: all original, nothing sent");
     CHECK(synthdef_get(PSEL_KIND_MT32, 1) == 1, "0A leaves the other personas alone");
 
@@ -145,6 +145,42 @@ int main(void)
       CHECK(synthdef_take_save() == 0, "save taken once");
       synthdef_cmd(c, sizeof c);
       CHECK(synthdef_take_save() == 0, "0B with nothing unsaved: no write"); }
+
+    // the vintage output stage: a switch per synth, a register write at the
+    // boot (synthdef_stage_push) and live, never MIDI, its own byte per synth
+    {
+        static const int kinds[4] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1, PSEL_KIND_MK2 };
+        static const int par[4] = { 5, 5, 20, 20 };
+        memset(store, SYNTHDEF_UNSET, sizeof store);
+        synthdef_init(store);
+        for (int a = 0; a < 4; a++) {
+            synthdef_running(kinds[a]); clear(); hw_writes = 0;
+            uint8_t on[]  = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)kinds[a], (uint8_t)par[a], 1, 9, 0xF7 };
+            synthdef_cmd(on, sizeof on);
+            CHECK(hw_writes == 1 && hw_addr == RL_AN_HW && hw_val == 1 && units == 0 && synthdef_dirty(), "stage %d on: one register write, no MIDI", a);
+            int n = 0; for (int i = 0; i < 4; i++) n += synthdef_get(kinds[i], par[i]) == 1;
+            CHECK(n == 1, "stage %d on: the other synths' stay off (%d on)", a, n);
+            for (int b = 0; b < 4; b++) { synthdef_stage_push(kinds[b]); CHECK(hw_val == (a == b), "boot of %d with %d on: %d", b, a, hw_val); }
+            synthdef_apply(0); CHECK(units == 0, "the stage is not a MIDI default");
+            uint8_t off[] = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)kinds[a], (uint8_t)par[a], 0, 0, 0xF7 };
+            hw_val = 9; synthdef_cmd(off, sizeof off);
+            CHECK(hw_val == 0 && !synthdef_dirty(), "stage %d back to original: off at once", a);
+        }
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_MT32, 5, 1, 1, 0xF7 }; hw_writes = 0; synthdef_cmd(c, sizeof c);
+          CHECK(hw_writes == 0 && synthdef_get(PSEL_KIND_MT32, 5) == 1, "stage of a synth not running: stored only"); }
+        synthdef_running(PSEL_KIND_MT32); hw_val = 9;
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MT32, 0xF7 }; synthdef_cmd(c, sizeof c);
+          CHECK(hw_val == 0 && synthdef_get(PSEL_KIND_MT32, 5) == -1, "0A: the stage off at once"); }
+        CHECK(synthdef_set(PSEL_KIND_GS2K, 20, 1) == 0 && synthdef_set(PSEL_KIND_BB_BTS, 1, 1) == 0
+              && synthdef_set(PSEL_KIND_OPL3, 2, 1) == 0 && synthdef_set(PSEL_KIND_BB_BEEP, 0, 1) == 0 && !synthdef_dirty(), "no stage on the others");
+        // SysEx 05 / 06: per family, the tap live only
+        synthdef_stage_set(RL_AN_SC | RL_AN_TAP);
+        CHECK(hw_val == 2 && synthdef_stage_get() == 6, "05: SC-55 + tap with the MT-32 running: tap alone");
+        CHECK(synthdef_get(PSEL_KIND_SC55MK1, 20) == 1 && synthdef_get(PSEL_KIND_MK2, 20) == 1 && synthdef_get(PSEL_KIND_CM32L, 5) == 0, "05: both SC-55s");
+        synthdef_stage_push(PSEL_KIND_MK2); CHECK(hw_val == 3, "mk2 boot: on + tap");
+        synthdef_stage_push(PSEL_KIND_GS2K); CHECK(hw_val == 2, "GS2K: no stage");
+        synthdef_stage_set(0);
+    }
 
     printf("unit_synthdef: %s\n", fails ? "FAIL" : "ALL PASS");
     return fails != 0;

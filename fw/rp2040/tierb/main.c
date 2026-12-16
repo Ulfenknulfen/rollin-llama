@@ -139,7 +139,6 @@ static void save_persona(const char *name)
     }
     if (changed || vol_dirty()) {
         settings.volume = vol_get();
-        settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
         if (settings_save(&settings) == 0) vol_saved();
     }
 }
@@ -355,7 +354,6 @@ int main(void)
                                          // before core 1 (USB) starts
     rl_usb_flags = settings.flags;
     vol_init(settings.volume, hal_millis());   // pushed to the card at persona boot
-    an_init((settings.flags & RL_SET_ANALOG_MASK) >> 3);  // vintage output stage, per family, same
     // Board-revision gate: the image says which board it needs (RLVR fmt 2;
     // rl_mkflash writes 1.1), and the boot flash's JEDEC id says which board
     // this is (W25Q128 = 1.0, W25Q256 = 1.1). A PSRAM image on the SDRAM
@@ -454,7 +452,6 @@ int main(void)
                 if (synthdef_take_save() || vol_save_due(now, last_midi_ms, usb_audio_streaming)) {
                     // the synth defaults: on the flasher's Save only (synthdef.h)
                     settings.volume = vol_get();
-                    settings.flags  = (settings.flags & ~RL_SET_ANALOG_MASK) | (((uint32_t)an_get() & 3u) << 3);
                     if (settings_save(&settings) == 0) vol_saved();
                 }
                 // A full settings log: erase and rewrite only while neither

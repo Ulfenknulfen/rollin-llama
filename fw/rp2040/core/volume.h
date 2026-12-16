@@ -42,22 +42,4 @@ void    vol_saved(void);                          // caller wrote the record: cl
 // vol_saved(); a save that fails simply retries next pass).
 int     vol_save_due(uint32_t now_ms, uint32_t last_midi_ms, int audio_streaming);
 
-// Vintage output stage (design/analog-stage.md). The firmware keeps one
-// on/off per synth FAMILY — bit 0 MT-32/CM-32L, bit 1 SC-55 mk1/mk2 — plus
-// bit 2 = capture tap after the stage (live only, not persisted). The card's
-// register (RL_AN_HW, rl_bulk_rx -> rl_analog_stage: bit 0 stage on,
-// bit 1 tap post) gets the bit of the RUNNING persona's family, pushed like
-// the volume after DONE at persona boot and on every change. Bits 0-1
-// persist as settings flags RL_SET_ANALOG_MT / RL_SET_ANALOG_SC through the
-// volume's idle auto-save. SysEx  F0 7D 'R' 'L' 05 <mm> F7  sets, 06 queries.
-#define RL_AN_HW                0xFFFF04u
-#define RL_AN_MT                0x01u
-#define RL_AN_SC                0x02u
-#define RL_AN_TAP               0x04u
-void    an_init(uint8_t mode);                    // from the settings record; not dirty, no push
-void    an_set(uint8_t mode, uint32_t now_ms);    // mask to 3 bits, RAM, push, mark dirty
-uint8_t an_get(void);
-void    an_persona(const char *name);             // the persona now running (family lookup)
-void    an_push(void);                            // bulk write of the running family's bit (+ tap)
-
 #endif

@@ -16,6 +16,8 @@
 #include "link_rx.h"
 #include "midi_merge.h"
 #include "volume.h"
+#include "synthdef.h"
+#include "persona_select.h"
 #include "rl_hal.h"
 
 // Boot-stage trace for the sim/rp2040 tests only (-DRL_SIM_TRACE); the
@@ -409,8 +411,7 @@ persona_status_t persona_boot(const rl_persona_t *p)
     bulk_write_halfword(p->sel_hw, p->sel_val);
     bulk_done();
     vol_push();                        // DAC volume register, after DONE (not in the push hash)
-    an_persona(p->name);               // vintage output stage: this persona's family bit, same path
-    an_push();
+    synthdef_stage_push(psel_kind(idx));   // vintage output stage: this synth's switch, same path
 
     if (wait_boot_telemetry(p->telem_fmt, 2000))
         { BOOT_TRACE("boot_done TIMEOUT"); midi_merge_set_discard(0); return PERSONA_ERR_BOOT_TIMEOUT; }

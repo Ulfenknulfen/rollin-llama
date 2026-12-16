@@ -34,8 +34,8 @@ export const DE = {
   'Off = the SB16 Windows Instruments (the Windows 9x Sound Blaster 16 FM driver\'s), on = the DMXOPL bank. Switches live, without a restart. The OPL3 starts with the SB16 Windows Instruments unless its start bank under "Synth defaults" is DMXOPL. A long press (1 s) on the board\'s button switches it too.':
     'Aus = SB16 Windows Instruments (die des FM-Treibers der Sound Blaster 16 unter Windows 9x), an = DMXOPL-Bank. Schaltet sofort um, ohne Neustart. Der OPL3 startet mit den SB16 Windows Instruments, außer seine Startbank unter „Synth-Startwerte“ steht auf DMXOPL. Ein langer Druck (1 s) auf den Taster des Boards schaltet ebenfalls um.',
   'Synth defaults': 'Synth-Startwerte',
-  'The starting values of each synth, for the parameters the originals take over MIDI. The board sends them after the persona starts and again after every reset a game or MIDI file sends (GS Reset, GM System On, an MT-32 reset); anything the music sets afterwards still wins. "Original" leaves the synth\'s own value, shown in brackets. Changes apply live while the persona runs; the board keeps them only when you press "Save" (until then a power-off forgets them, and trying values out costs no flash writes). "Default" next to a parameter and "Restore defaults" set it back to original and send that value at once. For the BeepBlaster and the OPL3 it sets the mode they start in; their switches still flip it while they run. "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an import is checked first and needs "Save" like any edit.':
-    'Die Startwerte jedes Synths, für die Parameter, die die Originale per MIDI annehmen. Das Board sendet sie nach dem Start der Persona und erneut nach jedem Reset, den ein Spiel oder eine MIDI-Datei schickt (GS Reset, GM System On, ein MT-32-Reset); was die Musik danach einstellt, hat weiterhin Vorrang. „Original“ belässt den eigenen Wert des Synths, er steht in Klammern. Änderungen wirken sofort, solange die Persona läuft; dauerhaft behält das Board sie erst mit „Speichern“ (bis dahin sind sie nach dem Ausschalten weg, und Ausprobieren kostet keine Flash-Schreibzyklen). „Standard“ neben einem Parameter und „Alles zurücksetzen“ stellen den Originalwert wieder her und senden ihn sofort. Bei BeepBlaster und OPL3 legt der Startwert fest, in welchem Modus sie starten; ihre Schalter wechseln ihn im Betrieb weiterhin. „CSV exportieren“ und „CSV importieren“ sichern Einstellungen als Tabellendatei; ein Import wird zuerst geprüft und braucht wie jede Änderung „Speichern“.',
+  'The starting values of each synth, for the parameters the originals take over MIDI. The board sends them after the persona starts and again after every reset a game or MIDI file sends (GS Reset, GM System On, an MT-32 reset); anything the music sets afterwards still wins. "Original" leaves the synth\'s own value, shown in brackets. Changes apply live while the persona runs; the board keeps them only when you press "Save" (until then a power-off forgets them, and trying values out costs no flash writes). "Default" next to a parameter and "Restore defaults" set it back to original and send that value at once. For the BeepBlaster and the OPL3 it sets the mode they start in; their switches still flip it while they run. The vintage output stage is a switch of its own for each of the MT-32, CM-32L, SC-55 mk1 and SC-55 mk2: no MIDI message, and off by default (flat, bit-exact). "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an import is checked first and needs "Save" like any edit.':
+    'Die Startwerte jedes Synths, für die Parameter, die die Originale per MIDI annehmen. Das Board sendet sie nach dem Start der Persona und erneut nach jedem Reset, den ein Spiel oder eine MIDI-Datei schickt (GS Reset, GM System On, ein MT-32-Reset); was die Musik danach einstellt, hat weiterhin Vorrang. „Original“ belässt den eigenen Wert des Synths, er steht in Klammern. Änderungen wirken sofort, solange die Persona läuft; dauerhaft behält das Board sie erst mit „Speichern“ (bis dahin sind sie nach dem Ausschalten weg, und Ausprobieren kostet keine Flash-Schreibzyklen). „Standard“ neben einem Parameter und „Alles zurücksetzen“ stellen den Originalwert wieder her und senden ihn sofort. Bei BeepBlaster und OPL3 legt der Startwert fest, in welchem Modus sie starten; ihre Schalter wechseln ihn im Betrieb weiterhin. Die Vintage-Ausgangsstufe hat für MT-32, CM-32L, SC-55 mk1 und SC-55 mk2 je einen eigenen Schalter: keine MIDI-Nachricht, standardmäßig aus (linear, bitgenau). „CSV exportieren“ und „CSV importieren“ sichern Einstellungen als Tabellendatei; ein Import wird zuerst geprüft und braucht wie jede Änderung „Speichern“.',
   'Save': 'Speichern',
   'Restore defaults': 'Alles zurücksetzen',
   'Export CSV': 'CSV exportieren',
@@ -45,12 +45,11 @@ export const DE = {
     'Pegel des Kopfhörer-/Line-Ausgangs, sofort wirksam, solange das Board im normalen Modus (MIDI) ist. Das Board speichert den Wert ein paar Sekunden nach der letzten Änderung und stellt ihn beim Einschalten wieder her.',
   'Set': 'Setzen',
   'Vintage output stage': 'Vintage-Ausgangsstufe',
-  "Reproduces the frequency response of the original units' DAC and analog output stage, per synth family. Switches live while the board is in normal (MIDI) mode; the board remembers each choice. Off = flat, bit-exact.":
-    'Bildet den Frequenzgang von DAC und analoger Ausgangsstufe der Originalgeräte nach, je Synth-Familie. Schaltet sofort um, solange das Board im normalen Modus (MIDI) ist; das Board merkt sich jede Einstellung. Aus = linear, bitgenau.',
-  'Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible.':
-    'Präsenzanhebung: +4 bis +5 dB um 12 kHz, darüber steiler Abfall. Deutlich hörbar.',
-  'Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle.':
-    'Sanfter Höhenabfall: −1 dB bei 8 kHz, −2 dB bei 12 kHz. Dezent.',
+  'Output': 'Ausgang',
+  'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible.':
+    'Der Frequenzgang von DAC und analogem Ausgang des Originals. Präsenzanhebung: +4 bis +5 dB um 12 kHz, darüber steiler Abfall. Deutlich hörbar.',
+  'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle.':
+    'Der Frequenzgang von DAC und analogem Ausgang des Originals. Sanfter Höhenabfall: −1 dB bei 8 kHz, −2 dB bei 12 kHz. Dezent.',
   '2 · Firmware': '2 · Firmware',
   'Currently installed firmware:': 'Installierte Firmware:',
   'reading…': 'wird gelesen …',
@@ -172,10 +171,6 @@ export const DE = {
     'Keine Antwort vom Board – seine Firmware kennt die Lautstärkeregelung möglicherweise noch nicht.',
   'No answer from the board. Check that it is plugged in and in normal (MIDI) mode.':
     'Keine Antwort vom Board. Ist es angesteckt und im normalen Modus (MIDI)?',
-  'MT-32 / CM-32L {mt}, SC-55 {sc} — the board stores it after a few idle seconds.':
-    'MT-32 / CM-32L {mt}, SC-55 {sc} – das Board speichert es nach ein paar Sekunden Ruhe.',
-  'on': 'an',
-  'off': 'aus',
   'Volume {v} sent — the board stores it after a few idle seconds.':
     'Lautstärke {v} gesendet – das Board speichert sie nach ein paar Sekunden Ruhe.',
   '<p>A read or write operation is in progress — wait for it to finish before flashing firmware.</p>':

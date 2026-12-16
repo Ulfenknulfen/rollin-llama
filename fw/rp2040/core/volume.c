@@ -37,31 +37,6 @@ void vol_push(void)
 
 int  vol_dirty(void) { return dirty; }
 
-static uint8_t an_mode;        // bit 0 MT-32 family on, bit 1 SC-55 family on, bit 2 tap post
-static uint8_t an_fam_sc;      // running persona's family: 1 = SC-55, 0 = MT-32/CM-32L
-
-void an_init(uint8_t mode) { an_mode = mode & 7; }
-
-void an_set(uint8_t mode, uint32_t now_ms)
-{
-    an_mode = mode & 7;
-    dirty = 1;                 // shares the volume's idle auto-save (bits 0-1 are in the flags)
-    t_change = now_ms;
-    an_push();
-}
-
-uint8_t an_get(void) { return an_mode; }
-
-void an_persona(const char *name)
-{
-    an_fam_sc = (name[0] == 's' && name[1] == 'c') ? 1 : 0;   // sc55mk1 / sc55mk2
-}
-
-void an_push(void)
-{
-    uint16_t hw = ((an_mode >> an_fam_sc) & 1) | ((an_mode & RL_AN_TAP) ? 2 : 0);
-    bulk_write_halfword(RL_AN_HW, hw);
-}
 void vol_saved(void) { dirty = 0; }
 
 int vol_save_due(uint32_t now_ms, uint32_t last_midi_ms, int audio_streaming)
