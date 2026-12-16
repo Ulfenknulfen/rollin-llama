@@ -36,15 +36,27 @@ add_executable(rl_tierb
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/bulk_link.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/cfg_ser.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
-# The OPL3 GM drivers run once per MIDI event and the synth defaults once per
-# reset, not per sample: size over speed, so the firmware stays inside its
-# 128 KB slot.
-set_source_files_properties(../core/opl3_ctl.c ../core/opl3_dmx.c ../core/synthdef.c PROPERTIES COMPILE_OPTIONS "-Os")
+# Size over speed (-Os) for the code that never runs per sample, so the
+# firmware stays inside its 128 KB slot with room to grow: the OPL3 GM drivers
+# and the synth defaults (once per MIDI event or reset), and the boot, select
+# and bookkeeping code (manifest, persona boot and select, settings, volume,
+# status LED, telemetry, USB descriptors, board revision). The bulk transfers
+# during a persona boot run in bulk_push.c and hal_pico.c (DMA, flash reads),
+# and the image CRCs in fw_check.c: those stay at -O3, as do the audio, USB,
+# link, MIDI and GS2K paths.
+set_source_files_properties(
+    ../core/opl3_ctl.c ../core/opl3_dmx.c ../core/synthdef.c
+    ../core/flash_layout.c ../core/persona.c ../core/persona_select.c
+    ../core/settings.c ../core/volume.c ../core/status.c ../core/telemetry.c
+    ../core/board_rev.c usb_descriptors.c
+    PROPERTIES COMPILE_OPTIONS "-Os")
 target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
-# The firmware prints only integers (main.c's refusal messages, persona.c's
-# BOOT_TRACE): printf without floating point and exponents saves about 2 KB
-# of the 128 KB slot.
+# No console: the firmware never initialises stdio (UART0 is the MIDI jack,
+# GP0 / GP1 the FPGA configuration pins), so it links no stdio driver and no
+# printf. persona.c's BOOT_TRACE prints in the sims only (RL_SIM_TRACE).
+pico_enable_stdio_uart(rl_tierb 0)
+pico_enable_stdio_usb(rl_tierb 0)
 target_compile_definitions(rl_tierb PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0)
 # Diagnostic UAC2 builds (usb_audio.c), off by default; never for a release.
 # RL_UAC2_TEST_COUNTER: the USB audio input carries a sample counter (L) and
