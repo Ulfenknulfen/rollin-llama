@@ -101,10 +101,10 @@ down at 11 kHz, 10 dB at 18 kHz): the card's output stage after its DAC.
 `rl_opl3_lpf.sv` adds that filter behind the chip, switchable: a biquad
 matched to the analogue magnitude (Vicanek 2016; within 0.5 dB up to 18 kHz,
 where a bilinear design would cut 20 dB), one multiplier, 12 system clocks a
-frame. It is off after a reset; the RP2040 switches it with a write to bank
+frame. It is on after a reset; the RP2040 switches it with a write to bank
 1 register 0xFF (bulk address 0x8001FF, data bit 0), a register the YMF262
 does not have, which `rl_opl3.sv` keeps and never passes to the chip. The
 firmware writes it when the OPL3 starts and whenever the setting changes
-(Synth defaults, the OPL3's "SB16 output filter"; original = off). The
+(Synth defaults, the OPL3's "SB16 output filter"; original = on). The
 audio hash is taken before the filter, so `sim/bbtop`'s baseline holds either
 way.

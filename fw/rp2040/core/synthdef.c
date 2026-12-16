@@ -112,7 +112,7 @@ static void emit(int src, int kind, int only)   // only >= 0: that parameter alo
 {
     int n, o = block(kind, &n);
     if (kind == PSEL_KIND_OPL3 && v && (only < 0 || only == 1)) {   // the SB16 filter: bank 1 register 0xFF
-        bulk_write_halfword(0x800000u + 0x1FF, v[o + 1] == 1);
+        bulk_write_halfword(0x800000u + 0x1FF, v[o + 1] != 0);   // original = on
         return;
     }
     if (!v || o < 0 || !(is_mt(kind) || is_gs(kind))) return;   // the start modes send nothing
@@ -192,7 +192,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         int n, o = block(kind, &n);
         if (!v || o < 0) return;
         for (int i = 0; i < n; i++) v[o + i] = SYNTHDEF_UNSET;
-        if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter off now
+        if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter on now (original)
     } else if (s[4] == 0x0B && len == 6) {
         if (synthdef_dirty()) { memcpy(saved, live, RL_SYNTH_BYTES); save_req = 1; }
     }

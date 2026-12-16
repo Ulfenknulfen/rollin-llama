@@ -31,7 +31,7 @@
 // write per audio clock, far faster than the link can fill it; a write that
 // finds it full is dropped and counted.
 //
-// The SB16's output filter (rl_opl3_lpf.sv) sits behind the chip, off after
+// The SB16's output filter (rl_opl3_lpf.sv) sits behind the chip, on after
 // a reset. The RP2040 switches it with a write to bank 1, register 0xFF
 // (bulk address 0x8001FF), which the YMF262 does not have: data bit 0 = on.
 // That write stays here and never reaches the chip's FIFO.
@@ -71,7 +71,7 @@ module rl_opl3
     wire ctl_wr = wr_valid && wr_bank && wr_addr == 8'hFF;
     reg  lpf_en;
     always_ff @(posedge clk)
-        if (rst) lpf_en <= 1'b0;
+        if (rst) lpf_en <= 1'b1;
         else if (ctl_wr) lpf_en <= wr_data[0];
 
     // ---- register writes: sys -> clk_opl ------------------------------------------

@@ -99,16 +99,16 @@ int main(void)
     // the OPL3's SB16 filter: a write to bank 1 register 0xFF, at the start and live
     hw_writes = 0;
     synthdef_running(PSEL_KIND_OPL3); synthdef_apply(0);
-    CHECK(hw_writes == 1 && hw_addr == 0x8001FF && hw_val == 0, "OPL3 start: filter written off (original)");
-    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 1, 1, 0xF7 }; synthdef_cmd(c, sizeof c); }
-    CHECK(hw_writes == 2 && hw_val == 1 && synthdef_get(PSEL_KIND_OPL3, 1) == 1, "filter on: written at once");
+    CHECK(hw_writes == 1 && hw_addr == 0x8001FF && hw_val == 1, "OPL3 start: filter written on (original)");
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 1, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(hw_writes == 2 && hw_val == 0 && synthdef_get(PSEL_KIND_OPL3, 1) == 0, "filter off: written at once");
     synthdef_apply(0);
-    CHECK(hw_writes == 3 && hw_val == 1, "OPL3 start with the filter set: on");
+    CHECK(hw_writes == 3 && hw_val == 0, "OPL3 start with the filter set: off");
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 0, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
-    CHECK(hw_writes == 4 && hw_val == 0, "filter back to original: off at once");
-    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 1, 1, 0xF7 }; synthdef_cmd(c, sizeof c); }
+    CHECK(hw_writes == 4 && hw_val == 1, "filter back to original: on at once");
+    { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 1, 1, 0, 0xF7 }; synthdef_cmd(c, sizeof c); }
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(c, sizeof c); }
-    CHECK(hw_val == 0 && synthdef_get(PSEL_KIND_OPL3, 1) == -1, "0A: filter off at once");
+    CHECK(hw_val == 1 && synthdef_get(PSEL_KIND_OPL3, 1) == -1, "0A: filter on at once");
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_OPL3, 0, 1, 1, 0xF7 }; int w = hw_writes; synthdef_cmd(c, sizeof c);
       CHECK(hw_writes == w, "the start mode writes nothing"); synthdef_set(PSEL_KIND_OPL3, 0, -1); }
     synthdef_running(PSEL_KIND_MT32); { int w = hw_writes;

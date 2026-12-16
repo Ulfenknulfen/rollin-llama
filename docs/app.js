@@ -650,7 +650,7 @@ const SYNTHS = [
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
     params: [{ i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL'], start: 0 },
              // the SB16's output filter (hdl/opl3/rl_opl3_lpf.sv): live, the board switches it at once
-             { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 0, live: true }] },
+             { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 1, live: true }] },
 ];
 let synthSupported = false;
 let synthTab = SYNTHS[0];

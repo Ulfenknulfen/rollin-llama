@@ -37,7 +37,7 @@
 // BB_BTS and OPL3 send no MIDI. Their parameter 0 is the switch's start
 // value (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL), read by main.c when the
 // persona is entered. The OPL3's parameter 1 is the SB16 output filter
-// (hdl/opl3/rl_opl3_lpf.sv, 1 = on, original = off): a register write to the
+// (hdl/opl3/rl_opl3_lpf.sv, 0 = off, original = on): a register write to the
 // bitstream when the OPL3 starts and whenever it changes while it runs.
 #define SYNTHDEF_UNSET  0xFF
 
