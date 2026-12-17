@@ -86,9 +86,9 @@ int main(void)
     { uint8_t r[] = { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 20, "GM System On -> apply"); }
     { uint8_t r[] = { 0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x01, 0x33, 0x40, 0x0C, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 0, "an ordinary DT1: nothing"); }
     // the start modes: 0 / 1, no MIDI, no restart
-    synthdef_set(PSEL_KIND_OPL3, 0, 5);
+    synthdef_set(PSEL_KIND_OPL3, 0, 9);
     synthdef_set(PSEL_KIND_BB_BTS, 0, 1);
-    CHECK(synthdef_get(PSEL_KIND_OPL3, 0) == 1 && synthdef_get(PSEL_KIND_BB_BTS, 0) == 1, "start modes clamp to 1");
+    CHECK(synthdef_get(PSEL_KIND_OPL3, 0) == PSEL_BANK_MAX && synthdef_get(PSEL_KIND_BB_BTS, 0) == 1, "start modes clamp");
     CHECK(synthdef_get(PSEL_KIND_MK2, 19) == 30, "the start modes leave the GS2K block alone");
     synthdef_running(PSEL_KIND_OPL3); clear(); synthdef_apply(0);
     { uint8_t r[] = { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }; synthdef_post(0, r, sizeof r); CHECK(units == 0, "OPL3: nothing sent"); }

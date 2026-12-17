@@ -40,10 +40,14 @@ int  psel_beep(void);                 // Beep mode on (BB_BTS selected)
 int  psel_set_beep(int on);           // BB_BTS selected: set it, return it; else -1
 int  psel_toggle_beep(void);          // BB_BTS selected: flip it, return the
                                       // index to boot; else -1, nothing changes
-// The OPL3's bank: 0 the default (opl3_ctl.c), 1 DMXOPL (opl3_dmx.c).
-// main.c switches it live; psel_report names the OPL3 OPL3_DMX while it is on.
-int  psel_dmx(void);                  // DMXOPL on (OPL3 selected)
-int  psel_set_dmx(int on);            // OPL3 selected: set it, return it; else -1
+// The OPL3's bank: 0 the default (opl3_ctl.c), 1 DMXOPL, 2..5 the user's own
+// (all opl3_dmx.c).
+#define PSEL_BANK_MAX 5
+// main.c switches it live; psel_report names the OPL3 OPL3_DMX or OPL3_U1..U4
+// with one of the others.
+int  psel_bank(void);                  // 0 also when the OPL3 is not selected
+int  psel_set_bank(int b);             // OPL3 selected: set it, return it; else -1
+void psel_set_bank_info(int (*fn)(int bank, char name[17]));   // for SysEx 0E: 1 = the bank is there, its name
 
 // Debounced button. Feed the raw level every loop iteration (pressed = 1).
 // Returns PSEL_BTN_LONG once while a press is held PSEL_LONG_MS, else

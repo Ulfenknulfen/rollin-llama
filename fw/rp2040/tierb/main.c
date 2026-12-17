@@ -185,28 +185,35 @@ static void start_modes(void)
     int k = psel_kind(psel_current());
     if (k == PSEL_KIND_BB_BTS && synthdef_get(PSEL_KIND_BB_BTS, 0) == 1)
         psel_set_beep(1);
-    if (k == PSEL_KIND_OPL3 && synthdef_get(PSEL_KIND_OPL3, 0) == 1)
-        psel_set_dmx(1);
+    if (k == PSEL_KIND_OPL3)
+        psel_set_bank(synthdef_get(PSEL_KIND_OPL3, 0));
 }
 
-// The OPL3's two banks (persona_select.c psel_dmx): the default driver with
-// the Windows 9x SB16 FM timbres in the firmware, or DMXOPL from its flash
-// block. The block is checked once (magic, sizes, CRC); without it the OPL3
-// stays on the default bank.
-static int dmx_block = -1;             // -1 unchecked, 0 missing or damaged, 1 good
-static const uint8_t *dmx_blk(void) { return (const uint8_t *)(XIP_BASE + RL_FLASH_OPL3_DMX_OFF); }
-static int dmx_ok(void)
+// The OPL3's banks (persona_select.c psel_bank): 0 is the default driver with
+// the Windows 9x SB16 FM timbres in the firmware; 1 (DMXOPL) and 2..5 (the
+// user's own) are flash blocks of the second driver, one slot after the other.
+// A block is checked once (magic, sizes, CRC); without it the OPL3 stays on
+// the default bank.
+_Static_assert(PSEL_BANK_MAX == 1 + RL_FLASH_OPL3_USER_N, "banks and slots");
+static const uint8_t *bank_blk(int b)
 {
-    if (dmx_block < 0) dmx_block = opl3_dmx_check(dmx_blk(), RL_FLASH_OPL3_DMX_SLOT);
-    return dmx_block;
+    return (const uint8_t *)(XIP_BASE + RL_FLASH_OPL3_DMX_OFF + (uint32_t)(b - 1) * RL_FLASH_OPL3_DMX_SLOT);
 }
+static int bank_ok(int b)
+{
+    static int8_t seen[PSEL_BANK_MAX + 1];     // 0 unchecked, 1 good, -1 missing or damaged
+    if (b < 1 || b > PSEL_BANK_MAX) return 0;
+    if (!seen[b]) seen[b] = opl3_dmx_check(bank_blk(b), RL_FLASH_OPL3_DMX_SLOT) ? 1 : -1;
+    return seen[b] > 0;
+}
+static int bank_info(int b, char name[17]) { return bank_ok(b) && (opl3_dmx_name(bank_blk(b), name), 1); }
 
-// the LED colour of a persona kind: the OPL3 with DMXOPL and the BeepBlaster
+// the LED colour of a persona kind: the OPL3 with one of its other banks and the BeepBlaster
 // in Beep mode have their own
 static int led_kind(int idx)
 {
     int k = psel_kind(idx);
-    return (k == PSEL_KIND_OPL3 && psel_dmx()) ? STATUS_PERSONA_OPL3_DMX
+    return (k == PSEL_KIND_OPL3 && psel_bank()) ? STATUS_PERSONA_OPL3_DMX
          : (k == PSEL_KIND_BB_BTS && psel_beep()) ? STATUS_PERSONA_BB_BEEP : k;
 }
 
@@ -220,11 +227,11 @@ static void opl3_start(void)
 {
     midi_merge_set_sink(0);
     midi_merge_set_pace_us(0);             // the driver takes messages as fast as they come
-    if (psel_dmx() && dmx_ok()) {
-        opl3_dmx_init(dmx_blk());
+    if (bank_ok(psel_bank())) {
+        opl3_dmx_init(bank_blk(psel_bank()));
         midi_merge_set_sink(opl3_dmx_byte);
     } else {
-        psel_set_dmx(0);
+        psel_set_bank(0);
         opl3_ctl_init();
         midi_merge_set_sink(opl3_ctl_byte);
     }
@@ -232,11 +239,11 @@ static void opl3_start(void)
 
 // The running OPL3 to the other bank, live: its notes end, the other driver
 // takes the chip from a clean init. Reported either way, so the host sees
-// the bank it got (the default one if the DMXOPL block is missing).
-static void opl3_switch(int on)
+// the bank it got (the default one if the block is missing).
+static void opl3_switch(int b)
 {
-    if (psel_dmx()) opl3_dmx_all_off(); else opl3_ctl_all_off();
-    psel_set_dmx(on && dmx_ok());
+    if (psel_bank()) opl3_dmx_all_off(); else opl3_ctl_all_off();
+    psel_set_bank(bank_ok(b) ? b : 0);
     opl3_start();
     status_persona_running(led_kind(running));
     psel_report(running, PSEL_STATE_RUNNING);
@@ -282,7 +289,7 @@ static void boot_current(void)
             // chip's registers: core/opl3_ctl.c with its timbres in the
             // firmware, or with DMXOPL on core/opl3_dmx.c (opl3_start).
             opl3_start();
-            status_persona_running(led_kind(idx));   // the default colour if DMXOPL is missing
+            status_persona_running(led_kind(idx));   // the default colour if the bank is missing
         }
         if (psel_kind(idx) == PSEL_KIND_GS2K) {
             synth_ok = 0;
@@ -402,6 +409,7 @@ int main(void)
     // With no manifest the select
     // op finds no name and the volume ops have nothing to push: harmless.
     midi_merge_set_sysex_filter(psel_sysex_filter);
+    psel_set_bank_info(bank_info);
     midi_merge_set_tap(display_midi);
     midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
     if (manifest_ok && psel_init() > 0) {
@@ -427,7 +435,7 @@ int main(void)
         midi_merge_poll();
         if (running >= 0 && psel_kind(running) == PSEL_KIND_OPL3) {
             for (int n = 0; n < 32 && midi_merge_poll(); n++) { }
-            if (psel_dmx()) opl3_dmx_tick(); else opl3_ctl_tick();
+            if (psel_bank()) opl3_dmx_tick(); else opl3_ctl_tick();
         }
         uint64_t t2 = hal_time_us();
         int c;
@@ -490,15 +498,17 @@ int main(void)
 
             // button (active low on the pulled-up GP26): a short press cycles;
             // a long one (PSEL_LONG_MS) switches the BeepBlaster's Beep mode
-            // or the OPL3's bank (DMXOPL, live), and cycles on any other
+            // or goes to the OPL3's next bank (live), and cycles on any other
             // persona. A SysEx direct-select in the same tick wins over the
             // button.
             int want = -1;
             int btn = psel_button(!hal_persona_sw(), hal_millis());
             if (btn == PSEL_BTN_LONG) {
                 want = psel_toggle_beep();
-                if (want < 0 && running >= 0 && psel_kind(running) == PSEL_KIND_OPL3 && dmx_ok()) {
-                    opl3_switch(!psel_dmx());
+                if (want < 0 && running >= 0 && psel_kind(running) == PSEL_KIND_OPL3) {
+                    int b = psel_bank() + 1;
+                    while (b <= PSEL_BANK_MAX && !bank_ok(b)) b++;
+                    opl3_switch(b);            // past the last: the default one
                     btn = PSEL_BTN_NONE;
                 }
             }
@@ -512,15 +522,15 @@ int main(void)
                 // runs already: the switch only. The OPL3's bank changes live,
                 // Beep mode with a new boot.
                 want = -1;
-                if (psel_kind(req) == PSEL_KIND_OPL3 && req_mode >= 0 && req_mode != psel_dmx())
+                if (psel_kind(req) == PSEL_KIND_OPL3 && req_mode >= 0 && req_mode != psel_bank())
                     opl3_switch(req_mode);
                 else if (psel_kind(req) == PSEL_KIND_BB_BTS && req_mode >= 0 && req_mode != psel_beep())
                     want = psel_toggle_beep();
             } else if (req >= 0) {
                 want = psel_set(req);
-                if (req_mode == 1) {       // BB_Beep / OPL3_DMX: boot it in that mode
+                if (req_mode >= 1) {       // BB_Beep, OPL3_DMX, OPL3_U1..: boot it in that mode
                     psel_set_beep(1);
-                    psel_set_dmx(1);       // each only on its own persona
+                    psel_set_bank(req_mode);       // each only on its own persona
                 } else
                     start_modes();         // a plain name from another persona: the start value
             }

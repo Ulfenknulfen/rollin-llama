@@ -218,7 +218,7 @@ These need no ROMs and no local inputs:
 | `make -C sim/wav i2s` | the I2S transmitter, looped back through the WAV recorder and compared bit for bit |
 | `make -C sim/mcs96/pacer run` | the 8095 cycle pacer |
 | `make -C sim/mcs96/sfr run` | the 8095 special function registers |
-| `make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitdisplay` | the firmware modules, compiled for the host (`unitdisplay` also needs Node.js) |
+| `make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3set unitdisplay` | the firmware modules, compiled for the host (`unitopl3set` and `unitdisplay` also need Node.js) |
 | `python3 sim/mcs96/isa/check_isa.py` | the 8095 instruction table |
 | `make -C sim/analog_stage run` | the vintage output stage, see below |
 | `make -C sim/bb core` | the BeepBlaster core (two AVR MCUs, the board's output network) on `phrase.mid` in both modes; its output must equal the model in `tools/bb_mkfir.py` bit for bit |

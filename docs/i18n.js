@@ -36,9 +36,9 @@ export const DE = {
   'BeepBlaster: Beep mode': 'BeepBlaster: Beep-Modus',
   'The board\'s mode jumper: off = Beeptable mode (BTS), on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its start mode under "Synth defaults" is Beep. A long press (1 s) on the board\'s button switches it too.':
     'Der Modus-Jumper des Boards: aus = Beeptable-Modus (BTS), an = BeepBlaster-Modus. Der BeepBlaster startet im BTS-Modus, außer sein Startmodus unter „Synth-Startwerte“ steht auf Beep. Ein langer Druck (1 s) auf den Taster des Boards schaltet ebenfalls um.',
-  'OPL3: DMXOPL instruments': 'OPL3: DMXOPL-Instrumente',
-  'Off = the SB16 Windows Instruments (the Windows 9x Sound Blaster 16 FM driver\'s), on = the DMXOPL bank. Switches live, without a restart. The OPL3 starts with the SB16 Windows Instruments unless its start bank under "Synth defaults" is DMXOPL. A long press (1 s) on the board\'s button switches it too.':
-    'Aus = SB16 Windows Instruments (die des FM-Treibers der Sound Blaster 16 unter Windows 9x), an = DMXOPL-Bank. Schaltet sofort um, ohne Neustart. Der OPL3 startet mit den SB16 Windows Instruments, außer seine Startbank unter „Synth-Startwerte“ steht auf DMXOPL. Ein langer Druck (1 s) auf den Taster des Boards schaltet ebenfalls um.',
+  'OPL3: instrument set': 'OPL3: Instrumenten-Set',
+  'Switches live, without a restart. Own sets are loaded in BOOTSEL mode, under "OPL3 instrument sets". The OPL3 starts with the SB16 Windows Instruments (the Windows 9x Sound Blaster 16 FM driver\'s) unless "Synth defaults" says otherwise. A long press (1 s) on the board\'s button goes to the next set.':
+    'Schaltet sofort um, ohne Neustart. Eigene Sets lädst du im BOOTSEL-Modus unter „OPL3-Instrumenten-Sets“. Der OPL3 startet mit den SB16 Windows Instruments (die des FM-Treibers der Sound Blaster 16 unter Windows 9x), außer unter „Synth-Startwerte“ steht etwas anderes. Ein langer Druck (1 s) auf den Taster des Boards wechselt zum nächsten Set.',
   'Synth defaults': 'Synth-Startwerte',
   'The starting values of each synth, for the parameters the originals take over MIDI. The board sends them after the persona starts and again after every reset a game or MIDI file sends (GS Reset, GM System On, an MT-32 reset); anything the music sets afterwards still wins. "Original" leaves the synth\'s own value. Changes apply live while the persona runs; the board keeps them only when you press "Save" (until then a power-off forgets them, and trying values out costs no flash writes). "Default" next to a parameter and "Restore defaults" set it back to original and send that value at once. For the BeepBlaster and the OPL3 it sets the mode they start in; their switches still flip it while they run. The vintage output stage is a switch of its own for each of the MT-32, CM-32L, SC-55 mk1 and SC-55 mk2: no MIDI message, and off by default (flat, bit-exact). "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an import is checked first and needs "Save" like any edit.':
     'Die Startwerte jedes Synths, für die Parameter, die die Originale per MIDI annehmen. Das Board sendet sie nach dem Start der Persona und erneut nach jedem Reset, den ein Spiel oder eine MIDI-Datei schickt (GS Reset, GM System On, ein MT-32-Reset); was die Musik danach einstellt, hat weiterhin Vorrang. „Original“ belässt den eigenen Wert des Synths. Änderungen wirken sofort, solange die Persona läuft; dauerhaft behält das Board sie erst mit „Speichern“ (bis dahin sind sie nach dem Ausschalten weg, und Ausprobieren kostet keine Flash-Schreibzyklen). „Standard“ neben einem Parameter und „Alles zurücksetzen“ stellen den Originalwert wieder her und senden ihn sofort. Bei BeepBlaster und OPL3 legt der Startwert fest, in welchem Modus sie starten; ihre Schalter wechseln ihn im Betrieb weiterhin. Die Vintage-Ausgangsstufe hat für MT-32, CM-32L, SC-55 mk1 und SC-55 mk2 je einen eigenen Schalter: keine MIDI-Nachricht, standardmäßig aus (linear, bitgenau). „CSV exportieren“ und „CSV importieren“ sichern Einstellungen als Tabellendatei; ein Import wird zuerst geprüft und braucht wie jede Änderung „Speichern“.',
@@ -71,7 +71,39 @@ export const DE = {
   'Erase all ROMs…': 'Alle ROMs löschen …',
   'Wipes every uploaded ROM from the board. Firmware and settings are kept.':
     'Löscht alle hochgeladenen ROMs vom Board. Firmware und Einstellungen bleiben erhalten.',
-  '4 · Settings': '4 · Einstellungen',
+  '4 · OPL3 instrument sets': '4 · OPL3-Instrumenten-Sets',
+  'Four places for sets of your own, beside the two built-in ones. Load a <code>.op2</code> file, or the WAD of your Doom, Heretic, Hexen or Strife: the set is taken out of it here in the browser. Firmware updates keep them, the full recovery image erases them.':
+    'Vier Plätze für eigene Sets, zusätzlich zu den zwei eingebauten. Lade eine <code>.op2</code>-Datei oder die WAD deines Doom, Heretic, Hexen oder Strife: Das Set wird hier im Browser herausgeholt. Firmware-Updates lassen sie stehen, das vollständige Recovery-Image löscht sie.',
+  'Own set {n}': 'Eigenes Set {n}',
+  'Own set {n} (empty)': 'Eigenes Set {n} (leer)',
+  'Own set {n} (damaged)': 'Eigenes Set {n} (beschädigt)',
+  'Own set 1': 'Eigenes Set 1',
+  'Own set 2': 'Eigenes Set 2',
+  'Own set 3': 'Eigenes Set 3',
+  'Own set 4': 'Eigenes Set 4',
+  'The installed firmware does not know own sets yet: update it to play them.':
+    'Die installierte Firmware kennt noch keine eigenen Sets: Aktualisiere sie, um sie zu spielen.',
+  'Load…': 'Laden …',
+  'Load': 'Laden',
+  'Remove': 'Entfernen',
+  'Removed.': 'Entfernt.',
+  'Remove this set?': 'Dieses Set entfernen?',
+  '<p><b>{name}</b> is erased from the board.</p>': '<p><b>{name}</b> wird vom Board gelöscht.</p>',
+  '<p>A read or write operation is in progress. Wait for it to finish and try again.</p>':
+    '<p>Das Board liest oder schreibt gerade. Warte, bis es fertig ist, und versuche es noch einmal.</p>',
+  '{name} is on the board. Pick it in MIDI mode, with the OPL3 running.':
+    '{name} ist auf dem Board. Wähle es im MIDI-Modus aus, während der OPL3 läuft.',
+  '{name} is on the board, but the installed firmware does not know own sets yet: update it to play them.':
+    '{name} ist auf dem Board, aber die installierte Firmware kennt noch keine eigenen Sets: Aktualisiere sie, um es zu spielen.',
+  'Writing the set failed: {e}': 'Das Set konnte nicht geschrieben werden: {e}',
+  'No instrument set found': 'Kein Instrumenten-Set gefunden',
+  '<p><b>{file}</b> holds no OPL instrument set in the DMX format. It takes a <code>.op2</code> file, or the WAD of Doom, Heretic, Hexen or Strife (a WAD only if it has a GENMIDI entry). Nothing was written.</p>':
+    '<p><b>{file}</b> enthält kein OPL-Instrumenten-Set im DMX-Format. Passend sind eine <code>.op2</code>-Datei oder die WAD von Doom, Heretic, Hexen oder Strife (eine WAD nur, wenn sie einen GENMIDI-Eintrag hat). Es wurde nichts geschrieben.</p>',
+  'Load instrument set': 'Instrumenten-Set laden',
+  'Name': 'Name',
+  '175 instruments from {file}, for own set {n}.': '175 Instrumente aus {file}, für eigenes Set {n}.',
+  '<p>It replaces <b>{old}</b>.</p>': '<p>Es ersetzt <b>{old}</b>.</p>',
+  '5 · Settings': '5 · Einstellungen',
   'Which USB interfaces the board presents, and how the output sounds. Changes take effect on the next boot.':
     'Welche USB-Schnittstellen das Board anbietet und wie der Ausgang klingt. Änderungen gelten ab dem nächsten Start.',
   'USB Audio Capture Interface': 'USB-Audio-Aufnahmeschnittstelle',
@@ -394,6 +426,7 @@ export const DE = {
 
 // Error messages of app.js and the modules, {placeholders} where they vary.
 export const DE_ERRORS = {
+  'the set did not read back as written': 'das Set ließ sich nicht so zurücklesen, wie es geschrieben wurde',
   'no response from the permission prompt. Check the address-bar icon, or allow MIDI for this site under chrome://settings/content/midiDevices':
     'keine Antwort auf die Berechtigungsabfrage. Das Symbol in der Adressleiste prüfen oder MIDI für diese Seite unter chrome://settings/content/midiDevices erlauben',
   'verify failed': 'Prüfung fehlgeschlagen',

@@ -35,8 +35,8 @@ C_SRCS := $(abspath hal_sim.c fw_tests.c \
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef unitdisplay boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
-run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef unitdisplay boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitopl3set unitsynthdef unitdisplay boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitopl3set unitsynthdef unitdisplay boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
 	cc -Wall -o obj_unit_vol unit_vol.c $(FW)/volume.c && ./obj_unit_vol
@@ -66,6 +66,10 @@ unitopl3:
 # The DMXOPL driver on the flash block (build/opl3-dmxopl.bin).
 unitopl3dmx:
 	cc -Wall -o obj_unit_opl3dmx unit_opl3dmx.c $(FW)/opl3_dmx.c $(FW)/fw_check.c -lm -lz && ./obj_unit_opl3dmx
+
+# The user's own sets: the web flasher's block (docs/opl3bank.js) in the driver.
+unitopl3set: unitopl3dmx
+	node opl3bank_js_test.mjs obj_unit_opl3set.bin && ./obj_unit_opl3dmx obj_unit_opl3set.bin "Test Set"
 
 # The synths' user defaults: messages, resets, the card-manager commands.
 unitsynthdef:
@@ -121,4 +125,4 @@ $(SC55MK1_DATA):
 	ln -sf ../sc55mk1top/$@ $@
 
 clean:
-	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw obj_unit_opl3 obj_unit_opl3dmx obj_unit_sd obj_settings_img $(SC55MK1_DATA)
+	rm -rf obj_fw obj_unit_mm obj_unit_st obj_unit_ps obj_unit_lr obj_unit_set obj_unit_rs obj_unit_vol obj_unit_fw obj_unit_opl3 obj_unit_opl3dmx obj_unit_opl3set.bin obj_unit_sd obj_settings_img $(SC55MK1_DATA)

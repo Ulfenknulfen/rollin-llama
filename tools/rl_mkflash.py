@@ -26,6 +26,7 @@ select bit (persona_select.h PSEL_SEL_BEEP).
     0xDA0000  bb bitstream                 1.5 MB  BB_BTS and OPL3
     0xF20000  sc55mk2 rom1 (32 KB) and rom_sm (4 KB at 0xF28000)
     0xF30000  OPL3 DMXOPL bank               8 KB  read by the firmware in place
+    0xF32000  OPL3 user banks            4 x 8 KB  written by the web flasher, never here
   upper 16 MB: read once per power-up with 4-byte-address commands
     0x1000000 sc55mk2 wave ROMs + rom2     3.5 MB
     0x1380000 gs2k samples                   8 MB

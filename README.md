@@ -191,6 +191,16 @@ It switches live, without restarting the persona. The switch is not stored
 either: the OPL3 starts with the SB16 Windows Instruments, or with DMXOPL if that
 is its start bank under [Synth defaults](#synth-defaults).
 
+Beside these two the board holds four instrument sets of your own. In the web
+flasher, in BOOTSEL mode, *OPL3 instrument sets* loads a `.op2` file (the DMX
+GENMIDI format) or takes the set out of a WAD: Doom, Heretic, Hexen and Strife
+bring their own. The conversion runs in the browser, and no release contains
+such a set. In MIDI mode the flasher lists the sets by name under the OPL3; a
+long press on the button steps through all sets on the board, and *Synth
+defaults* picks the one the OPL3 starts with. They use the driver of the DMXOPL
+bank: up to two voices per note, no four-operator voices. Firmware updates keep
+them, `rollin-llama-full.uf2` erases them.
+
 ### Display
 
 While the MT-32, CM-32L or an SC-55 runs, the web flasher shows what the synth
@@ -215,7 +225,7 @@ synth, for the parameters the originals take over MIDI:
 | SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts; vintage output stage on or off (live) |
 | GS2K | as the SC-55s, without master tune, transpose, master pan and output stage |
 | BeepBlaster | start mode: BTS or Beep |
-| OPL3 | start bank: SB16 Windows Instruments or DMXOPL; SB16 output filter on or off (live) |
+| OPL3 | start bank: SB16 Windows Instruments, DMXOPL or one of your own sets; SB16 output filter on or off (live) |
 
 Each parameter is either *Original*, the synth's own value, or yours. The
 board sends yours after the persona starts and again right after every

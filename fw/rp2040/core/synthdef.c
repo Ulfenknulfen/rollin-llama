@@ -94,7 +94,8 @@ int synthdef_set(int kind, int par, int value)
     if (value >= 0) {
         int st = s >= SYNTHDEF_STAGE_OFS;
         int lo = st ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
-        int hi = st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par] : 1;   // the switches: 0 / 1
+        int hi = st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par]
+           : kind == PSEL_KIND_OPL3 && par == 0 ? PSEL_BANK_MAX : 1;   // the OPL3's start bank; the switches: 0 / 1
         w = (uint8_t)(value < lo ? lo : value > hi ? hi : value);
     }
     if (v[s] == w) return 0;

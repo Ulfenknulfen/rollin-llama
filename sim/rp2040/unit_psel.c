@@ -71,6 +71,13 @@ static int rl_syx(uint8_t *b, uint8_t cmd, const char *name)
     return n;
 }
 
+static int fake_bank(int b, char name[17])
+{
+    if (b != 3) return 0;
+    memcpy(name, "0123456789abcdef", 17);
+    return 1;
+}
+
 int main(void)
 {
     // ---- cycle order: manifest order sc55mk1,mt32,cm32l -> UX order mt32,cm32l,sc55mk1
@@ -368,29 +375,58 @@ int main(void)
         eq("v7-syx-other-no-bank", psel_take_pending_mode(), -1);
         // the bank: a switch of the OPL3 only, off on any persona switch
         psel_set(0);
-        eq("v7-dmx-not-on-mt32", psel_set_dmx(1), -1);
-        eq("v7-dmx-off-mt32", psel_dmx(), 0);
+        eq("v7-dmx-not-on-mt32", psel_set_bank(1), -1);
+        eq("v7-dmx-off-mt32", psel_bank(), 0);
         psel_set(7);
-        eq("v7-dmx-starts-off", psel_dmx(), 0);
-        eq("v7-dmx-set", psel_set_dmx(1), 1);
-        eq("v7-dmx-on", psel_dmx(), 1);
+        eq("v7-dmx-starts-off", psel_bank(), 0);
+        eq("v7-dmx-set", psel_set_bank(1), 1);
+        eq("v7-dmx-on", psel_bank(), 1);
         eq("v7-dmx-current-stays-OPL3", psel_current(), 7);
         {
             unsigned rb = replies;
             psel_report(7, PSEL_STATE_RUNNING);
             eq("v7-dmx-report", replies - rb == 1 && reply_n == 15 && memcmp(reply + 6, "OPL3_DMX", 8) == 0, 1);
-            psel_set_dmx(0);
+            psel_set_bank(0);
             psel_report(7, PSEL_STATE_RUNNING);
             eq("v7-dmx-report-off", reply_n == 11 && memcmp(reply + 6, "OPL3", 4) == 0, 1);
         }
-        psel_set_dmx(1);
-        eq("v7-dmx-set-again-clears", (psel_set(7), psel_dmx()), 0);
-        psel_set_dmx(1);
+        psel_set_bank(1);
+        eq("v7-dmx-set-again-clears", (psel_set(7), psel_bank()), 0);
+        psel_set_bank(1);
         psel_advance();
-        eq("v7-dmx-advance-clears", psel_dmx(), 0);
-        psel_set(7); psel_set_dmx(1);
+        eq("v7-dmx-advance-clears", psel_bank(), 0);
+        psel_set(7); psel_set_bank(1);
         psel_init();
-        eq("v7-dmx-init-clears", psel_dmx(), 0);
+        eq("v7-dmx-init-clears", psel_bank(), 0);
+        // the user's own banks: by name, reported by name, and their names on request
+        n = rl_syx(b, 0x01, "opl3_u4");
+        psel_sysex_filter(b, (uint16_t)n);
+        eq("bank-syx-u4", psel_take_pending(), 7);
+        eq("bank-syx-u4-mode", psel_take_pending_mode(), 5);
+        n = rl_syx(b, 0x01, "opl3_u5");
+        psel_sysex_filter(b, (uint16_t)n);
+        eq("bank-syx-u5-unknown", psel_take_pending(), -1);
+        psel_set(7);
+        eq("bank-set-3", psel_set_bank(3), 3);
+        eq("bank-set-6-refused", psel_set_bank(6), 0);
+        eq("bank-set-negative", psel_set_bank(-1), 0);
+        psel_set_bank(2);
+        psel_report(7, PSEL_STATE_RUNNING);
+        eq("bank-report-u1", reply_n == 14 && memcmp(reply + 6, "OPL3_U1", 7) == 0, 1);
+        {
+            uint8_t q[7] = { 0xF0, 0x7D, 'R', 'L', 0x0E, 3, 0xF7 };
+            unsigned rb = replies;
+            psel_sysex_filter(q, 7);
+            eq("bank-query-without-info", replies - rb, 0);
+            psel_set_bank_info(fake_bank);
+            psel_sysex_filter(q, 7);
+            eq("bank-query", reply_n == 24 && reply[4] == 0x0E && reply[5] == 3 && reply[6] == 1 && memcmp(reply + 7, "0123456789abcdef", 16) == 0 && reply[23] == 0xF7, 1);
+            q[5] = 2; psel_sysex_filter(q, 7);
+            eq("bank-query-empty", reply_n == 8 && reply[5] == 2 && reply[6] == 0 && reply[7] == 0xF7, 1);
+            rb = replies;
+            q[5] = 0; psel_sysex_filter(q, 7); q[5] = 6; psel_sysex_filter(q, 7);
+            eq("bank-query-range", replies - rb, 0);
+        }
         uint8_t *tb = flash_img + RL_PUSH_TBL_OFF_V6;
         put32(tb, RL_PUSH_TBL_MAGIC); put32(tb + 4, 8);
         for (int p = 0; p < 8; p++) { put32(tb + 8 + 8 * p, 0x2000u + (uint32_t)p); put32(tb + 12 + 8 * p, 0); }

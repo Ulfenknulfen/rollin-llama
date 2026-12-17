@@ -76,6 +76,17 @@ int main(int argc, char **argv)
     static uint8_t blank[8192];
     memset(blank, 0xFF, sizeof blank);
     CHECK(!opl3_dmx_check(blank, sizeof blank), "erased flash was taken");
+    char name[17];
+    opl3_dmx_name(blk, name);
+    CHECK(!strcmp(name, argc > 2 ? argv[2] : "DMXOPL"), "name %s", name);
+    if (argc > 2) {                      // a set of the user's: every program and drum plays, nothing hangs
+        opl3_dmx_init(blk);
+        for (int p = 0; p < 128; p++) { send(2, 0xC0, p); send(3, 0x90, p, 100); send(3, 0x99, p, 100); settle(); send(3, 0x80, p, 0); send(3, 0x89, p, 0); settle(); }
+        opl3_dmx_all_off();
+        CHECK(opl3_dmx_stat(0) >= 128 + 47 && opl3_dmx_stat(3) == 0, "%u notes, %u still keyed", opl3_dmx_stat(0), opl3_dmx_stat(3));
+        printf(fails ? "UNIT-OPL3-SET-FAIL\n" : "UNIT-OPL3-SET-PASS\n");
+        return fails != 0;
+    }
     OPL3_ATT = blk + OPL3_DMX_HDR + 88;
     OPL3_BANK = (const uint8_t (*)[25])(blk + OPL3_DMX_HDR + 216);
     opl3_dmx_init(blk);

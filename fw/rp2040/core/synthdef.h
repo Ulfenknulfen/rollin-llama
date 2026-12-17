@@ -37,7 +37,7 @@
 #define SYNTHDEF_STAGE_N   4  // the vintage output stage of SC-55 mk1, MT-32, CM-32L, SC-55 mk2 (PSEL_KIND_* 0..3)
 #define RL_SYNTH_BYTES  (SYNTHDEF_STAGE_OFS + SYNTHDEF_STAGE_N)          // 77
 // BB_BTS and OPL3 send no MIDI. Their parameter 0 is the switch's start
-// value (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL), read by main.c when the
+// value (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL, 2..5 = a bank of the user's), read by main.c when the
 // persona is entered. The OPL3's parameter 1 is the SB16 output filter
 // (hdl/opl3/rl_opl3_lpf.sv, 0 = off, original = on): a register write to the
 // bitstream when the OPL3 starts and whenever it changes while it runs.

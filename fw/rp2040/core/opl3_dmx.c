@@ -72,6 +72,16 @@ int opl3_dmx_check(const uint8_t *blk, uint32_t max)
         && h[3] == n && rl_crc32(0, blk + OPL3_DMX_HDR, n) == h[4];
 }
 
+// the text behind the payload, up to a comma: "DMXOPL, GENMIDI.op2 ..."
+int opl3_dmx_name(const uint8_t *blk, char name[17])
+{
+    const uint8_t *t = blk + OPL3_DMX_HDR + OPL3_DMX_PAYLOAD;
+    int n = 0;
+    while (n < 16 && t[n] >= 0x20 && t[n] < 0x7F && t[n] != ',') { name[n] = (char)t[n]; n++; }
+    name[n] = 0;
+    return n;
+}
+
 // ---- state -----------------------------------------------------------------------
 typedef struct {
     uint8_t prog, vol, expr, pan, sus;

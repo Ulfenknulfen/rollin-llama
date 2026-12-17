@@ -23,6 +23,7 @@ import { hashPersona, blockErase, ledPulse, forgetStubs,
          flash4Reset, flash4Erase, flash4Write, flash4Read, flash4Hash } from './stubs.js';
 import { buildGs2kPack } from './gs2kpack.js';
 import { zipFiles } from './zip.js';
+import { SETS, SET_OFF, SET_SLOT, NAME_MAX, findOp2, buildSet, readSet, cleanName } from './opl3bank.js';
 import { tr, errText, lazy, num, dec, setText, setTitle, textOf, translate, onLanguage } from './i18n.js';
 
 const VER_BLK_OFF = 0x020300;      // RLVR: magic + fmt + ver[32] git[24] date[16] (+ min board rev, fmt 2)
@@ -220,6 +221,7 @@ $('btn-connect').addEventListener('click', async () => {
     resetRomCards();
     $('firmware').classList.remove('hidden');
     $('roms').classList.remove('hidden');
+    $('opl3-sets').classList.remove('hidden');
     $('settings').classList.remove('hidden');
     $('persona').classList.add('hidden');     // live controls: MIDI mode only
     $('synth').classList.add('hidden');
@@ -312,6 +314,7 @@ navigator.usb?.addEventListener('disconnect', e => {
   linkBusy = false;
   $('firmware').classList.add('hidden');
   $('roms').classList.add('hidden');
+  $('opl3-sets').classList.add('hidden');
   $('settings').classList.add('hidden');
   showPersonaSection();
   $('volume').classList.remove('hidden');
@@ -390,6 +393,7 @@ function uf2MinHw(ranges) {
   return minHwFromVerBlk(new DataView(r.data.buffer, r.data.byteOffset + a - r.addr, VER_BLK_LEN));
 }
 
+let fwHasSets = false;
 async function showVersion() {
   try {
     const dv = await picoboot.read(FLASH_BASE + VER_BLK_OFF, VER_BLK_LEN);
@@ -405,7 +409,10 @@ async function showVersion() {
   el.className = 'mono';
   try {
     setText(el, tr('checking…'));
-    const r = fwCheck(await readFlash(0, FW_SLOT));
+    const fw = await readFlash(0, FW_SLOT);
+    // the name of the first own OPL3 set: a firmware without it cannot play them
+    fwHasSets = new TextDecoder('latin1').decode(fw).includes('OPL3_U1\0');
+    const r = fwCheck(fw);
     if (r.state === 'ok') {
       setText(el, tr('verified ({n} bytes, CRC-32 {crc})', { n: num(r.len), crc: hex8(r.crc) }));
       el.classList.add('ok');
@@ -494,14 +501,22 @@ let personaKnown = false;
 let persona = null;                 // { state: PSTATE_*, id: manifest name }
 let personaTimer = null;
 const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS];
-// BB_Beep is BB_BTS with Beep mode on, OPL3_DMX the OPL3 with the DMXOPL
-// bank: the BB_BTS / OPL3 button stays lit, the switch below the buttons
-// shows the mode.
+// BB_Beep is BB_BTS with Beep mode on; OPL3_DMX is the OPL3 with DMXOPL and
+// OPL3_U1..U4 the OPL3 with one of the user's own sets. The BB_BTS / OPL3
+// button stays lit, the control below the buttons shows the mode.
 const isBeep = id => id === BB_BEEP_ID;
-const isDmx = id => id === OPL3_DMX_ID;
-const buttonId = id => isBeep(id) ? 'BB_BTS' : isDmx(id) ? 'OPL3' : id;
+const BANK_IDS = ['OPL3', OPL3_DMX_ID, ...Array.from({ length: SETS }, (_, i) => `OPL3_U${i + 1}`)];
+const bankOf = id => Math.max(0, BANK_IDS.findIndex(x => x.toLowerCase() === String(id).toLowerCase()));
+// The OPL3's sets 1.. as the board reports them (SysEx 0E): { there, name }.
+// Empty with a firmware that does not know the request: it has sets 0 and 1.
+let banks = [];
+const BANK_QUERY = n => [0xF0, 0x7D, 0x52, 0x4C, 0x0E, n, 0xF7];
+const bankThere = n => n < 2 || !!banks[n]?.there;
+const bankLabel = n => n === 0 ? 'SB16 Windows Instruments' : n === 1 ? 'DMXOPL'
+  : banks[n]?.there ? banks[n].name || tr('Own set {n}', { n: n - 1 }) : tr('Own set {n} (empty)', { n: n - 1 });
+const buttonId = id => isBeep(id) ? 'BB_BTS' : bankOf(id) ? 'OPL3' : id;
 const personaLabel = id => isBeep(id) ? tr('BB_BTS (Beep mode)')
-  : isDmx(id) ? 'OPL3 (DMXOPL)'
+  : bankOf(id) ? `OPL3 (${bankLabel(bankOf(id))})`
   : SWITCH_PERSONAS.find(p => p.id === id)?.label ?? id;
 const needsRoms = id => PERSONAS.some(p => p.id === id);
 
@@ -567,7 +582,7 @@ function onLcd() {
     $('display-midi').classList.toggle('hidden', type !== 'midi');
     $('lcd').className = type;
     $('lcd').tabIndex = type === 'midi' ? 0 : -1;
-    lcd.alt = isBeep(persona.id) || isDmx(persona.id);
+    lcd.alt = isBeep(persona.id) || bankOf(persona.id) > 0;
     const moving = type === 'midi' && lcd.fall(now);
     drawDisplay($('lcd'), lcd);
     if (moving) onLcd();
@@ -593,12 +608,15 @@ function showPersona() {
   $('bb-beep-opt').classList.toggle('hidden', !bb);
   $('bb-beep').checked = bb && isBeep(persona.id);
   $('bb-beep').disabled = !bb || st === PSTATE_STARTING;
-  // DMXOPL: shown while the OPL3 runs or starts
+  // the instrument set: shown while the OPL3 runs or starts
   const opl = personaKnown && buttonId(persona.id) === 'OPL3' &&
               (st === PSTATE_RUNNING || st === PSTATE_STARTING);
-  $('opl3-dmx-opt').classList.toggle('hidden', !opl);
-  $('opl3-dmx').checked = opl && isDmx(persona.id);
-  $('opl3-dmx').disabled = !opl || st === PSTATE_STARTING;
+  $('opl3-bank-opt').classList.toggle('hidden', !opl);
+  const sel = $('opl3-bank'), cur = opl ? bankOf(persona.id) : 0;
+  sel.textContent = '';
+  BANK_IDS.forEach((id, n) => { if (bankThere(n) || n === cur) sel.append(new Option(bankLabel(n), id)); });
+  sel.value = BANK_IDS[cur];
+  sel.disabled = !opl || st === PSTATE_STARTING;
   if (!personaKnown) return;
   const name = personaLabel(persona.id);
   if (st === PSTATE_STARTING)
@@ -615,7 +633,7 @@ function showPersona() {
 }
 
 $('bb-beep').addEventListener('change', e => selectPersona(e.target.checked ? BB_BEEP_ID : 'BB_BTS'));
-$('opl3-dmx').addEventListener('change', e => selectPersona(e.target.checked ? OPL3_DMX_ID : 'OPL3'));
+$('opl3-bank').addEventListener('change', e => selectPersona(e.target.value));
 
 async function selectPersona(id) {
   try {
@@ -714,7 +732,7 @@ const SYNTHS = [
              { i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
     params: [{ h: 'Start' },
-             { i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL'], start: 0, defText: 'SB16' },
+             { i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL', 'Own set 1', 'Own set 2', 'Own set 3', 'Own set 4'], start: 0, defText: 'SB16', banks: true },
              { h: 'Output', i: 1 },
              // the SB16's output filter (hdl/opl3/rl_opl3_lpf.sv): live, the board switches it at once
              { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 1, live: true }] },
@@ -815,7 +833,10 @@ function renderSynth() {
     let ctl;
     if (p.options) {
       ctl = document.createElement('select');
-      p.options.forEach((o, k) => { const op = document.createElement('option'); op.value = k; op.textContent = tr(o); ctl.append(op); });
+      p.options.forEach((o, k) => {
+        if (p.banks && !bankThere(k) && !(set && cur.value === k)) return;
+        ctl.append(new Option(p.banks ? bankLabel(k) : tr(o), k));
+      });
     } else {
       ctl = document.createElement('input'); ctl.type = 'range'; ctl.min = p.min; ctl.max = p.max; ctl.step = 1;
     }
@@ -1047,6 +1068,10 @@ function onMidiMessage(e) {
   if (d.length >= 7 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x07 && d[d.length - 1] === 0xF7) {
     clearTimeout(personaTimer);
+    if (!personaKnown) {               // first report of this connection: which sets the OPL3 has
+      banks = [];
+      midiOut('persona-status').then(out => { for (let n = 1; n < BANK_IDS.length; n++) out?.send(BANK_QUERY(n)); }).catch(() => {});
+    }
     personaKnown = true;
     persona = { state: d[5], id: String.fromCharCode(...d.slice(6, -1)) };
     showPersona();
@@ -1058,6 +1083,11 @@ function onMidiMessage(e) {
       if (s) { synthTab = s; synthVals = null; renderSynth(); }
       querySynth();
     }
+  }
+  if (d.length >= 8 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
+      d[3] === 0x4C && d[4] === 0x0E && d[d.length - 1] === 0xF7) {
+    banks[d[5]] = { there: !!d[6], name: String.fromCharCode(...d.slice(7, -1)) };
+    if (d[5] === BANK_IDS.length - 1) { showPersona(); if (synthTab.id === 'OPL3') renderSynth(); }
   }
   if (d.length >= 8 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x09 && d[d.length - 1] === 0xF7 && d.length === 9 + 2 * d[7]) {
@@ -1477,9 +1507,95 @@ async function renderRomTable() {
   } catch (e) {
     setStatus('rom-status', tr('could not read the board’s ROM layout: {e}', { e: errText(e) }), 'err');
   }
+  await readOwnSets();
   await verifyAll();
   setUploadsEnabled(true);
 }
+
+// ---- the OPL3's own instrument sets ----------------------------------------------
+// Four slots behind the DMXOPL block (opl3bank.js). No release writes them.
+let ownSets = null;                  // [{ state, name }] as read from the board, null = not read
+async function readOwnSets() {
+  ownSets = null;
+  try {
+    const sets = [];
+    for (let i = 0; i < SETS; i++) sets.push(readSet(await readFlash(SET_OFF + i * SET_SLOT, SET_SLOT)));
+    ownSets = sets;
+    setStatus('opl3-sets-status', fwHasSets ? '' : tr('The installed firmware does not know own sets yet: update it to play them.'));
+  } catch (e) { setStatus('opl3-sets-status', tr('read failed: {e}', { e: errText(e) }), 'err'); }
+  renderOwnSets();
+}
+function renderOwnSets() {
+  const t = $('opl3-sets-list');
+  t.textContent = '';
+  for (let i = 0; i < SETS; i++) {
+    const set = ownSets?.[i], row = t.insertRow();
+    const name = row.insertCell(), dot = document.createElement('span'), text = document.createElement('span');
+    dot.className = 'dot' + (set?.state === 'ok' ? ' ok' : set?.state === 'damaged' ? ' err' : '');
+    setText(text, !set ? tr('Own set {n}', { n: i + 1 }) : set.state === 'empty' ? tr('Own set {n} (empty)', { n: i + 1 })
+      : set.state === 'damaged' ? tr('Own set {n} (damaged)', { n: i + 1 }) : set.name || tr('Own set {n}', { n: i + 1 }));
+    name.append(dot, text);
+    const acts = row.insertCell();
+    const load = document.createElement('button'), del = document.createElement('button');
+    setText(load, tr('Load…')); setText(del, tr('Remove'));
+    load.disabled = !uploadsOn || !set;
+    del.disabled = !uploadsOn || !set || set.state === 'empty';
+    load.addEventListener('click', () => { $('opl3-set-file').dataset.slot = i; $('opl3-set-file').click(); });
+    del.addEventListener('click', async () => {
+      if (await confirmDialog(tr('Remove this set?'), tr('<p><b>{name}</b> is erased from the board.</p>', { name: escHtml(text.textContent) }), tr('Remove')))
+        writeOwnSet(i, null);
+    });
+    acts.append(load, ' ', del);
+  }
+}
+// blk = null: only erase
+async function writeOwnSet(i, blk) {
+  if (!picoboot || linkBusy) {
+    showError(tr('Board busy'), tr('<p>A read or write operation is in progress. Wait for it to finish and try again.</p>'));
+    return;
+  }
+  const off = SET_OFF + i * SET_SLOT;
+  setUploadsEnabled(false);
+  linkBusy = true;
+  try {
+    setStatus('opl3-sets-status', blk ? tr('writing…') : tr('erasing…'));
+    await eraseFlash(off, SET_SLOT);
+    if (blk) await writeFlash(off, blk);
+    const back = await readFlash(off, SET_SLOT);
+    if (back.some((b, k) => b !== (blk?.[k] ?? 0xFF))) throw new Error('the set did not read back as written');
+    ownSets[i] = readSet(back);
+    setStatus('opl3-sets-status', !blk ? tr('Removed.') : fwHasSets
+      ? tr('{name} is on the board. Pick it in MIDI mode, with the OPL3 running.', { name: ownSets[i].name })
+      : tr('{name} is on the board, but the installed firmware does not know own sets yet: update it to play them.', { name: ownSets[i].name }), 'ok');
+  } catch (e) {
+    if (ownSets) ownSets[i] = { state: 'damaged', name: '' };
+    if (picoboot) setStatus('opl3-sets-status', tr('Writing the set failed: {e}', { e: errText(e) }), 'err');
+  } finally {
+    linkBusy = false;
+    setUploadsEnabled(!!picoboot);
+  }
+}
+$('opl3-set-file').addEventListener('change', async e => {
+  const f = e.target.files[0], i = +e.target.dataset.slot;
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const found = findOp2(new Uint8Array(await f.arrayBuffer()), f.name);
+    if (!found) {
+      showError(tr('No instrument set found'),
+        tr('<p><b>{file}</b> holds no OPL instrument set in the DMX format. It takes a <code>.op2</code> file, or the WAD of ' +
+           'Doom, Heretic, Hexen or Strife (a WAD only if it has a GENMIDI entry). Nothing was written.</p>', { file: escHtml(f.name) }));
+      return;
+    }
+    const old = ownSets?.[i]?.state === 'ok' ? ownSets[i].name : '';
+    const ok = await confirmDialog(tr('Load instrument set'),
+      `<p><label>${tr('Name')} <input type="text" id="opl3-set-name" maxlength="${NAME_MAX}" value="${escHtml(found.name).replace(/"/g, '&quot;')}"></label></p>` +
+      `<p class="dim">${tr('175 instruments from {file}, for own set {n}.', { file: escHtml(f.name), n: i + 1 })}</p>` +
+      (old ? tr('<p>It replaces <b>{old}</b>.</p>', { old: escHtml(old) }) : ''), tr('Load'));
+    if (ok) await writeOwnSet(i, buildSet(found.op2, cleanName($('opl3-set-name').value)));
+  } catch (err) { setStatus('opl3-sets-status', tr('Writing the set failed: {e}', { e: errText(err) }), 'err'); }
+});
+onLanguage(renderOwnSets);
 
 // Only one PICOBOOT conversation at a time: the upload buttons stay disabled
 // while the verify cascade or another upload holds the link.
@@ -1489,6 +1605,7 @@ function setUploadsEnabled(on) {
   uploadsOn = on;
   document.querySelectorAll('button[data-upload]')
     .forEach(b => b.disabled = !on);
+  renderOwnSets();
   renderGs2kNote();              // "Write to board" is shown only while it can be used
   const haveManifest = (manifest?.personas ?? []).some(p => p.images.length);
   $('btn-erase-roms').disabled = !on || !haveManifest;

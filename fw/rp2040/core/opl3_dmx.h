@@ -16,6 +16,7 @@
 #define OPL3_DMX_PAYLOAD  (24u + 64u + 128u + OPL3_DMX_INSTR * 25u)
 
 int  opl3_dmx_check(const uint8_t *blk, uint32_t max);  // 1: the block is whole (magic, sizes, CRC)
+int  opl3_dmx_name(const uint8_t *blk, char name[17]);      // a checked block's name, from the text behind its payload
 void opl3_dmx_init(const uint8_t *blk);  // a checked block; OPL3 mode, every channel silent, GM power-on state
 void opl3_dmx_byte(uint8_t b);           // one byte of the merged MIDI stream
 void opl3_dmx_tick(void);                // every main-loop pass: the key ons and offs that are due

@@ -18,10 +18,10 @@
 //
 // The OPL3 has two instrument banks, the Windows 9x SB16 FM driver's
 // (default, opl3_ctl.c) and DMXOPL (opl3_dmx.c). The bank is a switch of the
-// OPL3 persona too, kept here as `dmx`; main.c changes it live, without a
-// new boot. The SysEx name OPL3_DMX selects the OPL3 with DMXOPL, OPL3 with
-// the default bank, and while DMXOPL plays the persona reports itself as
-// OPL3_DMX. Not saved either: it starts off and goes off on any switch.
+// OPL3 persona too, kept here as `bank`; main.c changes it live, without a
+// new boot. Banks 2..5 are the user's own, in DMXOPL's format. The SysEx
+// names OPL3_DMX and OPL3_U1..OPL3_U4 select the OPL3 with one of them, OPL3
+// with the default bank, and the persona reports itself by that name. Not saved either: it starts off and goes off on any switch.
 // =============================================================================
 #include "persona_select.h"
 #include "flash_layout.h"
@@ -49,11 +49,12 @@ static char    st_name[9];
 
 static int beep;                       // BeepBlaster with Beep mode on
 static int bb_idx;                     // its manifest index, -1 = absent
-static int dmx;                        // OPL3 with the DMXOPL bank
+static int bank;                       // the OPL3's bank: 0 default, 1 DMXOPL, 2.. the user's
 static int opl3_idx;                   // its manifest index, -1 = absent
-static int pending_mode;               // SysEx-latched switch: -1 none, 0 off, 1 on (Beep mode / DMXOPL)
+static int pending_mode;               // SysEx-latched switch: -1 none, 0 off, 1 on (Beep mode), or the OPL3's bank
 static const char beep_name[] = "BB_Beep";   // a mode's name, not a manifest record
-static const char dmx_name[] = "OPL3_DMX";
+static const char *const bank_names[1 + PSEL_BANK_MAX] = { 0, "OPL3_DMX", "OPL3_U1", "OPL3_U2", "OPL3_U3", "OPL3_U4" };
+static int (*bank_info)(int bank, char name[17]);
 
 static uint8_t  btn_stable, btn_raw_last, btn_long_sent;
 static uint32_t btn_raw_since, btn_press_ms;
@@ -101,7 +102,7 @@ int psel_init(void)
     pending = -1;
     pending_mode = -1;
     beep = 0;
-    dmx = 0;
+    bank = 0;
     btn_stable = btn_raw_last = btn_long_sent = 0;
     btn_raw_since = btn_press_ms = 0;
     return n_cycle;
@@ -134,22 +135,24 @@ int psel_toggle_beep(void)
     return psel_set_beep(!beep) < 0 ? -1 : psel_current();
 }
 
-int psel_dmx(void)
+int psel_bank(void)
 {
-    return dmx && n_cycle && opl3_idx >= 0 && cycle[cur_pos] == opl3_idx;
+    return n_cycle && opl3_idx >= 0 && cycle[cur_pos] == opl3_idx ? bank : 0;
 }
 
-int psel_set_dmx(int on)
+void psel_set_bank_info(int (*fn)(int bank, char name[17])) { bank_info = fn; }
+
+int psel_set_bank(int b)
 {
     if (!n_cycle || opl3_idx < 0 || cycle[cur_pos] != opl3_idx) return -1;
-    dmx = on != 0;
-    return dmx;
+    bank = b > 0 && b <= PSEL_BANK_MAX ? b : 0;
+    return bank;
 }
 
 int psel_advance(void)
 {
     beep = 0;
-    dmx = 0;
+    bank = 0;
     if (n_cycle)
         cur_pos = (cur_pos + 1) % n_cycle;
     return psel_current();
@@ -161,7 +164,7 @@ int psel_set(int manifest_idx)
         if (cycle[i] == manifest_idx) {
             cur_pos = i;
             beep = 0;
-            dmx = 0;
+            bank = 0;
         }
     return psel_current();
 }
@@ -208,7 +211,7 @@ void psel_report(int manifest_idx, int state)
     st_name[0] = 0;
     if (state != PSEL_STATE_NONE && manifest_idx >= 0 && manifest_idx < rl_manifest_count()) {
         const char *name = rl_manifest_persona(manifest_idx)->name;
-        if (manifest_idx == opl3_idx && psel_dmx()) name = dmx_name;
+        if (manifest_idx == opl3_idx && psel_bank()) name = bank_names[psel_bank()];
         if (manifest_idx == bb_idx && psel_beep()) name = beep_name;
         int i = 0;
         for (; i < 8 && name[i]; i++)
@@ -269,6 +272,18 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         display_cmd(syx[5], hal_millis());
         return 1;
     }
+    // 0x0E <n>: one of the OPL3's other banks, 1..5 -> F0 7D 52 4C 0E <n>
+    // <1 = there> <name, up to 16 characters> F7
+    if (syx[4] == 0x0E && len == 7 && syx[6] == 0xF7) {
+        char name[17] = "";
+        if (syx[5] < 1 || syx[5] > PSEL_BANK_MAX || !bank_info) return 1;
+        uint8_t r[25] = { 0xF0, 0x7D, 'R', 'L', 0x0E, syx[5], (uint8_t)(bank_info(syx[5], name) != 0) };
+        unsigned k = 7;
+        for (int i = 0; i < 16 && name[i]; i++) r[k++] = (uint8_t)name[i] & 0x7F;
+        r[k++] = 0xF7;
+        hal_midi_reply(r, k);
+        return 1;
+    }
     // 0x08..0x0B: the synths' defaults (synthdef.h)
     if (syx[4] >= 0x08 && syx[4] <= 0x0B && syx[len - 1] == 0xF7) {
         synthdef_cmd(syx, len);
@@ -280,9 +295,11 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         for (int i = 0; i < n; i++)
             name[i] = (char)syx[5 + i];
         name[n] = 0;
-        if (opl3_idx >= 0 && name_eq(dmx_name, name)) {
-            pending = opl3_idx;        // the OPL3 with DMXOPL
-            pending_mode = 1;
+        int b = PSEL_BANK_MAX;
+        while (b > 0 && !name_eq(bank_names[b], name)) b--;
+        if (opl3_idx >= 0 && b) {
+            pending = opl3_idx;        // the OPL3 with one of its other banks
+            pending_mode = b;
         } else if (bb_idx >= 0 && name_eq(beep_name, name)) {
             pending = bb_idx;          // the BeepBlaster with Beep mode on
             pending_mode = 1;
