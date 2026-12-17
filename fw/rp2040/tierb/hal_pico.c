@@ -883,7 +883,8 @@ static void led_render(uint32_t c)                               // packed 8-bit
 #define FADE_OUT_MS    200
 #define FLASH_MS       60
 #define IDLE_AFTER_MS  1500
-#define LED_PAT_DIM    65       // LED_PATTERN_MIDI: the idle blink's brightness, % of the colour
+#define LED_PAT_GAIN   166      // LED_PATTERN_MIDI: the idle blink at 65 % brightness, pre-gamma like the
+                                // breath (65 % of the plain duty still looked like 80 %)
 
 enum { ST_IDLE, ST_FADE, ST_ACTIVE };
 static volatile uint8_t  led_st;
@@ -923,12 +924,10 @@ static bool led_tick(repeating_timer_t *t)
         uint32_t step = (now / led_unit) % led_nbits;
         if (!((led_bits >> (led_nbits - 1 - step)) & 1)) c = 0;
         if (led_effect == LED_PATTERN_MIDI) {
-            // the idle blink of the BeepBlaster and OPL3 personas at
-            // LED_PAT_DIM % of the colour; their MIDI flashes stay at full
-            led_render16(((c >> 16) & 0xFF) * 256u * LED_PAT_DIM / 100u,
-                         ((c >>  8) & 0xFF) * 256u * LED_PAT_DIM / 100u,
-                         ( c        & 0xFF) * 256u * LED_PAT_DIM / 100u);
-            return true;
+            // the idle blink of the BeepBlaster and OPL3 personas, dimmed on
+            // the same curve as the breath; their MIDI flashes stay at full
+            g = LED_PAT_GAIN;
+            goto render;
         }
         led_render(c);
         return true;

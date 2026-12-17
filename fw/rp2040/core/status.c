@@ -90,7 +90,7 @@ static void show(void)
         case STATUS_PERSONA_GS2K:  hal_led(LED_AMBER); break;
         // The BeepBlaster personas double-blink: a steady red+green mix reads
         // like gs2k amber on this LED, and no other state uses this rhythm.
-        // The blink is at 65 % brightness (hal_pico.c LED_PAT_DIM); MIDI
+        // The blink is at 65 % brightness (hal_pico.c LED_PAT_GAIN); MIDI
         // traffic flashes them at full brightness like the other personas.
         case STATUS_PERSONA_BB_BEEP: hal_led_pattern_midi(LED_ROSE, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
         case STATUS_PERSONA_BB_BTS:  hal_led_pattern_midi(LED_YELLOW, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
