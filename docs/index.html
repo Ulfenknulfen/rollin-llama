@@ -324,9 +324,13 @@
 
   <section id="display" class="hidden">
     <h2 data-i18n>Display</h2>
-    <p class="tag" data-i18n>
+    <p class="tag" id="display-panel" data-i18n>
       What the synth shows on its front panel, live from the board. The CM-32L
       has no panel, but its firmware writes to one all the same.
+    </p>
+    <p class="tag hidden" id="display-midi" data-i18n>
+      This synth has no original front panel. These are the 16 MIDI channels as the
+      board receives them: instrument, level of the notes, settings and notes held.
     </p>
     <canvas id="lcd" role="img"></canvas>
   </section>

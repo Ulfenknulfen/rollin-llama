@@ -1,26 +1,49 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Eivind Bøhler
-// The running persona's front-panel display. The board keeps a copy of it and
+// The running persona's front-panel display, or the 16 MIDI channels of a
+// persona without a panel (GS2K, BeepBlaster, OPL3). The board keeps a copy and
 // sends what changes over USB-MIDI while the page asks (fw/rp2040/core/display.h
 // has the messages and the layout of the state). This module puts the state
 // together and draws it on a canvas.
 export const DISPLAY_SYX = n => [0xF0, 0x7D, 0x52, 0x4C, 0x0C, n, 0xF7];   // 2 = everything, 1 = go on, 0 = stop
 export const DISPLAY_BYTES = 147;
 const CG = 80, ON = 144;
-// persona kinds (persona_select.h PSEL_KIND_*) with a display
-export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32' })[kind] ?? null;
+// persona kinds (persona_select.h PSEL_KIND_*)
+export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi' })[kind] ?? null;
 
 export class DisplayState {
-  constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); }
+  constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.time = 0; this.hit = null; }
   // One SysEx message. True when it was a display message.
   feed(d) {
     if (d.length < 16 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C ||
         d[4] !== 0x0D || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8) return false;
-    if (d[5] !== this.kind) { this.kind = d[5]; this.mem.fill(0); this.mem.fill(0x20, 0, CG); }
+    if (d[5] !== this.kind) { this.kind = d[5]; this.meter.fill(0); this.hit = null; this.mem.fill(0); this.mem.fill(0x20, 0, CG); }
     for (let i = 7, o = d[6] * 7; i < d.length - 1; i += 8, o += 7)
       for (let j = 0; j < 7 && o + j < DISPLAY_BYTES; j++)
         this.mem[o + j] = d[i + 1 + j] | ((d[i] >> j & 1) << 7);
+    if (this.type === 'midi') {          // a flipped bit 7: a new note, the meter jumps
+      const now = Array.from({ length: 16 }, (_, c) => this.mem[8 * c + 6] >> 7);
+      if (this.hit) now.forEach((h, c) => {
+        if (h !== this.hit[c]) this.meter[c] = Math.max(this.meter[c], (this.mem[8 * c + 6] & 127) / 127);
+      });
+      // the first time only once the last block is there
+      if (this.hit || d[6] * 7 + (d.length - 8) / 8 * 7 >= DISPLAY_BYTES) this.hit = now;
+    }
     return true;
+  }
+  // MIDI channel 0..15 (display.h, "State of the channels")
+  channel(c) {
+    const [program, bank, volume, pan, reverb, chorus, , notes] = this.mem.subarray(8 * c, 8 * c + 8);
+    const drums = pan > 127, kit = this.kind === 4 && KITS[program];
+    return { program, bank, volume, pan: (pan & 127) - 64, reverb, chorus, notes, drums,
+             name: drums ? (kit ? kit + ' Kit' : 'Drums') : GM[program & 127] + (bank && this.kind === 4 ? ' · ' + bank : '') };
+  }
+  // The meters fall by themselves: slowly while notes are held. True while
+  // one still moves.
+  fall(ms) {
+    const dt = Math.min(100, ms - this.time); this.time = ms;
+    this.meter = this.meter.map((v, c) => v < .01 ? 0 : v * Math.exp(-dt / (this.mem[8 * c + 7] ? 900 : 180)));
+    return this.meter.some(v => v > 0);
   }
   get on() { return !!this.mem[ON]; }
   get type() { return displayType(this.kind); }
@@ -51,6 +74,25 @@ export class DisplayState {
     return out;
   }
 }
+
+// ---- General MIDI ------------------------------------------------------------------
+const GM = ('Acoustic Grand Piano|Bright Acoustic Piano|Electric Grand Piano|Honky-tonk Piano|Electric Piano 1|Electric Piano 2|Harpsichord|Clavinet|' +
+  'Celesta|Glockenspiel|Music Box|Vibraphone|Marimba|Xylophone|Tubular Bells|Dulcimer|' +
+  'Drawbar Organ|Percussive Organ|Rock Organ|Church Organ|Reed Organ|Accordion|Harmonica|Tango Accordion|' +
+  'Nylon Guitar|Steel Guitar|Jazz Guitar|Clean Guitar|Muted Guitar|Overdriven Guitar|Distortion Guitar|Guitar Harmonics|' +
+  'Acoustic Bass|Fingered Bass|Picked Bass|Fretless Bass|Slap Bass 1|Slap Bass 2|Synth Bass 1|Synth Bass 2|' +
+  'Violin|Viola|Cello|Contrabass|Tremolo Strings|Pizzicato Strings|Orchestral Harp|Timpani|' +
+  'String Ensemble 1|String Ensemble 2|Synth Strings 1|Synth Strings 2|Choir Aahs|Voice Oohs|Synth Voice|Orchestra Hit|' +
+  'Trumpet|Trombone|Tuba|Muted Trumpet|French Horn|Brass Section|Synth Brass 1|Synth Brass 2|' +
+  'Soprano Sax|Alto Sax|Tenor Sax|Baritone Sax|Oboe|English Horn|Bassoon|Clarinet|' +
+  'Piccolo|Flute|Recorder|Pan Flute|Blown Bottle|Shakuhachi|Whistle|Ocarina|' +
+  'Square Lead|Sawtooth Lead|Calliope Lead|Chiff Lead|Charang Lead|Voice Lead|Fifths Lead|Bass + Lead|' +
+  'New Age Pad|Warm Pad|Polysynth Pad|Choir Pad|Bowed Pad|Metallic Pad|Halo Pad|Sweep Pad|' +
+  'Rain FX|Soundtrack FX|Crystal FX|Atmosphere FX|Brightness FX|Goblins FX|Echoes FX|Sci-fi FX|' +
+  'Sitar|Banjo|Shamisen|Koto|Kalimba|Bagpipe|Fiddle|Shanai|' +
+  'Tinkle Bell|Agogo|Steel Drums|Woodblock|Taiko Drum|Melodic Tom|Synth Drum|Reverse Cymbal|' +
+  'Guitar Fret Noise|Breath Noise|Seashore|Bird Tweet|Telephone Ring|Helicopter|Applause|Gunshot').split('|');
+const KITS = { 0: 'Standard', 8: 'Room', 16: 'Power', 24: 'Electronic', 25: 'TR-808', 32: 'Jazz', 40: 'Brush', 48: 'Orchestra', 56: 'SFX' };
 
 // ---- the character set: 5 x 7 ASCII from 0x20 on, 7 rows of 2 hex digits each ------
 const BLOCK = Uint8Array.of(31, 31, 31, 31, 31, 31, 31, 0), BAR = Uint8Array.of(4, 4, 4, 4, 4, 4, 4, 4);
@@ -85,6 +127,8 @@ const MT32 = { w: 132, h: 19, bg: '#9ccc3c', lit: '#13220a', unlit: 'rgba(20, 40
 const OFF = { sc55: '#4a3216', mt32: '#39451f' };
 
 export function drawDisplay(canvas, s) {
+  if (s.type === 'midi') return drawChannels(canvas, s);
+  canvas.style.height = '';
   const type = s.type, L = type === 'mt32' ? MT32 : SC55;
   // whole device pixels per dot, at least as many as the page shows
   const k = Math.max(2, Math.ceil((canvas.clientWidth || 2 * L.w) * (globalThis.devicePixelRatio || 1) / L.w));
@@ -120,5 +164,44 @@ export function drawDisplay(canvas, s) {
     g.fillStyle = L.label; g.font = `600 ${3.6 * k}px system-ui, sans-serif`; g.textAlign = 'center';
     g.fillText(String(part + 1), (X + part * W + (W - 1) / 2) * k, (Y + 16 * H + 4) * k);
     g.textAlign = 'left';
+  }
+}
+
+// The 16 MIDI channels, in the page's own colors and in CSS pixels. Reverb and
+// chorus only for the GS2K: the others have none.
+function drawChannels(canvas, s) {
+  const W = canvas.clientWidth || 600, ROW = 23, TOP = 26, H = TOP + 16 * ROW + 6, wide = W >= 520, fx = wide && s.kind === 4;
+  const k = globalThis.devicePixelRatio || 1, w = Math.round(W * k), h = Math.round(H * k);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  canvas.style.height = H + 'px';
+  const css = getComputedStyle(canvas), col = n => css.getPropertyValue(n).trim();
+  const [bg, line, text, dim, accent, dot] = ['--panel2', '--line', '--text', '--dim', '--accent', '--dot'].map(col);
+  const g = canvas.getContext('2d');
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.textBaseline = 'middle';
+  const font = (size, weight = 400) => { g.font = `${weight} ${size}px system-ui, sans-serif`; };
+  const put = (t, x, y, color, align = 'left', max) => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y, max); };
+  // columns from the right: held notes, (chorus, reverb,) pan, volume
+  const step = wide ? 52 : 40, right = W - 12;
+  const cols = ['NOTES', ...(fx ? ['CHO', 'REV'] : []), 'PAN', 'VOL'].map((name, i) => ({ name, x: right - i * step }));
+  const nameX = 38, nameW = wide ? 170 : 106, barX = nameX + nameW + 8, barW = Math.max(20, cols.at(-1).x - 34 - barX);
+  font(10, 600);
+  put('CH', 26, 14, dim, 'right'); put('INSTRUMENT', nameX, 14, dim);
+  for (const c of cols) put(c.name, c.x, 14, dim, 'right');
+  for (let c = 0; c < 16; c++) {
+    const y = TOP + c * ROW, mid = y + ROW / 2, ch = s.channel(c), live = ch.notes > 0 || s.meter[c] > .02;
+    g.fillStyle = line; g.fillRect(0, y, W, 1);
+    font(12, 600); put(String(c + 1), 26, mid, live ? accent : dim, 'right');
+    font(12); put(ch.name, nameX, mid, live ? text : dim, 'left', nameW);
+    g.fillStyle = line; g.fillRect(barX, mid - 4, barW, 8);
+    g.fillStyle = accent; g.fillRect(barX, mid - 4, barW * s.meter[c], 8);
+    const value = { VOL: ch.volume, REV: ch.reverb, CHO: ch.chorus, NOTES: ch.notes };
+    font(12);
+    for (const { name, x } of cols) {
+      if (name !== 'PAN') { put(String(value[name]), x, mid, name === 'NOTES' && !ch.notes ? dot : live ? text : dim, 'right'); continue; }
+      g.fillStyle = line; g.fillRect(x - 25, mid - 1, 25, 2);
+      g.fillStyle = live ? text : dim; g.fillRect(x - 14 + ch.pan / 64 * 11, mid - 5, 3, 10);
+    }
   }
 }

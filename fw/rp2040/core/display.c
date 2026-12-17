@@ -8,7 +8,7 @@
 #include "persona_select.h"
 #include "rl_hal.h"
 
-enum { LCD_NONE, LCD_HD44780, LCD_SED1200 };
+enum { LCD_NONE, LCD_HD44780, LCD_SED1200, LCD_MIDI };
 
 static uint8_t  st[DISPLAY_BYTES];
 static uint32_t dirty;                   // one bit per block of 7
@@ -16,6 +16,9 @@ static int      kind = -1, lcd;
 static uint8_t  addr, cg_addr;           // display RAM / character generator address
 static uint8_t  to_cg, two_lines, back;  // HD44780: data goes to CG RAM; both: two lines, step back
 static uint8_t  fifo[20], fifo_n;        // the MT-32 gate array's data queue
+static uint8_t  held[16][16];            // LCD_MIDI: the notes held, one bit each
+static uint8_t  bank[16], expr[16];      // ...the bank the next program change takes, expression
+static uint16_t struck;                  // ...channels with a new note since the last message
 static uint8_t  streaming;
 static uint32_t lease_ms, tick_ms;
 
@@ -28,13 +31,27 @@ static void put(int i, uint8_t v)
     dirty |= 1u << (i / 7);
 }
 
+// what GM System On and GS Reset leave
+static void midi_defaults(void)
+{
+    for (int c = 0; c < 16; c++) {
+        static const uint8_t d[6] = { 0, 0, 100, 64, 40, 0 };
+        for (int i = 0; i < 6; i++) put(8 * c + i, d[i] | (i == 3 && c == 9 ? 0x80 : 0));
+        put(8 * c + 7, 0);
+        expr[c] = 127; bank[c] = 0;
+    }
+    memset(held, 0, sizeof held);
+}
+
 void display_reset(int k)
 {
     kind = k;
     lcd = (k == PSEL_KIND_SC55MK1 || k == PSEL_KIND_MK2) ? LCD_HD44780
-        : (k == PSEL_KIND_MT32 || k == PSEL_KIND_CM32L)  ? LCD_SED1200 : LCD_NONE;
+        : (k == PSEL_KIND_MT32 || k == PSEL_KIND_CM32L)  ? LCD_SED1200
+        : (k == PSEL_KIND_GS2K || k == PSEL_KIND_BB_BTS || k == PSEL_KIND_OPL3) ? LCD_MIDI : LCD_NONE;
     memset(st, 0, sizeof st);
-    memset(st, ' ', DISPLAY_CG);
+    if (lcd == LCD_MIDI) midi_defaults(); else memset(st, ' ', DISPLAY_CG);
+    struck = 0;
     addr = cg_addr = to_cg = two_lines = back = fifo_n = 0;
     dirty = (1u << DISPLAY_BLOCKS) - 1;
 }
@@ -117,12 +134,66 @@ static void sed_write(int rs, uint8_t d)
 
 void display_packet(const uint8_t *p)
 {
-    if (lcd == LCD_NONE) return;
+    if (lcd != LCD_HD44780 && lcd != LCD_SED1200) return;
     int n = p[3] > 32 ? 32 : p[3];
     for (int i = 0; i < n; i++) {
         int rs = p[6 + 2 * i] & 1;
         uint8_t d = p[7 + 2 * i];
         if (lcd == LCD_HD44780) hd_write(rs, d); else sed_write(rs, d);
+    }
+}
+
+// ---- the MIDI channels (GS2K, BeepBlaster, OPL3) --------------------------------
+static void midi_sysex(const uint8_t *b, uint16_t n)
+{
+    if (n == 6 && b[1] == 0x7E && b[3] == 0x09 && (b[4] == 1 || b[4] == 3)) {          // GM / GM2 System On
+        midi_defaults();
+    } else if (n == 11 && b[1] == 0x41 && b[3] == 0x42 && b[4] == 0x12) {              // GS DT1, one byte
+        if ((b[5] == 0x40 || b[5] == 0x00) && b[6] == 0 && b[7] == 0x7F) midi_defaults();
+        else if (kind == PSEL_KIND_GS2K && b[5] == 0x40 && (b[6] & 0xF0) == 0x10 && b[7] == 0x15) {              // use for rhythm part
+            int p = b[6] & 15, c = p == 0 ? 9 : p <= 9 ? p - 1 : p;
+            put(8 * c + 3, (uint8_t)((st[8 * c + 3] & 0x7F) | (b[8] ? 0x80 : 0)));
+        }
+    } else if (n == 9 && b[1] == 0x43 && b[3] == 0x4C && b[4] == 0 && b[5] == 0 && b[6] == 0x7E) {
+        midi_defaults();                                                               // XG System On
+    }
+}
+
+void display_midi(const uint8_t *b, uint16_t n)
+{
+    if (lcd != LCD_MIDI || n < 2) return;
+    if (b[0] == 0xF0) { midi_sysex(b, n); return; }
+    int c = b[0] & 15, o = 8 * c, d1 = b[1] & 127, d2 = n > 2 ? b[2] & 127 : 0;
+    uint8_t *h = &held[c][d1 >> 3], bit = (uint8_t)(1u << (d1 & 7));
+    switch (b[0] & 0xF0) {
+    case 0x90:
+        if (d2) {
+            uint8_t lv = (uint8_t)(d2 * st[o + 2] / 127 * expr[c] / 127), old = st[o + 6];
+            if (!(struck >> c & 1)) { struck |= (uint16_t)(1u << c); put(o + 6, (uint8_t)(((old & 0x80) ^ 0x80) | lv)); }
+            else if (lv > (old & 127)) put(o + 6, (uint8_t)((old & 0x80) | lv));
+            if (!(*h & bit)) { *h |= bit; put(o + 7, (uint8_t)(st[o + 7] + 1)); }
+            break;
+        }                                // velocity 0: a note off
+        /* fall through */
+    case 0x80:
+        if (*h & bit) { *h &= (uint8_t)~bit; put(o + 7, (uint8_t)(st[o + 7] - 1)); }
+        break;
+    case 0xB0:
+        switch (d1) {
+        case 0:   bank[c] = (uint8_t)d2; break;
+        case 7:   put(o + 2, (uint8_t)d2); break;
+        case 10:  put(o + 3, (uint8_t)((st[o + 3] & 0x80) | d2)); break;
+        case 11:  if (kind != PSEL_KIND_OPL3) expr[c] = (uint8_t)d2; break;   // the OPL3 has no expression
+        case 91:  put(o + 4, (uint8_t)d2); break;
+        case 93:  put(o + 5, (uint8_t)d2); break;
+        case 121: expr[c] = 127; break;
+        default:
+            if (d1 == 120 || d1 >= 123) { memset(held[c], 0, sizeof held[c]); put(o + 7, 0); }
+        }
+        break;
+    case 0xC0:
+        put(o, (uint8_t)d1); put(o + 1, bank[c]);
+        break;
     }
 }
 
@@ -160,4 +231,5 @@ void display_tick(uint32_t now_ms)
         if (!hal_midi_reply_try(m, (unsigned)k)) return;   // no room: the rest with the next tick
         dirty &= ~(((1u << n) - 1) << b);
     }
+    struck = 0;
 }

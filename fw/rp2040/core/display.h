@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Eivind Bøhler
 // =============================================================================
-// display.h: a copy of the running persona's front-panel display, for a host.
+// display.h: what the running persona shows, for a host: a copy of its front
+// panel, or its MIDI channels.
 //
 // The FPGA sends every write the persona's control CPU makes to its LCD
 // controller (link packet 0xA9, hdl/card/rl_disp_stream.sv). This module runs
@@ -17,9 +18,19 @@
 //                    and then the queued data. The CM-32L has no panel, but
 //                    its ROM writes to one all the same.
 //
-// State, DISPLAY_BYTES: [0..79] display RAM (SED1200: the first 20), [80..143]
+// The other personas (GS2K, BB_BTS, OPL3) have no panel and run no original
+// firmware. For them the module follows the MIDI messages instead and holds
+// what the 16 channels are set to and play.
+//
+// State of a panel, DISPLAY_BYTES: [0..79] display RAM (SED1200: the first 20), [80..143]
 // character generator RAM (5 bits a row, 8 rows a character), [144] 1 = display
 // on, [145..146] 0.
+// State of the channels: 8 bytes each from [8 * channel]:
+//   0 program   1 bank (CC 0)   2 volume   3 pan, bit 7 = drum channel
+//   4 reverb send   5 chorus send
+//   6 level of the loudest note started since the last message (velocity x
+//     volume x expression, 0..127); bit 7 flips when there was one
+//   7 notes held
 //
 // SysEx (persona_select.h's card-manager space), USB-MIDI only:
 //   F0 7D 52 4C 0C <n> F7     host -> card: 2 = send the whole display, then
@@ -30,8 +41,7 @@
 //                             byte 7 * <block> on. Every 8 data bytes carry 7
 //                             bytes of state: their top bits first (bit 0 = the
 //                             first byte's), then the 7 bytes' low 7 bits.
-// <kind> is the persona kind (PSEL_KIND_*). A persona without a display sends
-// nothing.
+// <kind> is the persona kind (PSEL_KIND_*).
 // =============================================================================
 #ifndef DISPLAY_H
 #define DISPLAY_H
@@ -46,6 +56,7 @@
 
 void display_reset(int kind);            // a persona starts: blank panel
 void display_packet(const uint8_t *pkt); // one CRC-good 0xA9 link packet
+void display_midi(const uint8_t *b, uint16_t n);   // one message for the persona (midi_merge tap)
 void display_cmd(uint8_t n, uint32_t now_ms);   // SysEx 0C
 void display_tick(uint32_t now_ms);      // main loop: send what changed
 const uint8_t *display_state(void);      // DISPLAY_BYTES

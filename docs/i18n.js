@@ -30,6 +30,9 @@ export const DE = {
   'Display': 'Display',
   'What the synth shows on its front panel, live from the board. The CM-32L has no panel, but its firmware writes to one all the same.':
     'Was der Synth auf seiner Frontanzeige zeigt, live vom Board. Der CM-32L hat keine Anzeige, seine Firmware schreibt aber trotzdem auf eine.',
+  'This synth has no original front panel. These are the 16 MIDI channels as the board receives them: instrument, level of the notes, settings and notes held.':
+    'Dieser Synth hat keine originale Frontanzeige. Das sind die 16 MIDI-Kanäle, wie das Board sie empfängt: Instrument, Pegel der Noten, Einstellungen und gehaltene Noten.',
+  '16 MIDI channels': '16 MIDI-Kanäle',
   'BeepBlaster: Beep mode': 'BeepBlaster: Beep-Modus',
   'The board\'s mode jumper: off = Beeptable mode (BTS), on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its start mode under "Synth defaults" is Beep. A long press (1 s) on the board\'s button switches it too.':
     'Der Modus-Jumper des Boards: aus = Beeptable-Modus (BTS), an = BeepBlaster-Modus. Der BeepBlaster startet im BTS-Modus, außer sein Startmodus unter „Synth-Startwerte“ steht auf Beep. Ein langer Druck (1 s) auf den Taster des Boards schaltet ebenfalls um.',

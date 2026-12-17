@@ -86,11 +86,37 @@ int main(int argc, char **argv)
     w(0, 0x80 | 39); w(1, 'x'); w(1, 'y'); w(0, 0x80 | 0x40 | 39); w(1, 0xFF); w(1, 'z'); flush();
     ck(display_state()[39] == 'x' && display_state()[40] == '1' && display_state()[79] == 0xFF, "sc55 line ends");
 
+    // ---- the personas without a panel: the MIDI channels
+    {
+        #define M(...) do { const uint8_t m_[] = { __VA_ARGS__ }; display_midi(m_, sizeof m_); } while (0)
+        const uint8_t *S = display_state();
+        display_midi((const uint8_t[]){ 0x90, 60, 100 }, 3); ck(S[6] != 100, "a panel persona ignores MIDI");
+        display_reset(PSEL_KIND_GS2K); display_tick(t += 100);
+        ck(same() && host_kind == PSEL_KIND_GS2K && S[2] == 100 && S[3] == 64 && S[4] == 40 && S[9 * 8 + 3] == (0x80 | 64), "midi defaults");
+        M(0xB2, 0, 8); ck(S[17] == 0, "the bank waits for the program"); M(0xC2, 5); ck(S[16] == 5 && S[17] == 8, "bank and program");
+        M(0xB2, 7, 64); M(0xB2, 10, 20); M(0xB2, 91, 11); M(0xB2, 93, 12); M(0xB9, 10, 1);
+        ck(S[18] == 64 && S[19] == 20 && S[20] == 11 && S[21] == 12 && S[75] == 0x81, "controllers");
+        int hit = S[22] & 0x80;
+        M(0x92, 60, 127); M(0x92, 64, 30); M(0x92, 60, 127);
+        ck((S[22] & 0x80) != hit && (S[22] & 127) == 64 && S[23] == 2, "two notes held, the louder one's level, one flip");
+        display_tick(t += 100); ck(same(), "midi sent");
+        M(0xB2, 11, 64); M(0x92, 67, 127); ck((S[22] & 0x80) == hit && (S[22] & 127) == 32 && S[23] == 3, "a new note after the message flips again");
+        M(0x82, 60, 0); M(0x92, 64, 0); M(0x82, 1, 0); ck(S[23] == 1, "note offs"); M(0xB2, 123, 0); ck(S[23] == 0, "all notes off");
+        M(0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x1A, 0x15, 2, 0, 0xF7); ck(S[83] == (0x80 | 64), "GS: channel 11 as drums");
+        M(0xF0, 0x7E, 0x7F, 9, 1, 0xF7); ck(S[16] == 0 && S[17] == 0 && S[18] == 100 && S[83] == 64, "GM System On");
+        M(0xC2, 5); M(0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0, 0x7F, 0, 0x41, 0xF7); ck(S[16] == 0, "GS Reset");
+        for (int i = 0; i < 128; i++) M(0x9F, (uint8_t)i, 127);
+        ck(S[127] == 128, "128 notes"); M(0xFF, 1); M(0xE0, 1, 2); M(0xF1, 3);
+        display_tick(t += 100); ck(same(), "midi at the end");
+        M(0xCF, 73); M(0xB0, 7, 127); M(0x90, 60, 127); display_tick(t += 100);
+    }
+    display_reset(PSEL_KIND_SC55MK1); w(0, 0x80); text("x"); flush();
+
     // ---- no room: nothing is lost, only late
     room = 1; display_tick(t += 100); ck(!same(), "ring full"); room = 1000; display_tick(t += 100); ck(same(), "caught up");
     // ---- a persona without a display; a damaged count
     pk[3] = 255; display_packet(pk); memset(pk, 0, sizeof pk);
-    display_reset(PSEL_KIND_GS2K); s0 = sent; w(1, 'q'); flush(); display_tick(t += 100); ck(sent == s0, "gs2k: nothing");
+    display_reset(-1); s0 = sent; w(1, 'q'); flush(); display_midi((const uint8_t[]){ 0x90, 60, 100 }, 3); display_tick(t += 100); ck(sent == s0, "no persona: nothing");
     display_reset(PSEL_KIND_CM32L); sed("1 2 3 4 5 ", 0x80); flush(); display_cmd(1, t); display_tick(t += 100);
     ck(same() && host_kind == PSEL_KIND_CM32L, "a persona switch while streaming");
     display_cmd(9, t); display_tick(t += 100);

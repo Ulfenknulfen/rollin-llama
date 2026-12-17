@@ -402,6 +402,7 @@ int main(void)
     // With no manifest the select
     // op finds no name and the volume ops have nothing to push: harmless.
     midi_merge_set_sysex_filter(psel_sysex_filter);
+    midi_merge_set_tap(display_midi);
     midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
     if (manifest_ok && psel_init() > 0) {
         have_card = 1;

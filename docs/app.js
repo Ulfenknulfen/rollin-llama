@@ -524,13 +524,14 @@ function showPersonaSection() {
 // The board sends its copy of the running synth's display while the page asks
 // for it at least every 5 s (display.js), so a closed or hidden page stops it.
 // The section shows once something came: a firmware without the display
-// ignores the request, and a synth without one sends nothing.
+// ignores the request. A synth without a panel (GS2K, BeepBlaster, OPL3) shows
+// its 16 MIDI channels instead.
 const lcd = new DisplayState();
 let lcdTimer = null, lcdDrawn = 0;
 function lcdWanted() {
   return personaKnown && personaSupported && !picoboot && !document.hidden &&
          (persona.state === PSTATE_RUNNING || persona.state === PSTATE_STARTING) &&
-         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2'].includes(persona.id);
+         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3'].includes(buttonId(persona.id));
 }
 async function lcdAsk(n) {
   try { (await midiOut('persona-status'))?.send(DISPLAY_SYX(n)); } catch (e) { /* no MIDI */ }
@@ -548,14 +549,21 @@ function updateLcd() {
   }
 }
 document.addEventListener('visibilitychange', updateLcd);
+window.addEventListener('resize', onLcd);
+new MutationObserver(onLcd).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 function onLcd() {
-  if (!lcdDrawn) lcdDrawn = requestAnimationFrame(() => {
+  if (!lcdDrawn) lcdDrawn = requestAnimationFrame(now => {
     lcdDrawn = 0;
     const type = displayType(lcd.kind);
     if (!type || !lcdTimer) return;
     $('display').classList.remove('hidden');
+    $('display-panel').classList.toggle('hidden', type === 'midi');
+    $('display-midi').classList.toggle('hidden', type !== 'midi');
     $('lcd').className = type;
+    const moving = type === 'midi' && lcd.fall(now);
     drawDisplay($('lcd'), lcd);
+    if (moving) onLcd();
+    if (type === 'midi') { $('lcd').setAttribute('aria-label', tr('16 MIDI channels')); return; }
     $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.text(0, 20) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
   });
 }
