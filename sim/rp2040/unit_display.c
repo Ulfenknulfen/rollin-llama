@@ -14,15 +14,12 @@ static int failures, room = 1000, sent;
 static FILE *out;
 static uint8_t host[DISPLAY_BYTES];      // what a host has put together
 static int host_kind = -1;
-static uint8_t note[40]; static int notes;                // SysEx 0F
 static void ck(int ok, const char *n) { if (!ok) { printf("FAIL %s\n", n); failures++; } }
 
 int hal_midi_reply_try(const uint8_t *m, unsigned n)
 {
     if (room <= 0) return 0;
-    room--;
-    if (m[4] == 0x0F) { notes++; memset(note, 0, sizeof note); memcpy(note, m, n); for (unsigned i = 1; i < n - 1; i++) ck(m[i] < 0x80, "7-bit text"); ck(m[n - 1] == 0xF7 && n <= 29, "text frame"); return 1; }
-    sent++;
+    room--; sent++;
     ck(n <= 48 && m[0] == 0xF0 && m[1] == 0x7D && m[2] == 'R' && m[3] == 'L' && m[4] == 0x0D && m[n - 1] == 0xF7 && (n - 8) % 8 == 0, "frame");
     for (unsigned i = 1; i < n - 1; i++) ck(m[i] < 0x80, "7-bit");
     host_kind = m[5];
@@ -33,7 +30,7 @@ int hal_midi_reply_try(const uint8_t *m, unsigned n)
 }
 
 static uint8_t pk[72]; static int pn;
-static void flush(void) { if (pn) { static uint8_t seq; pk[0] = 0xA9; pk[1] = seq++; pk[3] = (uint8_t)pn; display_packet(pk); memset(pk, 0, sizeof pk); pn = 0; } }
+static void flush(void) { if (pn) { pk[0] = 0xA9; pk[3] = (uint8_t)pn; display_packet(pk); memset(pk, 0, sizeof pk); pn = 0; } }
 static void w(int rs, int d) { pk[6 + 2 * pn] = (uint8_t)(5 << 1 | rs); pk[7 + 2 * pn] = (uint8_t)d; if (++pn == 32) flush(); }
 static void text(const char *s) { while (*s) w(1, (uint8_t)*s++); }
 static int same(void) { return memcmp(host, display_state(), DISPLAY_BYTES) == 0; }
@@ -73,27 +70,6 @@ int main(int argc, char **argv)
     for (int i = 0x20; i < 0x80; i += 10) {                    // every character, ten at a time
         for (int j = 0; j < 10; j++) w(1, i + j < 0x80 ? i + j : ' ');
         w(0, 0xC0); flush(); display_tick(t += 100); ck(same() && host[10] == i, "mt32 characters");
-    }
-
-    // ---- the texts as received, shown or not
-    {
-        uint8_t syx[30] = { 0xF0, 0x41, 0x10, 0x16, 0x12, 0x20, 0, 0 };
-        memcpy(syx + 8, "Hello\x01" "World", 11); uint8_t sum = 0x20; for (int i = 8; i < 19; i++) sum += syx[i];
-        syx[19] = (uint8_t)(-sum & 127); syx[20] = 0xF7;
-        display_midi(syx, 21); display_tick(t += 1);
-        ck(notes == 1 && note[5] == 0 && note[6] == 0 && note[7] == 0 && !memcmp(note + 8, "Hello World\xF7", 12), "text message");
-        syx[19] ^= 1; syx[2] = 0x11; display_midi(syx, 21); display_tick(t += 1); ck(notes == 2 && note[5] == 1 && note[6] == 3, "text: checksum and device flags");
-        syx[6] = 1; display_midi(syx, 21); syx[6] = 0; syx[5] = 0x10; display_midi(syx, 21); syx[5] = 0x20;
-        display_midi(syx, 10); display_midi((const uint8_t[]){ 0x90, 60, 100 }, 3); display_tick(t += 1); ck(notes == 2, "not a text");
-        for (int i = 0; i < 11; i++) display_midi(syx, 21);
-        room = 0; display_tick(t += 1); ck(notes == 2, "text: no room"); room = 1000; display_tick(t += 1);
-        ck(notes == 10 && note[5] == 12, "text: the newest eight");
-        // lost display packets: a gap in the numbers, or the FPGA's own flag
-        uint8_t q[72] = { 0xA9, 9 }; display_reset(PSEL_KIND_MT32); display_packet(q); q[1] = 10; display_packet(q);
-        display_midi(syx, 21); display_tick(t += 1); ck(note[7] == 0, "nothing lost");
-        q[1] = 13; display_packet(q); q[1] = 14; q[2] = 1; display_packet(q);
-        display_midi(syx, 21); display_tick(t += 1); ck(note[7] == 3, "three lost");
-        display_tick(t += 100);
     }
 
     // ---- the lease

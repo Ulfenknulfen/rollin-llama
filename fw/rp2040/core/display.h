@@ -41,15 +41,6 @@
 //                             byte 7 * <block> on. Every 8 data bytes carry 7
 //                             bytes of state: their top bits first (bit 0 = the
 //                             first byte's), then the 7 bytes' low 7 bits.
-//   F0 7D 52 4C 0F <count> <flags> <lost> <text...> F7   card -> host, MT-32 and
-//                             CM-32L: a text message (DT1 to address 20 xx xx) on
-//                             its way to the synth, as received. The synth may
-//                             show it only for a moment or not at all: an early
-//                             MT-32 ROM drops it with the next note. <count> goes
-//                             up by one per text (mod 128); <flags> bit 0 = bad
-//                             checksum, bit 1 = for another device number than
-//                             17; <lost> = display packets lost on the FPGA link
-//                             or before it since the persona started (up to 127).
 // <kind> is the persona kind (PSEL_KIND_*).
 // =============================================================================
 #ifndef DISPLAY_H

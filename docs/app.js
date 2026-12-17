@@ -555,7 +555,7 @@ function updateLcd() {
   const want = lcdWanted();
   if (!want) $('display').classList.add('hidden');
   if (want && !lcdTimer) {
-    lcdAsk(2); lcdAsked = Date.now();
+    lcdAsk(2);
     lcdTimer = setInterval(() => lcdAsk(1), 2000);
   } else if (!want && lcdTimer) {
     clearInterval(lcdTimer);
@@ -572,26 +572,6 @@ $('lcd').addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: 15, ArrowDown: 15 }[e.key];
   if (step && lcd.type === 'midi') { e.preventDefault(); lcdSelect(lcd.sel + step & 15); }
 });
-// The MT-32's and CM-32L's text messages as the board received them (SysEx 0F),
-// newest first. The synth itself may show one only for a moment, or not at all.
-// The ones that waited on the board until the page asked have no time.
-let lcdTexts = [], lcdLost = 0, lcdAsked = 0;
-function showLcdTexts() {
-  const ul = $('lcd-texts');
-  ul.textContent = '';
-  for (const m of lcdTexts) {
-    const li = document.createElement('li'), time = document.createElement('span'), text = document.createElement('code');
-    time.textContent = m.at ? m.at.toLocaleTimeString() : '–';
-    text.textContent = m.text || ' ';
-    li.append(time, text);
-    const why = m.flags & 1 ? tr('wrong checksum, the synth ignores it') : m.flags & 2 ? tr('for another device number') : '';
-    if (why) li.append(' ', why);
-    ul.append(li);
-  }
-  $('lcd-texts-box').classList.toggle('hidden', !lcdTexts.length || lcd.type !== 'mt32');
-  setStatus('lcd-lost', lcdLost ? tr('Display updates lost on the board: {n}', { n: lcdLost }) : '');
-}
-onLanguage(showLcdTexts);
 function onLcd() {
   if (!lcdDrawn) lcdDrawn = requestAnimationFrame(now => {
     lcdDrawn = 0;
@@ -600,7 +580,7 @@ function onLcd() {
     $('display').classList.remove('hidden');
     $('display-panel').classList.toggle('hidden', type === 'midi');
     $('display-midi').classList.toggle('hidden', type !== 'midi');
-    if ($('lcd').className !== type) { $('lcd').className = type; showLcdTexts(); }
+    $('lcd').className = type;
     $('lcd').tabIndex = type === 'midi' ? 0 : -1;
     lcd.alt = isBeep(persona.id) || bankOf(persona.id) > 0;
     const moving = type === 'midi' && lcd.fall(now);
@@ -1076,14 +1056,6 @@ let readingDone = () => {};
 function onMidiMessage(e) {
   const d = e.data;
   if (lcd.feed(d)) { onLcd(); return; }
-  if (d.length >= 9 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
-      d[3] === 0x4C && d[4] === 0x0F && d[d.length - 1] === 0xF7) {
-    lcdTexts.unshift({ at: Date.now() - lcdAsked < 500 ? null : new Date(), flags: d[6], text: String.fromCharCode(...d.slice(8, -1)).trim() });
-    lcdTexts.length = Math.min(lcdTexts.length, 12);
-    lcdLost = d[7];
-    showLcdTexts();
-    return;
-  }
   if (d.length === 7 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x04 && d[6] === 0xF7) {
     clearTimeout(queryTimer);
