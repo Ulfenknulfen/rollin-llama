@@ -214,12 +214,18 @@ base in hex as a second argument).
     ROLLIN /B1            BB_BTS with Beep mode on (/B0: off)
     ROLLIN /D1            OPL3 with the DMXOPL instruments (/D0: the
                           SB16 Windows Instruments)
+    ROLLIN /F1 mt32       output filter of one synth on (/F0: off): mt32,
+                          cm32l, sc55mk1, sc55mk2 (the vintage output stage)
+                          or opl3 (the SB16 output filter)
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
 
 Nothing is echoed back over MIDI, so success shows as the card's LED
 changing color (mode) or the level changing (volume). The volume is stored
 on the card a few seconds after the last change and comes back on power-up.
+`/F` does not change the mode: the synth named takes the filter at once if it
+runs, else from its next start. It holds until power-off; to keep it, set it
+in the web flasher under [Synth defaults](#synth-defaults) and press *Save*.
 
 ## MIDI mode files
 

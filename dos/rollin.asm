@@ -7,6 +7,7 @@
 ;   ROLLIN /V<n>  [port]
 ;   ROLLIN /B1 | /B0 [port]
 ;   ROLLIN /D1 | /D0 [port]
+;   ROLLIN /F1 | /F0 <synth> [port]
 ;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | OPL3
 ;           (as named in the manifest, any case: the name is sent
 ;           lowercased, the card matches it either way)
@@ -16,6 +17,11 @@
 ;     /D1, /D0: the OPL3's DMXOPL instruments on / off (off = the Windows
 ;           9x SB16 FM driver's): selects the OPL3 with that bank; a
 ;           running OPL3 switches live
+;     /F1, /F0: the output filter of one synth on / off: mt32, cm32l,
+;           sc55mk1, sc55mk2 (the vintage output stage, off by default) or
+;           opl3 (the SB16's filter, on by default). Live if that synth
+;           runs, else from its next start; no mode change. Kept until
+;           power-off: the web flasher's Save stores it
 ;     port: MPU-401 base in hex, default 330
 ;
 ; Beep mode and DMXOPL are switches of BB_BTS and OPL3, not modes of their
@@ -23,7 +29,8 @@
 ; those two still work, for batch files written before the switches.
 ;
 ; Sends the card's vendor SysEx  F0 7D 'R' 'L' 01 <name> F7  (mode) or
-; F0 7D 'R' 'L' 03 <n> F7  (volume) out the MPU-401 UART. The card's RP2040
+; F0 7D 'R' 'L' 03 <n> F7  (volume) or
+; F0 7D 'R' 'L' 08 <kind> <param> <set> <value> F7  (filter, synthdef.h) out the MPU-401 UART. The card's RP2040
 ; consumes the message in its merge layer (fw/rp2040/core/persona_select.c)
 ; and reboots the FPGA into the named persona, or sets the volume live
 ; (ramped, click-free; persisted by the firmware's idle auto-save). Nothing
@@ -55,7 +62,7 @@ start:
         cmp     al, '/'         ; "/V<n>" = volume; any other switch -> help
         je      .switch
         ; copy name (lowercased) into namebuf until blank/CR
-        mov     di, namebuf
+.name:  mov     di, namebuf
         xor     cx, cx
 .copy:  call    lower
         stosb
@@ -93,10 +100,15 @@ start:
         mov     [port], bx
 
 .validate:
-        cmp     byte [vmode], 0
-        jne     .ok             ; volume: no name to validate
-        ; ---- validate the persona name against the known set ----
+        cmp     byte [vmode], 1
+        je      .ok             ; volume: no name to validate
+        ; ---- validate the name against the known set ----
         mov     si, names
+        xor     bx, bx          ; bytes behind each name
+        cmp     byte [vmode], 2
+        jne     .vloop
+        mov     si, fnames
+        mov     bl, 3
 .vloop: lodsb                   ; entry length, 0 = end of table
         or      al, al
         jz      badname
@@ -108,11 +120,28 @@ start:
         mov     di, namebuf
         repe    cmpsb
         pop     si
-        je      .ok
+        je      .match
         mov     cl, [si-1]      ; restore full length for the skip
         xor     ch, ch
 .vskip: add     si, cx
+        add     si, bx
         jmp     .vloop
+.match: cmp     byte [vmode], 2
+        jne     .ok
+        ; ---- filter: <kind> <param> <set> <value> into fbody. The default
+        ; goes out as "back to original" (0 0), so the web flasher shows it
+        ; as such ----
+        mov     cl, [namelen]
+        xor     ch, ch
+        add     si, cx
+        lodsw                   ; kind, parameter
+        mov     [fbody], ax
+        lodsb                   ; default
+        mov     ah, [fval]
+        cmp     al, ah
+        je      .ok             ; fbody+2 is 0 0
+        mov     al, 1
+        mov     [fbody+2], ax   ; set, value
 .ok:
 
         ; ---- MPU-401: reset, then UART mode ----
@@ -128,17 +157,22 @@ start:
         mov     byte [in_syx], 1   ; from here on, a failure must try to
                                    ; close the message (F7 abort guard)
         mov     si, syx_head
-        mov     cx, 5              ; F0 7D 'R' 'L' <cmd> (cmd patched for /V)
+        mov     cx, 5              ; F0 7D 'R' 'L' <cmd> (cmd patched for /V, /F)
 .hdr:   lodsb
         call    midi_out
         jc      mpu_fail
         loop    .hdr
         cmp     byte [vmode], 0
         je      .nbody
+        cmp     byte [vmode], 2
+        je      .fbody
         mov     al, [volval]       ; volume: one data byte
         call    midi_out
         jc      mpu_fail
         jmp     .tail
+.fbody: mov     si, fbody
+        mov     cx, 4
+        jmp     .body
 .nbody: mov     si, namebuf
         mov     cl, [namelen]
         xor     ch, ch
@@ -159,6 +193,12 @@ start:
         cmp     byte [vmode], 0
         je      .rep1
         mov     dx, msg_vol1
+        cmp     byte [vmode], 1
+        je      .rep1
+        mov     dx, msg_f1
+        cmp     byte [fval], 1
+        je      .rep1
+        mov     dx, msg_f0
 .rep1:  mov     ah, 9
         int     0x21
         mov     dx, namebuf
@@ -178,6 +218,9 @@ start:
         cmp     byte [vmode], 0
         je      .rep2
         mov     dx, msg_vol2
+        cmp     byte [vmode], 1
+        je      .rep2
+        mov     dx, msg_f2
 .rep2:  mov     ah, 9
         int     0x21
         mov     ax, 0x4C00
@@ -193,6 +236,8 @@ start:
         je      .bsw
         cmp     al, 'd'
         je      .dsw
+        cmp     al, 'f'
+        je      .fsw
         cmp     al, 'v'
         jne     usage
         mov     byte [vmode], 1
@@ -266,11 +311,35 @@ start:
         lodsb
         jmp     .portarg
 
+        ; ---- "/F1 <synth>" / "/F0 <synth>": its output filter on / off; on to
+        ; the name parser with AL = the name's first char ----
+.fsw:   mov     byte [vmode], 2
+        mov     byte [syx_head+4], 0x08
+        lodsb
+        sub     al, '0'
+        cmp     al, 1
+        ja      usage
+        mov     [fval], al
+        lodsb
+        cmp     al, 0x0D
+        je      badname            ; which synth?
+        cmp     al, ' '
+        jne     usage
+.fblank: lodsb
+        cmp     al, ' '
+        je      .fblank
+        cmp     al, 0x0D
+        je      badname
+        jmp     .name
+
 usage:
         mov     dx, msg_usage
         jmp     err1
 badname:
         mov     dx, msg_badname
+        cmp     byte [vmode], 2
+        jne     err1
+        mov     dx, msg_badfilt
         jmp     err1
 badport:
         mov     dx, msg_badport
@@ -394,6 +463,9 @@ syx_head:   db 0xF0, 0x7D, 'R', 'L', 0x01
 port:       dw 0x330
 in_syx:     db 0                ; 1 = SysEx started; failure sends F7 guard
 vmode:      db 0                ; 1 = /V volume command (syx_head+4 patched to 03)
+                                ; 2 = /F filter command (patched to 08)
+fval:       db 0                ; /F1: 1, /F0: 0
+fbody:      db 0, 0, 0, 0       ; kind, parameter, set, value
 volval:     db 0                ; volume 0..127
 namelen:    db 0
 namebuf:    times 9 db 0        ; 8 name chars + room for the '$' terminator
@@ -410,6 +482,14 @@ names:      db 4, 'mt32'
             db 7, 'bb_beep'         ; BB_BTS with Beep mode on
             db 8, 'opl3_dmx'        ; OPL3 with the DMXOPL bank
             db 0
+; /F: name, persona kind (persona_select.h PSEL_KIND_*), the filter's parameter
+; (synthdef.h), its default
+fnames:     db 4, 'mt32',    1, 5, 0
+            db 5, 'cm32l',   2, 5, 0
+            db 7, 'sc55mk1', 0, 20, 0
+            db 7, 'sc55mk2', 3, 20, 0
+            db 4, 'opl3',    7, 1, 1
+            db 0
 s_bts:      db 'bb_bts'             ; /B0
 s_beep:     db 'bb_beep'            ; /B1
 s_opl3:     db 'opl3'               ; /D0
@@ -421,19 +501,24 @@ msg_usage:  db "ROLLIN 1.2.0_RC1 - Rollin' Llama mode select", 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
             db '       ROLLIN /B1|/B0 [port]', 0x0D, 0x0A
             db '       ROLLIN /D1|/D0 [port]', 0x0D, 0x0A
+            db '       ROLLIN /F1|/F0 <synth> [port]', 0x0D, 0x0A
             db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
             db '             BB_BTS, OPL3', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       /B1, /B0: BB_BTS with Beep mode on / off', 0x0D, 0x0A
             db '       /D1, /D0: OPL3 with DMXOPL instruments on / off', 0x0D, 0x0A
+            db '       /F1, /F0: output filter of mt32, cm32l, sc55mk1, sc55mk2', 0x0D, 0x0A
+            db '                 or opl3 on / off (until power-off)', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Example: ROLLIN cm32l', 0x0D, 0x0A
             db '         ROLLIN sc55mk1 300', 0x0D, 0x0A
-            db '         ROLLIN /B1', 0x0D, 0x0A
+            db '         ROLLIN /F1 mt32', 0x0D, 0x0A
             db '         ROLLIN /V100', 0x0D, 0x0A, '$'
 msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
             db '              BB_BTS, OPL3)', 0x0D, 0x0A, '$'
+msg_badfilt: db '/F1 and /F0 need a synth: mt32, cm32l, sc55mk1, sc55mk2 or', 0x0D, 0x0A
+            db 'opl3, e.g. ROLLIN /F1 mt32', 0x0D, 0x0A, '$'
 msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
 msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'
 msg_nompu:  db 'MPU-401 not responding on that port', 0x0D, 0x0A, '$'
@@ -443,3 +528,6 @@ msg_dmx:    db 'OPL3 (DMXOPL instruments)', '$'
 msg_ok2:    db ' selected', 0x0D, 0x0A, '$'
 msg_vol1:   db 'Volume ', '$'
 msg_vol2:   db ' set', 0x0D, 0x0A, '$'
+msg_f1:     db 'Output filter on for ', '$'
+msg_f0:     db 'Output filter off for ', '$'
+msg_f2:     db 0x0D, 0x0A, '$'
