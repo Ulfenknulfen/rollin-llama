@@ -21,6 +21,16 @@
 > [order page](https://eivindbohler.github.io/rollin-llama/order/) to request
 > one, or to join the waitlist if they're sold out.
 
+> [!IMPORTANT]
+> **This is a fork** of [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
+> It adds the BeepBlaster and OPL3 personas, the synth defaults, an output
+> filter switch per synth that also works on USB audio, the MIDI mode files
+> and an offline flasher for Windows. The current version is **1.2.0_RC1**, a
+> release candidate. Use the flasher that comes with it
+> ([`RollinLlamaFlasher.exe`](#windows-offline-flasher) or this repo's
+> `docs/`): the online flasher of the original project does not know this
+> firmware's flash layout and settings.
+
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
 MIDI jack, so it works with anything that speaks MIDI, sound card or not.
@@ -46,6 +56,7 @@ part of the release.
 - [Personas](#personas)
 - [Getting started](#getting-started)
   - [Windows: one-time driver setup](#windows-one-time-driver-setup)
+  - [Windows: offline flasher](#windows-offline-flasher)
 - [Using the board](#using-the-board)
   - [Synth defaults](#synth-defaults)
 - [DOS utility: ROLLIN.COM](#dos-utility-rollincom)
@@ -75,13 +86,22 @@ part of the release.
 | `OPL3` | Yamaha YMF262 (OPL3), General MIDI as the Windows 9x Sound Blaster 16 FM driver plays it | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2, amber GS2K, and with a double blink yellow BB_BTS (light pink in Beep mode) and sky blue OPL3 (violet with DMXOPL). It
-breathes slowly when idle and lights with each MIDI message.
+mk1, purple SC-55 mk2 and amber GS2K breathe slowly when idle. Yellow BB_BTS
+(light pink in Beep mode) and sky blue OPL3 (violet with DMXOPL) double-blink
+instead, at 65 % brightness. All of them light at full brightness with each
+MIDI message.
 
 ## Getting started
 
-Use the **[web flasher](https://eivindbohler.github.io/rollin-llama/)**
-(Chrome required: it talks to the board over WebMIDI and WebUSB):
+Use the web flasher (Chrome, Edge or another Chromium-based browser required:
+it talks to the board over WebMIDI and WebUSB). On Windows, start
+[`RollinLlamaFlasher.exe`](#windows-offline-flasher) from the release. On
+macOS and Linux, serve this repo's `docs/` folder and open
+`http://localhost:8000/`:
+
+    cd docs && python3 -m http.server 8000
+
+Then:
 
 1. Download a firmware release (`.uf2`) from this repo's
    [Releases](../../releases) page.
@@ -131,6 +151,22 @@ Then replug the board in BOOTSEL mode and connect again. Flashing firmware by
 dragging a `.uf2` onto the RPI-RP2 drive works without any of this; only ROM
 uploads and settings go through PICOBOOT.
 
+### Windows: offline flasher
+
+Each release carries `RollinLlamaFlasher.exe`: the web flasher as a single
+Windows program (64-bit), which works without an internet connection. Start
+it and it serves the flasher on `http://localhost:8000/` (reachable only from
+your own PC; the next free port is used if 8000 is taken) and opens it in
+Chrome or Edge. There is no console window: a llama icon in the notification
+area shows that it is running. Click it to open the flasher again,
+right-click it to quit. Starting the EXE a second time just reopens the
+running flasher.
+
+You still need the firmware `.uf2` from the Releases page, and the driver
+setup above still applies. The EXE is not code-signed, so Windows SmartScreen
+may warn the first time: *More info → Run anyway*. Its source is in the
+[`windows-launcher`](../../tree/windows-launcher/windows) branch.
+
 ## Using the board
 
 Switch persona with a short press on the button (cycles mt32 → cm32l →
@@ -176,9 +212,10 @@ the SC-55's chorus is rarely heard unless a song asks for it; a default
 send of, say, 30 brings it in for every song. Changes apply live while the
 persona runs, but the board writes them to its flash only when you press
 *Save*: trying values out costs no flash writes, and unsaved changes are
-gone after a power-off. Each parameter shows its original value (the one a
-reset leaves: the GS Reset values; for the MT-32 and CM-32L the power-up
-state, room reverb, time 6, level 3, volume 100, 440 Hz). *Default* next to
+gone after a power-off. Every synth's tab has the same rows: name, slider or
+list, current value, and *Original* as long as you have not set the
+parameter. The original value is the one a reset leaves (the GS Reset
+values; for the MT-32 and CM-32L the power-up state, room reverb, time 6, level 3, volume 100, 440 Hz). *Default* next to
 a parameter, or *Restore defaults* for the whole synth, sets it back to
 original; the flasher sends that value to the running synth at once, like
 moving the slider (press *Save* to keep it). The GS2K's reverb resets to an
@@ -200,13 +237,14 @@ The BeepBlaster's and the OPL3's originals have no such parameters; for
 them the section sets the mode they start in after a power-up or a switch
 from another persona (BB_Beep and OPL3_DMX by name, or `ROLLIN /B1` and
 `/D1`, still select a mode directly, and `/B0` or `/D0` while the persona
-runs switch it off).
+runs switch it off). Sent from another persona, `/B0` and `/D0` start the
+persona in its start mode; if that is Beep or DMXOPL, send them once more.
 
 ## DOS utility: ROLLIN.COM
 
-`dos/ROLLIN.COM` switches the card's mode and sets its volume from the DOS
-machine the card sits in, over the MPU-401 port (default 330, or give the
-base in hex as a second argument).
+`dos/ROLLIN.COM` switches the card's mode and output filters and sets its
+volume from the DOS machine the card sits in, over the MPU-401 port (default
+330, or give the base in hex as the last argument).
 
     ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
                           BB_BTS, OPL3
@@ -217,6 +255,7 @@ base in hex as a second argument).
     ROLLIN /F1 mt32       output filter of one synth on (/F0: off): mt32,
                           cm32l, sc55mk1, sc55mk2 (the vintage output stage)
                           or opl3 (the SB16 output filter)
+    ROLLIN /F1 mt32 300   same, on an MPU-401 at port 300
     ROLLIN /V100          set the headphone/line-out volume, 0..127
                           (127 = full, 0 = mute)
 
@@ -225,7 +264,8 @@ changing color (mode) or the level changing (volume). The volume is stored
 on the card a few seconds after the last change and comes back on power-up.
 `/F` does not change the mode: the synth named takes the filter at once if it
 runs, else from its next start. It holds until power-off; to keep it, set it
-in the web flasher under [Synth defaults](#synth-defaults) and press *Save*.
+in the web flasher under [Synth defaults](#synth-defaults) and press *Save*,
+or put the command in `AUTOEXEC.BAT`.
 
 ## MIDI mode files
 
@@ -244,9 +284,9 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
-| `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | green/orange, double blink |
-| `RollinLlama_BB_Beep_on.mid` | `BB_BTS`, Beep mode on (BeepBlaster mode) | light purple, double blink |
-| `RollinLlama_BB_Beep_off.mid` | `BB_BTS`, Beep mode off (Beeptable mode) | green/orange, double blink |
+| `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | yellow, double blink |
+| `RollinLlama_BB_Beep_on.mid` | `BB_BTS`, Beep mode on (BeepBlaster mode) | light pink, double blink |
+| `RollinLlama_BB_Beep_off.mid` | `BB_BTS`, Beep mode off (Beeptable mode) | yellow, double blink |
 | `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
 | `RollinLlama_OPL3_DMX_on.mid` | `OPL3`, DMXOPL instruments | violet, double blink |
 | `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, SB16 Windows Instruments | sky blue, double blink |
@@ -257,18 +297,25 @@ mode and the DMXOPL bank are not (their start values are, under
 
 ## Releases
 
-Each tagged release normally carries two files. Both hold the RP2040
-firmware, all six FPGA bitstreams (one serves the BeepBlaster, in
-both modes, and the OPL3) and the OPL3's DMXOPL bank, and neither holds ROM
-data.
+Each release carries two firmware files. Both hold the RP2040 firmware, all
+six FPGA bitstreams (one serves the BeepBlaster, in both modes, and the OPL3)
+and the OPL3's DMXOPL bank, and neither holds ROM data.
 
-- `rollin-llama-vX.Y.Z.uf2` is the update file. It replaces the firmware
-  and the bitstreams and leaves the ROMs and the settings alone. It is
-  16.7 MB. Use this one.
-- `rollin-llama-vX.Y.Z-full.uf2` is the recovery file. It rewrites the
-  lower 16 MB of the flash, so the ROMs have to be uploaded again afterwards
-  and the settings go back to their defaults. The settings are the USB
-  interfaces and the volume. It is 33.6 MB and takes a few minutes to flash.
+- `rollin-llama.uf2` is the update file. It replaces the firmware and the
+  bitstreams and leaves the ROMs and the settings alone. It is 19 MB. Use
+  this one.
+- `rollin-llama-full.uf2` is the recovery file. It rewrites the lower 16 MB
+  of the flash, so the ROMs have to be uploaded again afterwards and the
+  settings go back to their defaults. The settings are the USB interfaces,
+  the volume, the last persona and the synth defaults. It is 33.6 MB and
+  takes a few minutes to flash.
+
+The release also holds the [offline flasher](#windows-offline-flasher)
+`RollinLlamaFlasher.exe`, [`ROLLIN.COM`](#dos-utility-rollincom) and the
+licenses of the BeepBlaster firmware, DMXOPL and S-MU2000. Flash the firmware
+with the flasher of the same release: an older one may not know its settings
+and would overwrite your synth defaults when it saves. Going back to an older
+firmware can reset the settings, so export your synth defaults as CSV first.
 
 When a release changes the flash layout, as v1.1.4 did, it ships as the
 full file only, and its release notes say so.
@@ -303,7 +350,7 @@ The board design is not in this repository.
 | `build/`, `board/` | The Vivado build scripts and the pin and timing constraints. |
 | `tools/` | The table generators, the ROM staging, the flash image builder and the GS2K pack builder. |
 | `design/` | Design notes on the analog output stage and the PSRAM. |
-| `docs/` | The web flasher, a static page that GitHub Pages serves. |
+| `docs/` | The web flasher, a static page. |
 | `dos/` | `ROLLIN.COM` and its source. |
 | `Midi-Modes/` | MIDI files that switch the persona from any MIDI player. |
 | `ext/` | The mt32-hdl and sc55-hdl submodules. |
@@ -516,9 +563,11 @@ through hum and noise. The card plays the same samples through a modern
 DAC, so by default it is flat, quieter and cleaner than the real thing.
 
 If you want the original's tone, switch on the synth's vintage output stage
-in the web flasher, under [Synth defaults](#synth-defaults). It is a digital filter in the FPGA, placed just before the
-DAC, that applies the frequency response of the original unit's output
-circuit, taken from the component values in Roland's service manuals.
+in the web flasher, under [Synth defaults](#synth-defaults), or with
+`ROLLIN /F1`. It is a digital filter in the FPGA that applies the frequency
+response of the original unit's output circuit, taken from the component
+values in Roland's service manuals. It works on the analog output and on USB
+audio alike.
 The MT-32, CM-32L, SC-55 mk1 and SC-55 mk2 each have their own switch. For the MT-32 and CM-32L it adds
 the lift around 12 kHz that their output filter gave every sound, followed
 by a steep roll-off above that; the difference is easy to hear. For the
