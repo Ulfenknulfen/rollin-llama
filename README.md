@@ -184,7 +184,7 @@ a switch to another persona the BeepBlaster starts in BTS mode, or in Beep
 mode if that is its start mode under [Synth defaults](#synth-defaults).
 
 The OPL3 starts with the instruments of the Windows 9x Sound Blaster 16 FM
-driver, the *SB16 Windows Instruments*. Its second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL), is
+driver, the *SB16 Windows Instruments*. Its second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL) by Sneakernets, is
 a switch the same way: a long press (1 s) on the button while OPL3 runs, the
 switch in the web flasher, `ROLLIN /D1` and `/D0`, or the two DMXOPL files.
 It switches live, without restarting the persona. The switch is not stored
@@ -511,7 +511,7 @@ file sounds as it did in the Media Player of 1996, at the real card's pitch
 (the driver assumed 50 kHz, the card ran at 49.7 kHz, and the notes are
 computed to match). 18 two-operator voices, pan left, centre or right, no
 expression (CC 11) and a fixed two-semitone pitch bend, as in the original.
-The second bank is [DMXOPL](https://github.com/sneakernets/DMXOPL), a
+The second bank is [DMXOPL](https://github.com/sneakernets/DMXOPL) by Sneakernets, a
 modern General MIDI set in the DMX GENMIDI format, played by its own driver:
 double-voice instruments, expression, a pitch-bend range (RPN 0). Its
 instruments do not fit the firmware next to the Windows ones, so they are a
@@ -679,7 +679,7 @@ of the "Windows OPL" synth of WinOPL3Driver, GPL-2.0-or-later.
     Copyright (C) 1994-1995 Apogee Software, Ltd. (the timbre format)
     Copyright (C) 2015-2016 Alexey Khokholov (Nuke.YKT)
 
-The OPL3's second bank, DMXOPL (`build/opl3-dmxopl.bin`, made by
+The OPL3's second bank, DMXOPL by Sneakernets (`build/opl3-dmxopl.bin`, made by
 `tools/opl3_mkdmx.py` from its GENMIDI.op2), is under the MIT License.
 [LICENSE-DMXOPL](LICENSE-DMXOPL) has its notice; the block in flash carries
 it too.

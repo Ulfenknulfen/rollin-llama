@@ -2,7 +2,7 @@ This notice covers DMXOPL, the OPL3 persona's second instrument bank:
 build/opl3-dmxopl.bin (written by tools/opl3_mkdmx.py from DMXOPL's
 GENMIDI.op2, sha1 a1318412ef4e8e8f317de8efb1e5a34a32d68ddb, which also
 carries this notice) and the copy of it at 0xF30000 in every release UF2.
-DMXOPL (https://github.com/sneakernets/DMXOPL) is distributed under the
+DMXOPL by Sneakernets (https://github.com/sneakernets/DMXOPL) is distributed under the
 following license.
 
 MIT License
