@@ -209,6 +209,7 @@ These need no ROMs and no local inputs:
 | `make -C sim/bulk run` | the bulk link from the RP2040 |
 | `make -C sim/dac_gain run` | the DAC gain stage |
 | `make -C sim/disp_stream run` | the display stream |
+| `make -C sim/mt32_outbuf run` | the buffer behind the LA32 chip: late samples |
 | `make -C sim/midi_ovf run` | MIDI overflow in the CPU, the UART FIFO and the MIDI queue |
 | `make -C sim/psram run` | the PSRAM controller against a PSRAM model |
 | `make -C sim/sm_romfill run` | the sub-MCU ROM fill |

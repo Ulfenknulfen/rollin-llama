@@ -49,7 +49,7 @@ SRCS := $(MCS96)/mcs96_decode_pkg.sv $(MCS96)/mcs96_core.sv \
         $(CARD)/rl_afifo.sv $(CARD)/rl_bulk_rx.sv $(CARD)/rl_uart.sv $(CARD)/rl_audio_stream.sv $(CARD)/rl_disp_stream.sv $(CARD)/rl_aux_mux.sv \
         $(CARD)/rl_i2s_tx.sv $(CARD)/rl_dac_gain.sv $(CARD)/rl_vol_rom.sv $(CARD)/rl_analog_stage.sv $(CARD)/rl_analog_coef.sv $(CARD)/rl_psram_ctrl.sv $(CARD)/rl_psram_bridge.sv \
         $(CARD)/rl_clkgen.sv $(CARD)/rl_top_mt32.sv \
-        $(MT32_RTL)/la32_chip.sv $(MT32)/mt32_la32.sv \
+        $(MT32_RTL)/la32_chip.sv $(MT32)/mt32_outbuf.sv $(MT32)/mt32_la32.sv \
         ../models/rl_sim_prims.sv ../models/rl_disp_mon.sv ../psram/rl_sim_psram.sv ../psram/rl_sim_psram_pads.sv \
         tb_rl_top_mt32.sv
 
