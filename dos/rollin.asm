@@ -9,8 +9,7 @@
 ;   ROLLIN /D1 | /D0 [port]
 ;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | OPL3
 ;           (as named in the manifest, any case: the name is sent
-;           lowercased, the card matches it either way; bb_beep still
-;           works: BB_BTS with Beep mode on)
+;           lowercased, the card matches it either way)
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
 ;     /B1, /B0: the BeepBlaster's Beep mode (its mode jumper) on / off:
 ;           selects BB_BTS in that mode
@@ -18,6 +17,10 @@
 ;           9x SB16 FM driver's): selects the OPL3 with that bank; a
 ;           running OPL3 switches live
 ;     port: MPU-401 base in hex, default 330
+;
+; Beep mode and DMXOPL are switches of BB_BTS and OPL3, not modes of their
+; own. On the wire they are the names bb_beep and opl3_dmx; typed as a mode
+; those two still work, for batch files written before the switches.
 ;
 ; Sends the card's vendor SysEx  F0 7D 'R' 'L' 01 <name> F7  (mode) or
 ; F0 7D 'R' 'L' 03 <n> F7  (volume) out the MPU-401 UART. The card's RP2040
@@ -147,7 +150,8 @@ start:
         call    midi_out
         jc      mpu_fail
 
-        ; ---- report ("Mode <name> selected" / "Volume <n> set") and exit 0 ----
+        ; ---- report ("Mode <name> selected" / "Volume <n> set") and exit 0; a
+        ; switch turned on is named with its persona ----
         mov     bl, [namelen]      ; name chars, or the volume digits as typed
         xor     bh, bh
         mov     byte [namebuf+bx], '$'
@@ -158,7 +162,17 @@ start:
 .rep1:  mov     ah, 9
         int     0x21
         mov     dx, namebuf
-        mov     ah, 9
+        cmp     byte [vmode], 0
+        jne     .repn
+        mov     al, [namebuf+4]    ; tells the two names from all others
+        mov     bx, msg_beep
+        cmp     al, 'e'            ; bb_beep
+        je      .repsw
+        mov     bx, msg_dmx
+        cmp     al, '_'            ; opl3_dmx
+        jne     .repn
+.repsw: mov     dx, bx
+.repn:  mov     ah, 9
         int     0x21
         mov     dx, msg_ok2
         cmp     byte [vmode], 0
@@ -384,23 +398,24 @@ volval:     db 0                ; volume 0..127
 namelen:    db 0
 namebuf:    times 9 db 0        ; 8 name chars + room for the '$' terminator
 
-; length-prefixed valid names, 0-terminated table (manifest names)
+; length-prefixed valid names, 0-terminated table: the manifest names and the
+; two switches' names
 names:      db 4, 'mt32'
             db 5, 'cm32l'
             db 7, 'sc55mk1'
             db 7, 'sc55mk2'
             db 4, 'gs2k'
             db 6, 'bb_bts'          ; lowercase: the typed name is lowercased
-            db 7, 'bb_beep'         ; (the card matches names in any case)
-            db 4, 'opl3'
-            db 8, 'opl3_dmx'        ; the OPL3 with the DMXOPL bank
+            db 4, 'opl3'            ; (the card matches names in any case)
+            db 7, 'bb_beep'         ; BB_BTS with Beep mode on
+            db 8, 'opl3_dmx'        ; OPL3 with the DMXOPL bank
             db 0
 s_bts:      db 'bb_bts'             ; /B0
 s_beep:     db 'bb_beep'            ; /B1
 s_opl3:     db 'opl3'               ; /D0
 s_dmx:      db 'opl3_dmx'           ; /D1
 
-msg_usage:  db "ROLLIN - Rollin' Llama mode select", 0x0D, 0x0A
+msg_usage:  db "ROLLIN 1.2.0_RC1 - Rollin' Llama mode select", 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
@@ -423,6 +438,8 @@ msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
 msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'
 msg_nompu:  db 'MPU-401 not responding on that port', 0x0D, 0x0A, '$'
 msg_ok1:    db 'Mode ', '$'
+msg_beep:   db 'BB_BTS (Beep mode on)', '$'
+msg_dmx:    db 'OPL3 (DMXOPL instruments)', '$'
 msg_ok2:    db ' selected', 0x0D, 0x0A, '$'
 msg_vol1:   db 'Volume ', '$'
 msg_vol2:   db ' set', 0x0D, 0x0A, '$'
