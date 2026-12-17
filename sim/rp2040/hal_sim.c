@@ -68,6 +68,7 @@ void hal_uart_send(uint8_t b)   { request(REQ_UART_SEND, b); }
 uint64_t hal_time_us(void)      { return (uint64_t)request(REQ_MILLIS, 0) * 1000u; }
 void hal_midi_activity(void)    { }   // LED pulse: card-only
 void hal_midi_reply(const uint8_t *m, unsigned n) { (void)m; (void)n; }   // USB-MIDI IN: card-only
+int  hal_midi_reply_try(const uint8_t *m, unsigned n) { (void)m; (void)n; return 1; }
 void hal_reboot_bootsel(void)   { }   // BOOTSEL reboot: card-only
 void hal_midi_pump(void)        { }   // MIDI intake: card-only
 int  hal_uart_recv(uint32_t timeout_us) { return (int)request(REQ_UART_RECV, timeout_us); }

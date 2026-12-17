@@ -132,6 +132,9 @@
   }
   #synth p { margin: .9rem 0 0; }
   #synth .acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+  #lcd { display: block; margin-top: .8rem; width: 100%; height: auto; border-radius: 6px;
+         border: 1px solid var(--line); }
+  #lcd.mt32 { max-width: 560px; }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
   #volume .val { font-family: ui-monospace, monospace; font-size: .82rem;
@@ -317,6 +320,15 @@
       unless its start bank under "Synth defaults" is DMXOPL. A long press
       (1 s) on the board's button switches it too.</span></label>
     <div class="status" id="persona-status"></div>
+  </section>
+
+  <section id="display" class="hidden">
+    <h2 data-i18n>Display</h2>
+    <p class="tag" data-i18n>
+      What the synth shows on its front panel, live from the board. The CM-32L
+      has no panel, but its firmware writes to one all the same.
+    </p>
+    <canvas id="lcd" role="img"></canvas>
   </section>
 
   <section id="synth" class="hidden">

@@ -70,6 +70,7 @@ static struct {
     uint8_t  rs[2 * LINK_AUDIO_LEN];
     unsigned rs_i, rs_n;
     link_rx_stats_t stats;
+    int      disp_only;                // link_rx_flush_audio: only 0xA9 to the sink
     uint32_t audio_pkts, audio_nz_pkts;   // CRC-good audio packets / with non-zero samples
 } L;
 
@@ -135,7 +136,7 @@ static int RL_RAMFUNC(unit_done)(void)
         for (unsigned i = 7; i < 7 + 128; i++)
             if (L.buf[i]) { L.audio_nz_pkts++; break; }
     }
-    if (L.sink) L.sink(L.buf, L.len);
+    if (L.sink && (!L.disp_only || L.buf[0] == 0xA9)) L.sink(L.buf, L.len);
     L.stats.packets++;
     return 1;
 }
@@ -227,6 +228,17 @@ void link_rx_flush(void)
     L.st = ST_HUNT; L.n = 0;
     L.rs_i = L.rs_n = 0;
     L.tq_r = L.tq_w = 0;
+}
+
+// Bounded by the ring: the CPU checks bytes faster than the link delivers
+// them, and one ring's worth (32 KB) is all that can be waiting.
+void link_rx_flush_audio(void)
+{
+    int r;
+    L.disp_only = 1;
+    for (int n = 0; n < 40000 && (r = hal_uart_recv(0)) >= 0; n++) link_rx_feed((uint8_t)r);
+    L.disp_only = 0;
+    link_rx_flush();
 }
 
 // Blocking telemetry read for the boot/supervision loops: pulls raw link

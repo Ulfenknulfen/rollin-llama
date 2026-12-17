@@ -28,6 +28,7 @@
 #include "../core/opl3_ctl.h"
 #include "../core/opl3_dmx.h"
 #include "../core/synthdef.h"
+#include "../core/display.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -70,6 +71,7 @@ volatile uint32_t fw_check_diag[3];    // SWD: [0] RL_FW_* result, [1] computed 
 volatile uint32_t cap_dropped, cap_sent;
 static void capture_sink(const uint8_t *pkt, unsigned len)
 {
+    if (pkt[0] == 0xA9) display_packet(pkt);   // the panel copy (display.h), USB or not
     if (!usb_up) return;
     usb_audio_feed(pkt, len);              // UAC2 input, when a host streams
     if (usb_vendor_push(pkt, len) < 0) { cap_dropped++; return; }
@@ -252,13 +254,17 @@ static void boot_current(void)
     psel_report(idx, PSEL_STATE_STARTING);
     usb_audio_pause(1);                    // UAC2: zeros until the new persona is up
     persona_set_sel_bits(psel_beep() ? PSEL_SEL_BEEP : 0);
+    display_reset(psel_kind(idx));
     int ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
     // A warm switch whose BRAM push did not hash (the resident map is gone),
     // or a full cold fill that missed because another persona's ROMs are not
     // on the board: one retry refills, the second case this persona alone.
-    if (!ok && persona_take_retry())
+    if (!ok && persona_take_retry()) {
+        display_reset(psel_kind(idx));
         ok = persona_boot(rl_manifest_persona(idx)) == PERSONA_OK;
-    link_rx_flush();                       // drop the boot-time link backlog
+    }
+    if (!ok) display_reset(-1);
+    link_rx_flush_audio();                 // drop the boot-time link backlog, but not the display's part
     loop_hist_rearm = 2;                   // worst pass period: per persona, boot pass excluded
     if (ok) {
         // persona_boot returns at FIRMWARE-ready; the boot discard it ran
@@ -441,6 +447,7 @@ int main(void)
             capture_info();
             usb_audio_watch();
             synth_ctl_tick(hal_millis());
+            display_tick(hal_millis());
             {   // DAC volume idle auto-save (volume.h: never on the change itself)
                 static uint32_t midi_seen, last_midi_ms;
                 uint32_t n = midi_merge_bytes_in(), now = hal_millis();

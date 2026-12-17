@@ -191,7 +191,7 @@ T bb-lockstep long "$VL cmd:python3 py:mido env:SIMAVR" "" "make -C sim/bb locks
     "the BeepBlaster MCU against simavr, one instruction at a time"
 T mcs96-isa quick "cmd:python3" "" "python3 sim/mcs96/isa/check_isa.py" "the 8095 instruction table"
 T fw-unit quick "cmd:make cmd:cc" "" \
-    "make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3" \
+    "make -C sim/rp2040 unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitdisplay" \
     "the firmware modules, compiled for the host"
 T fw-build quick "$FW" "" \
     "cmake -S fw/rp2040/tierb -B build/test/fw-build -DCMAKE_BUILD_TYPE=Release && cmake --build build/test/fw-build -j 8" \

@@ -58,6 +58,7 @@ part of the release.
   - [Windows: one-time driver setup](#windows-one-time-driver-setup)
   - [Windows: offline flasher](#windows-offline-flasher)
 - [Using the board](#using-the-board)
+  - [Display](#display)
   - [Synth defaults](#synth-defaults)
 - [DOS utility: ROLLIN.COM](#dos-utility-rollincom)
 - [MIDI mode files](#midi-mode-files)
@@ -189,6 +190,16 @@ switch in the web flasher, `ROLLIN /D1` and `/D0`, or the two DMXOPL files.
 It switches live, without restarting the persona. The switch is not stored
 either: the OPL3 starts with the SB16 Windows Instruments, or with DMXOPL if that
 is its start bank under [Synth defaults](#synth-defaults).
+
+### Display
+
+While the MT-32, CM-32L or an SC-55 runs, the web flasher shows what the synth
+writes to its front-panel display, live over USB-MIDI: the MT-32's 20
+characters (also the messages some games send to it) and the SC-55's
+parameters and level meter. The board sends it only while the page is open.
+On Windows only one program at a time can usually open the board's USB-MIDI
+port, so play from the sound card, the MIDI jack or another computer while you
+watch.
 
 ### Synth defaults
 

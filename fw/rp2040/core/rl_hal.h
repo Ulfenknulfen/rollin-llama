@@ -56,6 +56,8 @@ void hal_midi_activity(void);
 // / wavetable-header side has no return path, so those hosts get nothing.
 // Dropped, not blocked, when no USB host is listening.
 void hal_midi_reply(const uint8_t *msg, unsigned n);
+// The same for a message that can wait: 1 queued, 0 no room or no host now.
+int  hal_midi_reply_try(const uint8_t *msg, unsigned n);
 
 // Drain every MIDI source (USB task included, once USB is up) into the
 // merge layer. The main loop uses it each pass; persona_boot calls it

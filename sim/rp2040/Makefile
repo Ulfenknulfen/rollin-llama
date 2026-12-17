@@ -31,12 +31,12 @@ SC55MK1_SV := $(SC55_RTL)/h8532_cpu.sv $(HDL)/h8532/h8532_core.sv \
 C_SRCS := $(abspath hal_sim.c fw_tests.c \
           $(FW)/bulk_push.c $(FW)/midi_pump.c $(FW)/midi_merge.c $(FW)/telemetry.c $(FW)/link_rx.c $(FW)/settings.c $(FW)/volume.c $(FW)/synthdef.c \
           $(FW)/fpga_config.c $(FW)/persona.c $(FW)/flash_layout.c \
-          $(FW)/persona_select.c)
+          $(FW)/persona_select.c $(FW)/display.c)
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
-run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef unitdisplay boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef unitdisplay boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
 	cc -Wall -o obj_unit_vol unit_vol.c $(FW)/volume.c && ./obj_unit_vol
@@ -71,11 +71,14 @@ unitopl3dmx:
 unitsynthdef:
 	cc -Wall -o obj_unit_sd unit_synthdef.c $(FW)/synthdef.c && ./obj_unit_sd
 
+unitdisplay:
+	cc -Wall -fsanitize=address,undefined -o obj_unit_dp unit_display.c $(FW)/display.c && ./obj_unit_dp obj_unit_dp.txt && node display_js_test.mjs obj_unit_dp.txt
+
 unitstatus:
 	cc -Wall -o obj_unit_st unit_status.c $(FW)/status.c && ./obj_unit_st
 
 unitpsel:
-	cc -Wall -o obj_unit_ps unit_psel.c $(FW)/persona_select.c $(FW)/flash_layout.c $(FW)/volume.c $(FW)/synthdef.c && ./obj_unit_ps
+	cc -Wall -o obj_unit_ps unit_psel.c $(FW)/persona_select.c $(FW)/flash_layout.c $(FW)/volume.c $(FW)/synthdef.c $(FW)/display.c && ./obj_unit_ps
 
 manifest: obj_fw/Vtb data
 	./obj_fw/Vtb +test=6

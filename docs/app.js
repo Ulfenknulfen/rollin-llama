@@ -8,6 +8,7 @@
 // everything else — version read,
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
+import { DISPLAY_SYX, DisplayState, displayType, drawDisplay } from './display.js';
 import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, OPL3_DMX_ID, sha1hex } from './roms.js';
 import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
          imageExtents, romEraseSpans, MANIFEST_OFF, pushTableOff, FWTAB_TBL_OFF, parseFwTables,
@@ -514,11 +515,53 @@ for (const p of SWITCH_PERSONAS) {
 }
 
 function showPersonaSection() {
+  updateLcd();
   $('persona').classList.toggle('hidden', !personaSupported || !!picoboot);
   showSynthSection();
 }
 
+// ---- front-panel display (live, MIDI mode) ------------------------------------
+// The board sends its copy of the running synth's display while the page asks
+// for it at least every 5 s (display.js), so a closed or hidden page stops it.
+// The section shows once something came: a firmware without the display
+// ignores the request, and a synth without one sends nothing.
+const lcd = new DisplayState();
+let lcdTimer = null, lcdDrawn = 0;
+function lcdWanted() {
+  return personaKnown && personaSupported && !picoboot && !document.hidden &&
+         (persona.state === PSTATE_RUNNING || persona.state === PSTATE_STARTING) &&
+         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2'].includes(persona.id);
+}
+async function lcdAsk(n) {
+  try { (await midiOut('persona-status'))?.send(DISPLAY_SYX(n)); } catch (e) { /* no MIDI */ }
+}
+function updateLcd() {
+  const want = lcdWanted();
+  if (!want) $('display').classList.add('hidden');
+  if (want && !lcdTimer) {
+    lcdAsk(2);
+    lcdTimer = setInterval(() => lcdAsk(1), 2000);
+  } else if (!want && lcdTimer) {
+    clearInterval(lcdTimer);
+    lcdTimer = null;
+    if (!picoboot) lcdAsk(0);
+  }
+}
+document.addEventListener('visibilitychange', updateLcd);
+function onLcd() {
+  if (!lcdDrawn) lcdDrawn = requestAnimationFrame(() => {
+    lcdDrawn = 0;
+    const type = displayType(lcd.kind);
+    if (!type || !lcdTimer) return;
+    $('display').classList.remove('hidden');
+    $('lcd').className = type;
+    drawDisplay($('lcd'), lcd);
+    $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.text(0, 20) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
+  });
+}
+
 function showPersona() {
+  updateLcd();
   const st = personaKnown ? persona.state : null;
   for (const b of $('persona-buttons').children) {
     const lit = personaKnown && b.dataset.persona === buttonId(persona.id) &&
@@ -975,6 +1018,7 @@ let queryTimer = null;
 let readingDone = () => {};
 function onMidiMessage(e) {
   const d = e.data;
+  if (lcd.feed(d)) { onLcd(); return; }
   if (d.length === 7 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x04 && d[6] === 0xF7) {
     clearTimeout(queryTimer);

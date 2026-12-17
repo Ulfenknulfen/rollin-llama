@@ -68,4 +68,8 @@ void link_rx_service(void);
 // the next telemetry frame to complete was built after this call.
 void link_rx_flush(void);
 
+// The same, but the display packets among it still reach the sink: what the
+// persona drew while it booted is drawn once only (MT-32).
+void link_rx_flush_audio(void);
+
 #endif

@@ -27,6 +27,9 @@ export const DE = {
   'Persona': 'Persona',
   'Switches persona live while the board is in normal (MIDI) mode, the same as the button on the board. The board starts the last persona again on the next power-up.':
     'Wechselt die Persona im laufenden Betrieb, solange das Board im normalen Modus (MIDI) ist – genau wie der Taster auf dem Board. Beim nächsten Einschalten startet das Board wieder die letzte Persona.',
+  'Display': 'Display',
+  'What the synth shows on its front panel, live from the board. The CM-32L has no panel, but its firmware writes to one all the same.':
+    'Was der Synth auf seiner Frontanzeige zeigt, live vom Board. Der CM-32L hat keine Anzeige, seine Firmware schreibt aber trotzdem auf eine.',
   'BeepBlaster: Beep mode': 'BeepBlaster: Beep-Modus',
   'The board\'s mode jumper: off = Beeptable mode (BTS), on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its start mode under "Synth defaults" is Beep. A long press (1 s) on the board\'s button switches it too.':
     'Der Modus-Jumper des Boards: aus = Beeptable-Modus (BTS), an = BeepBlaster-Modus. Der BeepBlaster startet im BTS-Modus, außer sein Startmodus unter „Synth-Startwerte“ steht auf Beep. Ein langer Druck (1 s) auf den Taster des Boards schaltet ebenfalls um.',

@@ -14,7 +14,8 @@
 
 // rl_hal.h symbols link_rx.c's blocking helper needs; unused here
 uint64_t hal_time_us(void) { return 0; }
-int hal_uart_recv(uint32_t t) { (void)t; return -1; }
+static const uint8_t *wire; static unsigned wire_n;       // section 8: bytes waiting on the link
+int hal_uart_recv(uint32_t t) { (void)t; if (!wire_n) return -1; wire_n--; return *wire++; }
 
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -209,6 +210,16 @@ int main(void)
     CHECK(got_disp == 2 && got_audio == 2 && got_ckpt == 0, "display %u audio %u ckpt %u", got_disp, got_audio, got_ckpt);
     CHECK(last_n == 4 && last_seq[0] == 50 && last_seq[1] == 51 && last_seq[2] == 53 && last_seq[3] == 54, "display/audio order");
     CHECK(st->bad_crc == 1, "corrupt display packet counted (bad_crc %u)", st->bad_crc);
+
+    // ---- 8. flush_audio: the display packets of a backlog get through, the rest is dropped --
+    link_rx_init(); sn = 0; got_pkts = got_audio = got_ckpt = got_disp = 0; last_n = 0;
+    put_pkt(0xA6, 60, 0); put_pkt(0xA9, 61, 0); put_telem(9, 0x52); put_pkt(0xA7, 62, 0); put_pkt(0xA9, 63, 0); put(0xA6);
+    wire = stream; wire_n = sn;
+    link_rx_flush_audio();
+    CHECK(wire_n == 0 && got_disp == 2 && got_audio == 0 && got_ckpt == 0 && link_rx_get() < 0, "flush_audio: display %u audio %u ckpt %u", got_disp, got_audio, got_ckpt);
+    sn = 0; put_pkt(0xA6, 64, 0);
+    for (unsigned i = 0; i < sn; i++) link_rx_feed(stream[i]);
+    CHECK(got_audio == 1, "after flush_audio: audio flows again");
 
     printf("unit_link_rx: %s (%u packets, %u telem, junk %u, bad_crc %u, bad_sum %u)\n",
            fails ? "FAIL" : "ALL PASS", st->packets, st->telem_frames, st->junk, st->bad_crc, st->bad_sum);

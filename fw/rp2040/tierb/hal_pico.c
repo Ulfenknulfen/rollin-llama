@@ -981,6 +981,11 @@ void hal_midi_reply(const uint8_t *msg, unsigned n)
     if (usb_core1_up()) usb_midi_reply_push(msg, n);   // else: no host yet, drop
 }
 
+int hal_midi_reply_try(const uint8_t *msg, unsigned n)
+{
+    return usb_core1_up() && usb_midi_reply_push(msg, n) == 0;
+}
+
 void hal_midi_activity(void)
 {
     uint32_t now = to_ms_since_boot(get_absolute_time());
