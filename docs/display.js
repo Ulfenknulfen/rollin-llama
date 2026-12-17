@@ -12,19 +12,22 @@ const CG = 80, ON = 144;
 export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi' })[kind] ?? null;
 
 export class DisplayState {
-  constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.time = 0; this.hit = null; }
+  constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.peak = Array(16).fill(0);
+    this.time = 0; this.hit = null; this.sel = 0; this.alt = false; }   // alt: Beep mode, DMXOPL
   // One SysEx message. True when it was a display message.
   feed(d) {
     if (d.length < 16 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C ||
         d[4] !== 0x0D || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8) return false;
-    if (d[5] !== this.kind) { this.kind = d[5]; this.meter.fill(0); this.hit = null; this.mem.fill(0); this.mem.fill(0x20, 0, CG); }
+    if (d[5] !== this.kind) { this.kind = d[5]; this.meter.fill(0); this.peak.fill(0); this.hit = null; this.mem.fill(0); this.mem.fill(0x20, 0, CG); }
     for (let i = 7, o = d[6] * 7; i < d.length - 1; i += 8, o += 7)
       for (let j = 0; j < 7 && o + j < DISPLAY_BYTES; j++)
         this.mem[o + j] = d[i + 1 + j] | ((d[i] >> j & 1) << 7);
     if (this.type === 'midi') {          // a flipped bit 7: a new note, the meter jumps
       const now = Array.from({ length: 16 }, (_, c) => this.mem[8 * c + 6] >> 7);
       if (this.hit) now.forEach((h, c) => {
-        if (h !== this.hit[c]) this.meter[c] = Math.max(this.meter[c], (this.mem[8 * c + 6] & 127) / 127);
+        if (h === this.hit[c]) return;
+        this.meter[c] = Math.max(this.meter[c], (this.mem[8 * c + 6] & 127) / 127);
+        this.peak[c] = Math.max(this.peak[c], this.meter[c]);
       });
       // the first time only once the last block is there
       if (this.hit || d[6] * 7 + (d.length - 8) / 8 * 7 >= DISPLAY_BYTES) this.hit = now;
@@ -36,14 +39,16 @@ export class DisplayState {
     const [program, bank, volume, pan, reverb, chorus, , notes] = this.mem.subarray(8 * c, 8 * c + 8);
     const drums = pan > 127, kit = this.kind === 4 && KITS[program];
     return { program, bank, volume, pan: (pan & 127) - 64, reverb, chorus, notes, drums,
-             name: drums ? (kit ? kit + ' Kit' : 'Drums') : GM[program & 127] + (bank && this.kind === 4 ? ' · ' + bank : '') };
+             name: drums ? (kit ? kit + ' Kit' : 'Drums') : GM[program & 127] };
   }
-  // The meters fall by themselves: slowly while notes are held. True while
+  // The meters fall by themselves, slowly while notes are held, and the peak
+  // marks behind them. True while
   // one still moves.
   fall(ms) {
     const dt = Math.min(100, ms - this.time); this.time = ms;
     this.meter = this.meter.map((v, c) => v < .01 ? 0 : v * Math.exp(-dt / (this.mem[8 * c + 7] ? 900 : 180)));
-    return this.meter.some(v => v > 0);
+    this.peak = this.peak.map((v, c) => Math.max(this.meter[c], v - dt / 2500));
+    return this.peak.some(v => v > 0);
   }
   get on() { return !!this.mem[ON]; }
   get type() { return displayType(this.kind); }
@@ -128,7 +133,6 @@ const OFF = { sc55: '#4a3216', mt32: '#39451f' };
 
 export function drawDisplay(canvas, s) {
   if (s.type === 'midi') return drawChannels(canvas, s);
-  canvas.style.height = '';
   const type = s.type, L = type === 'mt32' ? MT32 : SC55;
   // whole device pixels per dot, at least as many as the page shows
   const k = Math.max(2, Math.ceil((canvas.clientWidth || 2 * L.w) * (globalThis.devicePixelRatio || 1) / L.w));
@@ -167,41 +171,78 @@ export function drawDisplay(canvas, s) {
   }
 }
 
-// The 16 MIDI channels, in the page's own colors and in CSS pixels. Reverb and
-// chorus only for the GS2K: the others have none.
-function drawChannels(canvas, s) {
-  const W = canvas.clientWidth || 600, ROW = 23, TOP = 26, H = TOP + 16 * ROW + 6, wide = W >= 520, fx = wide && s.kind === 4;
-  const k = globalThis.devicePixelRatio || 1, w = Math.round(W * k), h = Math.round(H * k);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  canvas.style.height = H + 'px';
-  const css = getComputedStyle(canvas), col = n => css.getPropertyValue(n).trim();
-  const [bg, line, text, dim, accent, dot] = ['--panel2', '--line', '--text', '--dim', '--accent', '--dot'].map(col);
-  const g = canvas.getContext('2d');
-  g.setTransform(k, 0, 0, k, 0, 0);
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  g.textBaseline = 'middle';
-  const font = (size, weight = 400) => { g.font = `${weight} ${size}px system-ui, sans-serif`; };
-  const put = (t, x, y, color, align = 'left', max) => { g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y, max); };
-  // columns from the right: held notes, (chorus, reverb,) pan, volume
-  const step = wide ? 52 : 40, right = W - 12;
-  const cols = ['NOTES', ...(fx ? ['CHO', 'REV'] : []), 'PAN', 'VOL'].map((name, i) => ({ name, x: right - i * step }));
-  const nameX = 38, nameW = wide ? 170 : 106, barX = nameX + nameW + 8, barW = Math.max(20, cols.at(-1).x - 34 - barX);
-  font(10, 600);
-  put('CH', 26, 14, dim, 'right'); put('INSTRUMENT', nameX, 14, dim);
-  for (const c of cols) put(c.name, c.x, 14, dim, 'right');
-  for (let c = 0; c < 16; c++) {
-    const y = TOP + c * ROW, mid = y + ROW / 2, ch = s.channel(c), live = ch.notes > 0 || s.meter[c] > .02;
-    g.fillStyle = line; g.fillRect(0, y, W, 1);
-    font(12, 600); put(String(c + 1), 26, mid, live ? accent : dim, 'right');
-    font(12); put(ch.name, nameX, mid, live ? text : dim, 'left', nameW);
-    g.fillStyle = line; g.fillRect(barX, mid - 4, barW, 8);
-    g.fillStyle = accent; g.fillRect(barX, mid - 4, barW * s.meter[c], 8);
-    const value = { VOL: ch.volume, REV: ch.reverb, CHO: ch.chorus, NOTES: ch.notes };
-    font(12);
-    for (const { name, x } of cols) {
-      if (name !== 'PAN') { put(String(value[name]), x, mid, name === 'NOTES' && !ch.notes ? dot : live ? text : dim, 'right'); continue; }
-      g.fillStyle = line; g.fillRect(x - 25, mid - 1, 25, 2);
-      g.fillStyle = live ? text : dim; g.fillRect(x - 14 + ch.pan / 64 * 11, mid - 5, 3, 10);
-    }
+// ---- the MIDI channels ----------------------------------------------------------------
+// A dot-matrix panel of our own for the personas without one: channel and
+// instrument on top, the selected channel's settings on the left, all 16
+// levels on the right. A channel's number turns into a block while it holds
+// notes. The colors follow the persona's LED.
+const DOTS = { w: 192, h: 64 }, METER = { x: 62, y: 14, step: 8, segs: 13 }, PAD = 3;
+const LOOK = {
+  gs2k: { bg: '#e0a526', lit: '#2b1a02', unlit: 'rgba(60, 35, 0, .08)' },
+  bts:  { bg: '#15130a', lit: '#ffd83a', unlit: 'rgba(255, 216, 58, .07)' },
+  beep: { bg: '#170f16', lit: '#ff9de2', unlit: 'rgba(255, 157, 226, .07)' },
+  opl3: { bg: '#1c43c8', lit: '#f1f6ff', unlit: 'rgba(255, 255, 255, .07)' },
+  dmx:  { bg: '#5a2bb0', lit: '#f6f0ff', unlit: 'rgba(255, 255, 255, .07)' },
+};
+const TINY = '75557 26227 71747 71717 55711 74717 74757 71111 75757 75717'.split(' ');   // 3 x 5 digits
+
+// the panel as dots, 0 or 1, row by row; the meters as they are in s
+export function channelDots(s) {
+  const on = new Uint8Array(DOTS.w * DOTS.h), c = s.sel, ch = s.channel(c);
+  const set = (x, y, v = 1) => { if (x >= 0 && x < DOTS.w && y >= 0 && y < DOTS.h) on[y * DOTS.w + x] = v; };
+  const box = (x, y, w, h, v = 1) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, v); };
+  const text = (str, x, y) => [...str].forEach((a, n) => fontRows(a.charCodeAt(0)).forEach((row, j) => {
+    for (let b = 0; b < 5; b++) if (row & (16 >> b)) set(x + 6 * n + b, y + j);
+  }));
+  text(String(c + 1).padStart(2), 2, 2);
+  text(ch.name, 20, 2);
+  if (s.kind === 4 && ch.bank && !ch.drums) text(('B' + ch.bank).padStart(4), 166, 2);
+  box(0, 11, DOTS.w, 1);
+  const pan = ch.pan ? (ch.pan < 0 ? 'L' : 'R') + Math.abs(ch.pan) : 'C';
+  const rows = [['VOL', ch.volume], ['PAN', pan], ...(s.kind === 4 ? [['REV', ch.reverb], ['CHO', ch.chorus]] : []), ['NOTE', ch.notes]];
+  rows.forEach(([name, v], i) => {
+    const y = 15 + i * (rows.length > 3 ? 10 : 18);
+    text(name, 2, y); text(String(v).padStart(3), 34, y);
+  });
+  for (let n = 0; n < 16; n++) {
+    const x = METER.x + n * METER.step, bottom = METER.y + 3 * METER.segs - 1;
+    const bars = Math.max(1, Math.round(s.meter[n] * METER.segs)), top = Math.round(s.peak[n] * METER.segs);
+    for (let b = 0; b < bars; b++) box(x, bottom - 3 * b - 2, 7, 2);
+    if (top > bars) box(x, bottom - 3 * (top - 1) - 2, 7, 1);
+    const held = s.channel(n).notes > 0, ten = n > 8, v = held ? 0 : 1;
+    if (held) box(x, 55, 7, 7);
+    if (ten) box(x + 1, 56, 1, 5, v);                  // the 1 of 10 to 16, one dot wide
+    [...TINY[(n + 1) % 10]].forEach((row, j) => {
+      for (let b = 0; b < 3; b++) if (row & (4 >> b)) set(x + (ten ? 3 : 2) + b, 56 + j, v);
+    });
+    if (n === c) box(x, 63, 7, 1);
   }
+  return on;
+}
+// the channel under a point of the canvas, given as 0..1 across; -1 = none
+export function channelAt(x) {
+  const n = Math.floor((x * (DOTS.w + 2 * PAD) - PAD - METER.x + .5) / METER.step);
+  return n >= 0 ? Math.min(n, 15) : -1;
+}
+
+let grid = null;                         // the unlit panel, drawn once per size and color
+function drawChannels(canvas, s) {
+  const look = LOOK[s.kind === 4 ? 'gs2k' : s.kind === 7 ? (s.alt ? 'dmx' : 'opl3') : s.alt ? 'beep' : 'bts'];
+  const k = Math.max(2, Math.ceil((canvas.clientWidth || 2 * DOTS.w) * (globalThis.devicePixelRatio || 1) / (DOTS.w + 2 * PAD)));
+  const W = (DOTS.w + 2 * PAD) * k, H = (DOTS.h + 2 * PAD) * k, gap = Math.max(1, Math.round(k / 6));
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const dots = (g, test) => {
+    for (let y = 0, i = 0; y < DOTS.h; y++) for (let x = 0; x < DOTS.w; x++, i++)
+      if (test(i)) g.fillRect((x + PAD) * k, (y + PAD) * k, k - gap, k - gap);
+  };
+  if (!grid || grid.look !== look || grid.c.width !== W) {
+    grid = { look, c: document.createElement('canvas') };
+    grid.c.width = W; grid.c.height = H;
+    const g = grid.c.getContext('2d');
+    g.fillStyle = look.bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = look.unlit; dots(g, () => true);
+  }
+  const g = canvas.getContext('2d'), on = channelDots(s);
+  g.drawImage(grid.c, 0, 0);
+  g.fillStyle = look.lit; dots(g, i => on[i]);
 }

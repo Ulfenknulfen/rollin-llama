@@ -8,7 +8,7 @@
 // everything else — version read,
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
-import { DISPLAY_SYX, DisplayState, displayType, drawDisplay } from './display.js';
+import { channelAt, DISPLAY_SYX, DisplayState, displayType, drawDisplay } from './display.js';
 import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, OPL3_DMX_ID, sha1hex } from './roms.js';
 import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
          imageExtents, romEraseSpans, MANIFEST_OFF, pushTableOff, FWTAB_TBL_OFF, parseFwTables,
@@ -550,7 +550,13 @@ function updateLcd() {
 }
 document.addEventListener('visibilitychange', updateLcd);
 window.addEventListener('resize', onLcd);
-new MutationObserver(onLcd).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+// the MIDI channels: a click on a meter or the arrow keys pick the channel shown
+function lcdSelect(c) { if (lcd.type === 'midi' && c >= 0) { lcd.sel = c & 15; onLcd(); } }
+$('lcd').addEventListener('click', e => lcdSelect(channelAt(e.offsetX / $('lcd').clientWidth)));
+$('lcd').addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: 15, ArrowDown: 15 }[e.key];
+  if (step && lcd.type === 'midi') { e.preventDefault(); lcdSelect(lcd.sel + step & 15); }
+});
 function onLcd() {
   if (!lcdDrawn) lcdDrawn = requestAnimationFrame(now => {
     lcdDrawn = 0;
@@ -560,10 +566,12 @@ function onLcd() {
     $('display-panel').classList.toggle('hidden', type === 'midi');
     $('display-midi').classList.toggle('hidden', type !== 'midi');
     $('lcd').className = type;
+    $('lcd').tabIndex = type === 'midi' ? 0 : -1;
+    lcd.alt = isBeep(persona.id) || isDmx(persona.id);
     const moving = type === 'midi' && lcd.fall(now);
     drawDisplay($('lcd'), lcd);
     if (moving) onLcd();
-    if (type === 'midi') { $('lcd').setAttribute('aria-label', tr('16 MIDI channels')); return; }
+    if (type === 'midi') { $('lcd').setAttribute('aria-label', `${tr('MIDI channel')} ${lcd.sel + 1}: ${lcd.channel(lcd.sel).name}`); return; }
     $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.text(0, 20) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
   });
 }

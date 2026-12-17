@@ -4,7 +4,7 @@
 // (unit_display.c): node display_js_test.mjs <file with one SysEx per line>
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert';
-import { DisplayState } from '../../docs/display.js';
+import { channelAt, channelDots, DisplayState } from '../../docs/display.js';
 const s = new DisplayState(), seen = new Set();
 const lines = readFileSync(process.argv[2], 'utf8').trim().split('\n');
 for (const l of lines) {
@@ -13,6 +13,11 @@ for (const l of lines) {
 }
 assert(seen.has('mt32|1 2 3 4 5 R █vol: 50'));
 assert(seen.has('mt32|█ 2 3 4 5 R █vol: 50'));
+assert(seen.has('mt32|Insert Buckazoid! ~?'));
+// every printable character has its own picture
+const f = new DisplayState(); f.kind = 1;
+const pics = new Set(Array.from({ length: 95 }, (_, i) => { f.mem[0] = 0x21 + i; return [...f.glyph(0)].join(); }));
+assert(pics.size === 95 && !pics.has('0,0,0,0,0,0,0,0'));
 assert([...seen].some(x => x.startsWith('sc55|ALL- SOUND Canvas -')));
 assert.equal(s.type, 'mt32');
 // the MIDI channels: what the last messages before the SC-55 set
@@ -24,9 +29,14 @@ for (const l of lines) {
 }
 assert.equal(hits[0].m.some(x => x), false);               // nothing jumps on the first picture
 assert(hits.some(h => h.c9.name === 'Standard Kit' && h.c9.drums && h.c0.name === 'Acoustic Grand Piano'));
-assert(hits.some(h => h.c2.name === 'Electric Piano 2 · 8' && h.c2.pan === -44 && h.c2.notes === 2 && Math.abs(h.m[2] - 64 / 127) < .001));
+assert(hits.some(h => h.c2.name === 'Electric Piano 2' && h.c2.bank === 8 && h.c2.pan === -44 && h.c2.notes === 2 && Math.abs(h.m[2] - 64 / 127) < .001));
 assert(hits.some(h => h.c15.name === 'Flute' && h.c15.notes === 128));
 const last = hits.at(-1); assert(last.c0.volume === 127 && last.c0.notes === 1 && last.m[0] === 1);
+// its panel: channel 1 full and held (a block with the number cut out), 2 at rest
+g.kind = 4; g.mem.fill(0); g.mem[7] = 1; g.meter.fill(0); g.meter[0] = 1;
+const dots = channelDots(g), at = (x, y) => dots[y * 192 + x];
+assert(at(62, 14) && !at(70, 14) && at(70, 50) && at(62, 55) && !at(70, 55) && at(62, 63) && !at(70, 63));
+assert.deepEqual([channelAt(.1), channelAt(65 / 198), channelAt(.999)], [-1, 0, 15]);
 assert(!s.feed(Uint8Array.of(0xF0, 0x7D, 0x52, 0x4C, 4, 100, 0xF7)));
 // the meter: part 1 full, part 6 three bars, part 16 one
 const m = new DisplayState();

@@ -64,6 +64,14 @@ int main(int argc, char **argv)
     sed("Insert Buckazoid    ", 0x80); flush();                // longer than a line: stops at its end
     display_tick(t += 100); ck(same(), "mt32 line end");
 
+    // a message from a game: the ROM writes the two halves one after the other
+    sed("Insert Buc", 0x80); sed("kazoid! ~?", 0xC0); flush(); display_tick(t += 100);
+    ck(is(0, "Insert Buckazoid! ~?") && same(), "mt32 message");
+    for (int i = 0x20; i < 0x80; i += 10) {                    // every character, ten at a time
+        for (int j = 0; j < 10; j++) w(1, i + j < 0x80 ? i + j : ' ');
+        w(0, 0xC0); flush(); display_tick(t += 100); ck(same() && host[10] == i, "mt32 characters");
+    }
+
     // ---- the lease
     display_cmd(1, t); sed("A", 0x80); flush(); display_tick(t + DISPLAY_LEASE_MS - 1); ck(same(), "lease runs");
     t += DISPLAY_LEASE_MS; sed("B", 0x80); flush(); s0 = sent; display_tick(t); display_tick(t + 100); ck(sent == s0, "lease over");

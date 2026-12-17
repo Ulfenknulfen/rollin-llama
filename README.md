@@ -197,9 +197,9 @@ While the MT-32, CM-32L or an SC-55 runs, the web flasher shows what the synth
 writes to its front-panel display, live over USB-MIDI: the MT-32's 20
 characters (also the messages some games send to it) and the SC-55's
 parameters and level meter. The GS2K, BeepBlaster and OPL3 have no original
-panel; for them it shows the 16 MIDI channels: instrument, level of the notes,
-volume, pan, reverb and chorus send (GS2K) and the number of notes held. The
-board sends it only while the page is open.
+panel; for them the page draws a dot-matrix display of its own, with the levels
+of the 16 MIDI channels. A click on a channel shows its instrument, volume, pan,
+reverb and chorus send (GS2K) and the number of notes held. The board sends it only while the page is open.
 On Windows only one program at a time can usually open the board's USB-MIDI
 port, so play from the sound card, the MIDI jack or another computer while you
 watch.

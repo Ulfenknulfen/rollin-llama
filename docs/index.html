@@ -135,6 +135,7 @@
   #lcd { display: block; margin-top: .8rem; width: 100%; height: auto; border-radius: 6px;
          border: 1px solid var(--line); }
   #lcd.mt32 { max-width: 560px; }
+  #lcd.midi { cursor: pointer; }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
   #volume .val { font-family: ui-monospace, monospace; font-size: .82rem;
@@ -329,8 +330,8 @@
       has no panel, but its firmware writes to one all the same.
     </p>
     <p class="tag hidden" id="display-midi" data-i18n>
-      This synth has no original front panel. These are the 16 MIDI channels as the
-      board receives them: instrument, level of the notes, settings and notes held.
+      This synth has no original front panel, so this one is made up: the 16 MIDI
+      channels as the board receives them. Click a channel for its instrument and settings.
     </p>
     <canvas id="lcd" role="img"></canvas>
   </section>
