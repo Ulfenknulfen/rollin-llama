@@ -34,8 +34,8 @@ export const DE = {
   'Off = the SB16 Windows Instruments (the Windows 9x Sound Blaster 16 FM driver\'s), on = the DMXOPL bank. Switches live, without a restart. The OPL3 starts with the SB16 Windows Instruments unless its start bank under "Synth defaults" is DMXOPL. A long press (1 s) on the board\'s button switches it too.':
     'Aus = SB16 Windows Instruments (die des FM-Treibers der Sound Blaster 16 unter Windows 9x), an = DMXOPL-Bank. Schaltet sofort um, ohne Neustart. Der OPL3 startet mit den SB16 Windows Instruments, außer seine Startbank unter „Synth-Startwerte“ steht auf DMXOPL. Ein langer Druck (1 s) auf den Taster des Boards schaltet ebenfalls um.',
   'Synth defaults': 'Synth-Startwerte',
-  'The starting values of each synth, for the parameters the originals take over MIDI. The board sends them after the persona starts and again after every reset a game or MIDI file sends (GS Reset, GM System On, an MT-32 reset); anything the music sets afterwards still wins. "Original" leaves the synth\'s own value, shown in brackets. Changes apply live while the persona runs; the board keeps them only when you press "Save" (until then a power-off forgets them, and trying values out costs no flash writes). "Default" next to a parameter and "Restore defaults" set it back to original and send that value at once. For the BeepBlaster and the OPL3 it sets the mode they start in; their switches still flip it while they run. The vintage output stage is a switch of its own for each of the MT-32, CM-32L, SC-55 mk1 and SC-55 mk2: no MIDI message, and off by default (flat, bit-exact). "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an import is checked first and needs "Save" like any edit.':
-    'Die Startwerte jedes Synths, für die Parameter, die die Originale per MIDI annehmen. Das Board sendet sie nach dem Start der Persona und erneut nach jedem Reset, den ein Spiel oder eine MIDI-Datei schickt (GS Reset, GM System On, ein MT-32-Reset); was die Musik danach einstellt, hat weiterhin Vorrang. „Original“ belässt den eigenen Wert des Synths, er steht in Klammern. Änderungen wirken sofort, solange die Persona läuft; dauerhaft behält das Board sie erst mit „Speichern“ (bis dahin sind sie nach dem Ausschalten weg, und Ausprobieren kostet keine Flash-Schreibzyklen). „Standard“ neben einem Parameter und „Alles zurücksetzen“ stellen den Originalwert wieder her und senden ihn sofort. Bei BeepBlaster und OPL3 legt der Startwert fest, in welchem Modus sie starten; ihre Schalter wechseln ihn im Betrieb weiterhin. Die Vintage-Ausgangsstufe hat für MT-32, CM-32L, SC-55 mk1 und SC-55 mk2 je einen eigenen Schalter: keine MIDI-Nachricht, standardmäßig aus (linear, bitgenau). „CSV exportieren“ und „CSV importieren“ sichern Einstellungen als Tabellendatei; ein Import wird zuerst geprüft und braucht wie jede Änderung „Speichern“.',
+  'The starting values of each synth, for the parameters the originals take over MIDI. The board sends them after the persona starts and again after every reset a game or MIDI file sends (GS Reset, GM System On, an MT-32 reset); anything the music sets afterwards still wins. "Original" leaves the synth\'s own value. Changes apply live while the persona runs; the board keeps them only when you press "Save" (until then a power-off forgets them, and trying values out costs no flash writes). "Default" next to a parameter and "Restore defaults" set it back to original and send that value at once. For the BeepBlaster and the OPL3 it sets the mode they start in; their switches still flip it while they run. The vintage output stage is a switch of its own for each of the MT-32, CM-32L, SC-55 mk1 and SC-55 mk2: no MIDI message, and off by default (flat, bit-exact). "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an import is checked first and needs "Save" like any edit.':
+    'Die Startwerte jedes Synths, für die Parameter, die die Originale per MIDI annehmen. Das Board sendet sie nach dem Start der Persona und erneut nach jedem Reset, den ein Spiel oder eine MIDI-Datei schickt (GS Reset, GM System On, ein MT-32-Reset); was die Musik danach einstellt, hat weiterhin Vorrang. „Original“ belässt den eigenen Wert des Synths. Änderungen wirken sofort, solange die Persona läuft; dauerhaft behält das Board sie erst mit „Speichern“ (bis dahin sind sie nach dem Ausschalten weg, und Ausprobieren kostet keine Flash-Schreibzyklen). „Standard“ neben einem Parameter und „Alles zurücksetzen“ stellen den Originalwert wieder her und senden ihn sofort. Bei BeepBlaster und OPL3 legt der Startwert fest, in welchem Modus sie starten; ihre Schalter wechseln ihn im Betrieb weiterhin. Die Vintage-Ausgangsstufe hat für MT-32, CM-32L, SC-55 mk1 und SC-55 mk2 je einen eigenen Schalter: keine MIDI-Nachricht, standardmäßig aus (linear, bitgenau). „CSV exportieren“ und „CSV importieren“ sichern Einstellungen als Tabellendatei; ein Import wird zuerst geprüft und braucht wie jede Änderung „Speichern“.',
   'Save': 'Speichern',
   'Restore defaults': 'Alles zurücksetzen',
   'Export CSV': 'CSV exportieren',
@@ -139,9 +139,9 @@ export const DE = {
     'Kein MIDI-Gerät „{name}“ gefunden. Das Board muss angesteckt und im normalen Modus (MIDI) sein, nicht im BOOTSEL-Modus.',
   'No "{name}" MIDI device found. The board must be in normal (MIDI) mode.':
     'Kein MIDI-Gerät „{name}“ gefunden. Das Board muss im normalen Modus (MIDI) sein.',
-  'Save (unsaved changes)': 'Speichern (ungespeicherte Änderungen)',
-  'set': 'gesetzt',
-  'Original ({v})': 'Original ({v})',
+  'Save (unsaved changes)': 'Speichern (nicht gespeichert)',
+  'Original': 'Original',
+  'Default': 'Standard',
   'Default ({v})': 'Standard ({v})',
   'Back to the original value, {v}, live': 'Sofort zurück zum Originalwert {v}',
   '{name}: applies the next time it starts (power-up, or switched to from another persona).':
@@ -347,6 +347,7 @@ export const DE = {
   'Rate': 'Rate',
   'Depth': 'Tiefe',
   'Send to reverb': 'Send zum Reverb',
+  'Start': 'Start',
   'Starts in': 'Startet im',
   'Starts with': 'Startet mit',
   'SB16 output filter': 'SB16-Ausgangsfilter',

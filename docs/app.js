@@ -651,9 +651,12 @@ const SYNTHS = [
       .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000', noLive: true } : p) },
   // the switches' start values: nothing sent, no restart; used the next time the persona starts
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
-    params: [{ i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
+    params: [{ h: 'Start' },
+             { i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
-    params: [{ i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL'], start: 0 },
+    params: [{ h: 'Start' },
+             { i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL'], start: 0, defText: 'SB16' },
+             { h: 'Output', i: 1 },
              // the SB16's output filter (hdl/opl3/rl_opl3_lpf.sv): live, the board switches it at once
              { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 1, live: true }] },
 ];
@@ -759,21 +762,28 @@ function renderSynth() {
     }
     ctl.value = set ? cur.value : p.start;
     ctl.disabled = !synthVals;
-    const val = document.createElement('span'); val.className = 'val' + (set ? ' set' : '');
-    const text = v => p.options ? tr('set') : (p.fmt ? dec(tr(p.fmt(+v))) : String(v));
+    // The value next to a slider (a select shows its own, except the MU2000's
+    // reverb, which is none of its options), and the button that sets it back;
+    // with nothing set it only says so.
+    const val = document.createElement('span');
+    const text = v => p.options ? '' : (p.fmt ? dec(tr(p.fmt(+v))) : String(v));
     const defv = p.defText ?? (p.options ? tr(p.options[p.start]) : text(p.start));
-    const orig = p.board ? tr('Default ({v})', { v: defv }) : tr('Original ({v})', { v: defv });
-    val.textContent = set ? text(ctl.value) : orig;
-    const rst = document.createElement('button'); rst.textContent = tr('Default ({v})', { v: defv });
-    rst.title = tr('Back to the original value, {v}, live', { v: defv });
-    rst.className = set ? '' : 'off';
-    ctl.addEventListener('input', () => { val.textContent = text(ctl.value); val.className = 'val set'; });
+    const rst = document.createElement('button');
+    const show = on => {
+      val.className = on ? 'val set' : 'val';
+      val.textContent = on ? text(ctl.value) : (p.options && !p.noLive ? '' : defv);
+      rst.disabled = !on;
+      rst.textContent = on ? tr('Default ({v})', { v: defv }) : p.board ? tr('Default') : tr('Original');
+      rst.title = on ? tr('Back to the original value, {v}, live', { v: defv }) : '';
+    };
+    show(set);
+    ctl.addEventListener('input', () => show(true));
     ctl.addEventListener('change', async () => {
       synthVals[p.i] = { set: 1, value: +ctl.value };
       synthUnsaved = true;
       if (synthTab.startOnly && !p.live)
         setStatus('synth-status', tr('{name}: applies the next time it starts (power-up, or switched to from another persona).', { name: synthTab.label }), 'ok');
-      rst.className = ''; val.className = 'val set'; val.textContent = text(ctl.value);
+      show(true);
       $('btn-synth-save').disabled = false; setText($('btn-synth-save'), tr('Save (unsaved changes)'));
       try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
     });
@@ -788,7 +798,10 @@ function renderSynth() {
           ? tr('The GS2K reverb is back to its MU2000 state with the next reset or start.') : '');
       } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
     });
-    box.append(lab, ctl, val, rst);
+    const row = document.createElement('div'); row.className = p.options ? 'prow sel' : 'prow';
+    ctl.id = `synth-ctl-${p.i}`; lab.htmlFor = ctl.id;
+    row.append(lab, ctl, val, rst);
+    box.append(row);
     if (p.hint) { const t = document.createElement('span'); t.className = 'tag hint'; t.textContent = tr(p.hint); box.append(t); }
   }
 }

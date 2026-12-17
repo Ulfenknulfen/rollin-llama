@@ -103,19 +103,35 @@
     background: var(--panel2); color: var(--text); border: 1px solid var(--line); font-weight: 500;
   }
   #synth-tabs button.active { background: var(--btn); color: #1a1608; border-color: var(--btn); font-weight: 600; }
-  #synth-params { display: grid; grid-template-columns: max-content 1fr 13rem max-content; column-gap: .8rem;
-                  row-gap: .35rem; align-items: center; margin-top: .9rem; }
-  #synth-params h3 { grid-column: 1 / -1; margin: .7rem 0 0; font-size: .9rem; color: var(--dim); font-weight: 600; }
-  #synth-params .hint { grid-column: 2 / -1; margin: 0; }
-  #synth-params input[type=range] { width: 100%; accent-color: var(--accent); }
-  #synth-params select { width: 100%; }
-  #synth-params .val { font-family: ui-monospace, monospace; font-size: .82rem; color: var(--dim); text-align: right; }
+  /* Every row has the same four fixed columns, so the controls line up and keep
+     their width on every synth's tab, whatever its texts: label, control,
+     value, default. */
+  #synth-params { margin-top: .9rem; }
+  #synth-params h3 { margin: 1rem 0 .3rem; font-size: .9rem; color: var(--dim); font-weight: 600; }
+  #synth-params .prow { display: grid; grid-template-columns: 10.4rem minmax(0, 1fr) 4.8rem 9.8rem;
+                        column-gap: .8rem; align-items: center; min-height: 2rem; }
+  #synth-params .hint { margin: 0 0 .3rem 11.2rem; display: block; }
+  #synth-params input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); }
+  #synth-params select { width: 100%; height: 1.7rem; margin: 0; padding: 0 .4rem; font: inherit; font-size: .85rem;
+                         background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; }
+  #synth-params .val { font-family: ui-monospace, monospace; font-size: .82rem; color: var(--dim);
+                       text-align: right; white-space: nowrap; }
   #synth-params .val.set { color: var(--text); }
-  #synth-params button { padding: .1rem .35rem; font-weight: 500; background: var(--panel2); color: var(--text);
-                         border: 1px solid var(--line); }
-  #synth-params button.off { visibility: hidden; }
+  #synth-params button { width: 100%; height: 1.7rem; padding: 0 .35rem; font-size: .82rem; font-weight: 500; white-space: nowrap;
+                         background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+  #synth-params button:disabled { background: none; border-color: transparent; color: var(--dim); }
+  @media (max-width: 700px) {            /* two lines: label and value, control and default */
+    #synth-params .prow { grid-template-columns: minmax(0, 1fr) 9.8rem; row-gap: .2rem; margin-bottom: .6rem; }
+    #synth-params .prow > * { grid-row: 2; }
+    #synth-params .prow > label, #synth-params .prow > .val { grid-row: 1; }
+    /* a select has no value beside it: the button goes there, the select gets the whole line */
+    #synth-params .prow.sel > button { grid-row: 1; grid-column: 2; }
+    #synth-params .prow.sel > select { grid-column: 1 / -1; }
+    #synth-params .prow.sel > .val { display: none; }
+    #synth-params .hint { margin-left: 0; }
+  }
   #synth p { margin: .9rem 0 0; }
-  #synth p button + button { margin-left: .5rem; }
+  #synth .acts { display: flex; flex-wrap: wrap; gap: .5rem; }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
   #volume .val { font-family: ui-monospace, monospace; font-size: .82rem;
@@ -310,7 +326,7 @@
       take over MIDI. The board sends them after the persona starts and again
       after every reset a game or MIDI file sends (GS Reset, GM System On, an
       MT-32 reset); anything the music sets afterwards still wins. "Original"
-      leaves the synth's own value, shown in brackets. Changes apply live while
+      leaves the synth's own value. Changes apply live while
       the persona runs; the board keeps them only when you press "Save" (until
       then a power-off forgets them, and trying values out costs no flash
       writes). "Default" next to a parameter and "Restore defaults" set it back
@@ -324,7 +340,7 @@
     </p>
     <div id="synth-tabs"></div>
     <div id="synth-params"></div>
-    <p><button id="btn-synth-save" disabled data-i18n>Save</button>
+    <p class="acts"><button id="btn-synth-save" disabled data-i18n>Save</button>
        <button id="btn-synth-restore" disabled data-i18n>Restore defaults</button>
        <button id="btn-synth-export" disabled data-i18n>Export CSV</button>
        <button id="btn-synth-import" disabled data-i18n>Import CSV</button>
