@@ -33,6 +33,17 @@ add_executable(rl_tierb
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/bulk_link.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/cfg_ser.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
+# Size over speed (-Os) for the code that never runs per sample, so the
+# firmware has room to grow in its 128 KB slot: manifest, persona boot and
+# select, settings, volume, status LED, telemetry, USB descriptors and board
+# revision. The bulk transfers during a persona boot run in bulk_push.c and
+# hal_pico.c (DMA, flash reads), and the image CRCs in fw_check.c: those stay
+# at -O3, as do the audio, USB, link, MIDI and GS2K paths.
+set_source_files_properties(
+    ../core/flash_layout.c ../core/persona.c ../core/persona_select.c
+    ../core/settings.c ../core/volume.c ../core/status.c ../core/telemetry.c
+    ../core/board_rev.c usb_descriptors.c
+    PROPERTIES COMPILE_OPTIONS "-Os")
 target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
 # Diagnostic UAC2 builds (usb_audio.c), off by default; never for a release.
