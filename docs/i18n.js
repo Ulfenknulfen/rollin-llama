@@ -33,6 +33,12 @@ export const DE = {
   'This synth has no original front panel, so this one is made up: the 16 MIDI channels as the board receives them. Click a channel for its instrument and settings.':
     'Dieser Synth hat keine originale Frontanzeige, diese hier ist erfunden: die 16 MIDI-Kanäle, wie das Board sie empfängt. Ein Klick auf einen Kanal zeigt sein Instrument und seine Einstellungen.',
   'MIDI channel': 'MIDI-Kanal',
+  'Messages received': 'Empfangene Nachrichten',
+  'Every text the board got for the display, newest first. The synth decides what it shows: an early MT-32 ROM drops a text as soon as the next note plays.':
+    'Jeder Text, den das Board fürs Display bekommen hat, der neueste oben. Was davon erscheint, entscheidet der Synth: Ein frühes MT-32-ROM verwirft einen Text, sobald die nächste Note spielt.',
+  'wrong checksum, the synth ignores it': 'falsche Prüfsumme, der Synth ignoriert ihn',
+  'for another device number': 'für eine andere Gerätenummer',
+  'Display updates lost on the board: {n}': 'Auf dem Board verlorene Anzeigedaten: {n}',
   'BeepBlaster: Beep mode': 'BeepBlaster: Beep-Modus',
   'The board\'s mode jumper: off = Beeptable mode (BTS), on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its start mode under "Synth defaults" is Beep. A long press (1 s) on the board\'s button switches it too.':
     'Der Modus-Jumper des Boards: aus = Beeptable-Modus (BTS), an = BeepBlaster-Modus. Der BeepBlaster startet im BTS-Modus, außer sein Startmodus unter „Synth-Startwerte“ steht auf Beep. Ein langer Druck (1 s) auf den Taster des Boards schaltet ebenfalls um.',

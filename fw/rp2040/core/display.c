@@ -19,6 +19,9 @@ static uint8_t  fifo[20], fifo_n;        // the MT-32 gate array's data queue
 static uint8_t  held[16][16];            // LCD_MIDI: the notes held, one bit each
 static uint8_t  bank[16], expr[16];      // ...the bank the next program change takes, expression
 static uint16_t struck;                  // ...channels with a new note since the last message
+static struct { uint8_t count, flags, n; char text[20]; } note[8];   // text messages for the host
+static uint8_t  note_w, note_r;          // ...free-running
+static uint8_t  lost, seq_known, seq;    // display packets lost, the next one's number
 static uint8_t  streaming;
 static uint32_t lease_ms, tick_ms;
 
@@ -52,6 +55,7 @@ void display_reset(int k)
     memset(st, 0, sizeof st);
     if (lcd == LCD_MIDI) midi_defaults(); else memset(st, ' ', DISPLAY_CG);
     struck = 0;
+    note_r = note_w = 0; lost = seq_known = 0;
     addr = cg_addr = to_cg = two_lines = back = fifo_n = 0;
     dirty = (1u << DISPLAY_BLOCKS) - 1;
 }
@@ -135,6 +139,9 @@ static void sed_write(int rs, uint8_t d)
 void display_packet(const uint8_t *p)
 {
     if (lcd != LCD_HD44780 && lcd != LCD_SED1200) return;
+    int gone = (seq_known ? (uint8_t)(p[1] - seq) : 0) + (p[2] & 1);     // missing here, or dropped in the FPGA
+    lost = (uint8_t)(lost + gone > 127 ? 127 : lost + gone);
+    seq = (uint8_t)(p[1] + 1); seq_known = 1;
     int n = p[3] > 32 ? 32 : p[3];
     for (int i = 0; i < n; i++) {
         int rs = p[6 + 2 * i] & 1;
@@ -159,8 +166,24 @@ static void midi_sysex(const uint8_t *b, uint16_t n)
     }
 }
 
+// a text for the MT-32's display: F0 41 <dev> 16 12 20 <addr> <addr> <text> <sum> F7
+static void mt32_text(const uint8_t *b, uint16_t n)
+{
+    if (n < 11 || b[0] != 0xF0 || b[1] != 0x41 || b[3] != 0x16 || b[4] != 0x12 || b[5] != 0x20 || b[6] != 0) return;
+    uint8_t sum = 0;
+    for (int i = 5; i < n - 1; i++) sum += b[i];
+    int k = note_w & 7, len = n - 10 > 20 ? 20 : n - 10;
+    note[k].count = note_w & 127;
+    note[k].flags = (uint8_t)(((sum & 127) != 0) | (b[2] != 0x10) << 1);
+    note[k].n = (uint8_t)len;
+    for (int i = 0; i < len; i++) note[k].text[i] = (char)(b[8 + i] >= 0x20 ? b[8 + i] & 127 : ' ');
+    note_w++;
+    if ((uint8_t)(note_w - note_r) > 8) note_r = (uint8_t)(note_w - 8);
+}
+
 void display_midi(const uint8_t *b, uint16_t n)
 {
+    if (lcd == LCD_SED1200) { mt32_text(b, n); return; }
     if (lcd != LCD_MIDI || n < 2) return;
     if (b[0] == 0xF0) { midi_sysex(b, n); return; }
     int c = b[0] & 15, o = 8 * c, d1 = b[1] & 127, d2 = n > 2 ? b[2] & 127 : 0;
@@ -210,6 +233,14 @@ void display_tick(uint32_t now_ms)
 {
     if (!streaming) return;
     if (now_ms - lease_ms >= DISPLAY_LEASE_MS) { streaming = 0; return; }
+    while (note_r != note_w) {
+        int k = note_r & 7;
+        uint8_t m[29] = { 0xF0, 0x7D, 'R', 'L', 0x0F, note[k].count, note[k].flags, lost };
+        memcpy(m + 8, note[k].text, note[k].n);
+        m[8 + note[k].n] = 0xF7;
+        if (!hal_midi_reply_try(m, 9u + note[k].n)) return;
+        note_r++;
+    }
     if (lcd == LCD_NONE || !dirty || now_ms - tick_ms < DISPLAY_TICK_MS) return;
     tick_ms = now_ms;
     while (dirty) {

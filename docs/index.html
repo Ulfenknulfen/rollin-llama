@@ -145,6 +145,10 @@
          border: 1px solid var(--line); }
   #lcd.mt32 { max-width: 560px; margin-left: auto; margin-right: auto; }
   #lcd.midi { cursor: pointer; }
+  #lcd-texts { list-style: none; margin: .5rem 0 0; padding: 0; font-size: .85rem; color: var(--dim); }
+  #lcd-texts li { padding: .2rem 0; border-top: 1px solid var(--line); }
+  #lcd-texts span { display: inline-block; min-width: 7.5em; }
+  #lcd-texts code { white-space: pre-wrap; color: var(--text); }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
   #volume .val { font-family: ui-monospace, monospace; font-size: .82rem;
@@ -345,6 +349,15 @@
       channels as the board receives them. Click a channel for its instrument and settings.
     </p>
     <canvas id="lcd" role="img"></canvas>
+    <div id="lcd-texts-box" class="hidden">
+      <h3 data-i18n>Messages received</h3>
+      <p class="tag" data-i18n>
+        Every text the board got for the display, newest first. The synth decides what
+        it shows: an early MT-32 ROM drops a text as soon as the next note plays.
+      </p>
+      <ul id="lcd-texts"></ul>
+      <div class="status" id="lcd-lost"></div>
+    </div>
   </section>
 
   <section id="synth" class="hidden">
