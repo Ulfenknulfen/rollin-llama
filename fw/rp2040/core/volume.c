@@ -59,8 +59,10 @@ void an_persona(const char *name)
 
 void an_push(void)
 {
-    uint16_t hw = ((an_mode >> an_fam_sc) & 1) | ((an_mode & RL_AN_TAP) ? 2 : 0);
-    bulk_write_halfword(RL_AN_HW, hw);
+    // With the stage on, the capture stream and USB audio tap after it too, so
+    // they carry what the DAC plays; off, they stay on the bit-exact frames.
+    int on = (an_mode >> an_fam_sc) & 1;
+    bulk_write_halfword(RL_AN_HW, (uint16_t)(on | ((on || (an_mode & RL_AN_TAP)) ? 2 : 0)));
 }
 void vol_saved(void) { dirty = 0; }
 

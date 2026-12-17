@@ -82,9 +82,9 @@ int main(void)
         eq("an-init-no-push", pushes, p0);
         eq("an-init-clean", vol_dirty(), 0);
         an_persona("mt32");
-        an_push();      eq("an-mt32-on", last_hw, 1); eq("an-push-addr", last_addr, RL_AN_HW);
+        an_push();      eq("an-mt32-on", last_hw, 3); eq("an-push-addr", last_addr, RL_AN_HW);
         an_persona("cm32l");
-        an_push();      eq("an-cm32l-on", last_hw, 1);
+        an_push();      eq("an-cm32l-on", last_hw, 3);
         an_persona("sc55mk1");
         an_push();      eq("an-mk1-off", last_hw, 0);
         an_set(RL_AN_SC | RL_AN_TAP, 30000);        // SC-55 on + tap, MT-32 off

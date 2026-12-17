@@ -44,7 +44,8 @@ int     vol_save_due(uint32_t now_ms, uint32_t last_midi_ms, int audio_streaming
 
 // Vintage output stage (design/analog-stage.md). The firmware keeps one
 // on/off per synth FAMILY — bit 0 MT-32/CM-32L, bit 1 SC-55 mk1/mk2 — plus
-// bit 2 = capture tap after the stage (live only, not persisted). The card's
+// bit 2 = capture tap after the stage even with it off (live only, not
+// persisted; with the stage on the tap is always after it). The card's
 // register (RL_AN_HW, rl_bulk_rx -> rl_analog_stage: bit 0 stage on,
 // bit 1 tap post) gets the bit of the RUNNING persona's family, pushed like
 // the volume after DONE at persona boot and on every change. Bits 0-1

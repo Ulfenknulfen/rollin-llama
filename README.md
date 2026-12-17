@@ -360,7 +360,7 @@ DAC, so by default it is flat, quieter and cleaner than the real thing.
 
 If you want the original's tone, switch on the vintage output stage in the
 web flasher. It is a digital filter in the FPGA, placed just before the
-DAC, that applies the frequency response of the original unit's output
+DAC and used for USB audio too, that applies the frequency response of the original unit's output
 circuit, taken from the component values in Roland's service manuals.
 There is one switch per synth family. For the MT-32 and CM-32L it adds
 the lift around 12 kHz that their output filter gave every sound, followed
