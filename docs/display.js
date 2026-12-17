@@ -211,10 +211,15 @@ export function channelDots(s) {
     if (top > bars) box(x, bottom - 3 * (top - 1) - 2, 7, 1);
     const held = s.channel(n).notes > 0, ten = n > 8, v = held ? 0 : 1;
     if (held) box(x, 55, 7, 7);
-    if (ten) box(x + 1, 56, 1, 5, v);                  // the 1 of 10 to 16, one dot wide
-    [...TINY[(n + 1) % 10]].forEach((row, j) => {
-      for (let b = 0; b < 3; b++) if (row & (4 >> b)) set(x + (ten ? 3 : 2) + b, 56 + j, v);
-    });
+    // a 1 is one dot wide everywhere, there is no room for more in 10 to 16
+    if (n === 0) box(x + 3, 56, 1, 5, v);
+    else if (n === 10) { box(x + 2, 56, 1, 5, v); box(x + 4, 56, 1, 5, v); }
+    else {
+      if (ten) box(x + 1, 56, 1, 5, v);
+      [...TINY[(n + 1) % 10]].forEach((row, j) => {
+        for (let b = 0; b < 3; b++) if (row & (4 >> b)) set(x + (ten ? 3 : 2) + b, 56 + j, v);
+      });
+    }
     if (n === c) box(x, 63, 7, 1);
   }
   return on;
