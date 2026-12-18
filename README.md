@@ -25,12 +25,13 @@
 > **This is a fork** of [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 > It adds the BeepBlaster and OPL3 personas, the synth defaults, an output
 > filter switch per synth that also works on USB audio, the MIDI mode files
-> and an offline flasher for Windows. The branch `display` holds the beta
-> **1.2.1B1**, with the synths' displays and own OPL3 instrument sets in the
-> flasher; the release candidate 1.2.0_RC1 is in `main`. Use the flasher that comes with it
-> ([`WebLlamero.exe`](#windows-offline-flasher) or this repo's
-> `docs/`): the online flasher of the original project does not know this
-> firmware's flash layout and settings.
+> and an offline flasher for Windows. This branch, `display`, holds the beta
+> **1.2.1B1**: the web flasher, now called [Web Llamero](#web-llamero), shows
+> the synths' [displays](#display) live and loads OPL3 instrument sets of your
+> own. The release candidate 1.2.0_RC1 is in `main`. Use the flasher that
+> comes with the firmware ([`WebLlamero.exe`](#windows-offline-flasher) or this
+> repo's `docs/`): the online flasher of the original project does not know
+> this firmware's flash layout and settings.
 
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
@@ -46,10 +47,11 @@ lo-fi wavetable board built from two ATmega328P, with its mode jumper as a
 switch: both MCUs run the BeepBlaster's own firmware on HDL models of the
 chips. The seventh, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
 era, playing General MIDI the way the Windows 9x Sound Blaster 16 FM driver
-did, or with the DMXOPL instruments at the flip of a switch.
+did, with the DMXOPL instruments at the flip of a switch, or with instrument
+sets of your own.
 
 The Roland and MU2000 ROMs are not included. You supply ROM dumps from your
-own units through the web flasher; they never leave your browser. The
+own units through [Web Llamero](#web-llamero), the web flasher; they never leave your browser. The
 BeepBlaster and the OPL3 need nothing: their firmware and instruments are
 part of the release.
 
@@ -58,7 +60,9 @@ part of the release.
 - [Getting started](#getting-started)
   - [Windows: one-time driver setup](#windows-one-time-driver-setup)
   - [Windows: offline flasher](#windows-offline-flasher)
+- [Web Llamero](#web-llamero)
 - [Using the board](#using-the-board)
+  - [OPL3 instrument sets](#opl3-instrument-sets)
   - [Display](#display)
   - [Synth defaults](#synth-defaults)
 - [DOS utility: ROLLIN.COM](#dos-utility-rollincom)
@@ -95,8 +99,9 @@ MIDI message.
 
 ## Getting started
 
-Use Web Llamero, the web flasher (Chrome, Edge or another Chromium-based browser required:
-it talks to the board over WebMIDI and WebUSB). On Windows, start
+Use [Web Llamero](#web-llamero), the web flasher. It needs Chrome, Edge or
+another Chromium-based browser, because it talks to the board over WebMIDI and
+WebUSB. On Windows, start
 [`WebLlamero.exe`](#windows-offline-flasher) from the release. On
 macOS and Linux, serve this repo's `docs/` folder and open
 `http://localhost:8000/`:
@@ -107,7 +112,8 @@ Then:
 
 1. Download a firmware release (`.uf2`) from this repo's
    [Releases](../../releases) page.
-2. Open the flasher, put the board in BOOTSEL mode, connect.
+2. Open the flasher. In the *Connect* section, put the board in BOOTSEL mode,
+   then connect.
 3. Flash the release, then upload your ROM dumps. They are verified and
    converted entirely in your browser; no ROM data leaves your machine.
    GS2K's six MU2000 files are combined into one data set, so they are
@@ -119,8 +125,7 @@ Then:
    mode) sets the headphone/line-out level live; the board stores it a few
    seconds after the last change and restores it on power-up.
 5. Optional: the *Synth defaults* section (shown while the board is in
-   normal MIDI mode) sets the starting values of the MT-32, CM-32L, SC-55s
-   and GS2K, and switches the vintage output stage, a model of the original
+   normal MIDI mode) sets the starting values of every synth, and switches the vintage output stage, a model of the original
    unit's output circuit, for each of the MT-32, CM-32L and SC-55s (GS2K has
    none, see the [FAQ](#faq)); see [Synth defaults](#synth-defaults).
 6. Optional: the *Settings* section (shown while the board is in BOOTSEL
@@ -169,10 +174,33 @@ setup above still applies. The EXE is not code-signed, so Windows SmartScreen
 may warn the first time: *More info → Run anyway*. Its source is in
 [`windows/`](windows).
 
+## Web Llamero
+
+<a href="docs/llamero-black.svg#gh-light-mode-only"><img src="docs/llamero-black.svg#gh-light-mode-only" alt="Web Llamero: the llamero behind the Rollin' Llama" width="460"></a>
+<a href="docs/llamero.svg#gh-dark-mode-only"><img src="docs/llamero.svg#gh-dark-mode-only" alt="Web Llamero: the llamero behind the Rollin' Llama" width="460"></a>
+
+A *llamero* herds llamas. This one is the web flasher, version 2.1, in English
+and German, and it does more than flash. It shows the sections that fit the
+board's mode, numbered as shown.
+
+| Board | Section | What it does |
+|---|---|---|
+| normal MIDI mode | *Persona* | switches the synth, the BeepBlaster's Beep mode and the OPL3's instrument set |
+| | *Display* | shows the running synth's [display](#display), live |
+| | *Synth defaults* | sets the [starting values](#synth-defaults) of each synth, and keeps presets as CSV files |
+| | *Volume* | sets the headphone/line-out level |
+| both | *Connect* | puts the board in BOOTSEL mode and connects to it |
+| BOOTSEL mode | *Firmware* | flashes a `.uf2` and checks the installed one |
+| | *ROMs* | verifies, converts and uploads your ROM dumps |
+| | *OPL3 instrument sets* | loads up to four [sets of your own](#opl3-instrument-sets) |
+| | *Settings* | switches the extra USB interfaces |
+
+Everything runs in the browser; nothing is uploaded to the Internet.
+
 ## Using the board
 
 Switch persona with a short press on the button (cycles mt32 → cm32l →
-sc55mk1 → sc55mk2 → gs2k → BB_BTS → OPL3),
+sc55mk1 → sc55mk2 → gs2k → BB_BTS → OPL3), in Web Llamero,
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
@@ -183,6 +211,8 @@ BB_BTS runs, the switch in the web flasher, `ROLLIN /B1` and `/B0`, or the
 two Beep mode files. The switch itself is not stored: after a power-up or
 a switch to another persona the BeepBlaster starts in BTS mode, or in Beep
 mode if that is its start mode under [Synth defaults](#synth-defaults).
+
+### OPL3 instrument sets
 
 The OPL3 starts with the instruments of the Windows 9x Sound Blaster 16 FM
 driver, the *SB16 Windows Instruments*. Its second bank, [DMXOPL](https://github.com/sneakernets/DMXOPL) by Sneakernets, is
@@ -204,24 +234,32 @@ them, `rollin-llama-full.uf2` erases them.
 
 ### Display
 
-While the MT-32, CM-32L or an SC-55 runs, the web flasher shows what the synth
-writes to its front-panel display, live over USB-MIDI: the MT-32's 20
-characters (also the messages some games send to it) and the SC-55's
-parameters and level meter. With "Show text messages cleanly" (on by default) a
-text for the MT-32 or CM-32L stays for at least 5 seconds and has no old
-characters behind it: an MT-32 with ROM 1.07 drops a text at the next instrument
-change, and a CM-32L does not clear behind a short one. The SC-55's panel shows one part at a time and the
-board has no buttons to change it, so a click on a part in the level meter shows
-that part's instrument, bank, level, pan, sends, key shift and MIDI channel,
-followed from the MIDI messages; a second click brings the original panel back.
-The GS2K, BeepBlaster and OPL3 run no original
-firmware; for them the page makes a display from the MIDI messages, with the
-levels of the 16 channels. The GS2K's is modelled on the MU2000's, the other two
-are dot-matrix displays of our own. A click on a channel shows its instrument,
-volume and pan, and bank, reverb and chorus send (GS2K) or the number of notes
-held (the others). The GS2K's instrument names come from your
-MU2000 ROMs, and its bank is the one that plays: 0 when there is no such
-variation. The board sends the display only while the page is open.
+Web Llamero shows the display of the running synth, live over USB-MIDI. The
+board sends it only while the page is open and visible.
+
+- **MT-32, CM-32L, SC-55 mk1 and mk2**: what the synth's own firmware writes to
+  its front panel. The CM-32L has no display, but its firmware writes to one all
+  the same.
+- **Text messages** that games and MIDI files send to the MT-32 and CM-32L: with
+  *Show text messages cleanly* (on by default) each stays for at least 5 seconds
+  and has no old characters behind it. Switch it off to see exactly what the
+  synth shows: an MT-32 with ROM 1.07 drops a text at the next instrument
+  change, and a CM-32L does not clear behind a short one.
+- **SC-55**: its panel shows one part at a time, and the board has no buttons to
+  change it. Click a part in the level meter for its instrument, bank, level,
+  pan, sends, key shift and MIDI channel; a second click brings the original
+  panel back. These values are followed from the MIDI messages, with the General
+  MIDI names.
+- **GS2K**: a display modelled on the MU2000's. No Yamaha firmware runs on the
+  board, so it is made from the MIDI messages. The instrument names come from
+  your MU2000 ROMs, and the bank is the one that plays: 0 when there is no such
+  variation. The GS2K knows GS banks only (CC 0), not XG's (CC 32).
+- **BeepBlaster and OPL3**: a dot-matrix display of our own, made from the MIDI
+  messages too.
+
+For the GS2K, BeepBlaster and OPL3 a click on a channel, or the arrow keys, picks
+the one shown.
+
 On Windows only one program at a time can usually open the board's USB-MIDI
 port, so play from the sound card, the MIDI jack or another computer while you
 watch.
@@ -338,11 +376,12 @@ six FPGA bitstreams (one serves the BeepBlaster, in both modes, and the OPL3)
 and the OPL3's DMXOPL bank, and neither holds ROM data.
 
 - `rollin-llama.uf2` is the update file. It replaces the firmware and the
-  bitstreams and leaves the ROMs and the settings alone. It is 19 MB. Use
+  bitstreams and leaves the ROMs, the settings and your own OPL3 instrument
+  sets alone. It is 19 MB. Use
   this one.
 - `rollin-llama-full.uf2` is the recovery file. It rewrites the lower 16 MB
-  of the flash, so the ROMs have to be uploaded again afterwards and the
-  settings go back to their defaults. The settings are the USB interfaces,
+  of the flash, so the ROMs and your own OPL3 instrument sets have to be
+  uploaded again afterwards and the settings go back to their defaults. The settings are the USB interfaces,
   the volume, the last persona and the synth defaults. It is 33.6 MB and
   takes a few minutes to flash.
 

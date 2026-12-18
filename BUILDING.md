@@ -87,7 +87,8 @@ changing it, point the build at that checkout:
 | `board/` | The XDC pin and timing constraints. |
 | `tools/` | The generators, the ROM staging, the image builder `rl_mkflash.py`, the GS2K pack builder and the capture tool `rl_capture.py`. |
 | `design/` | Design notes on the analog output stage and the PSRAM. |
-| `docs/` | The web flasher, served by GitHub Pages. |
+| `docs/` | Web Llamero, the web flasher, served by GitHub Pages. |
+| `windows/` | `WebLlamero.exe`, the web flasher as a Windows program. |
 | `dos/` | `ROLLIN.COM` and its source. |
 | `ext/` | The two submodules. |
 
@@ -501,6 +502,10 @@ The machine code the flasher runs on the RP2040 is in `docs/stub`.
 `make -C docs/stub` builds it and prints the hex for `docs/stubs.js` and
 `docs/boardrev.js`. `make -C docs/stub check` also tests the hash code on
 the host.
+
+`windows/build.sh` packs the page into `windows/WebLlamero.exe`. It needs Go
+1.22 or later and `x86_64-w64-mingw32-windres` (Debian and Ubuntu:
+`binutils-mingw-w64-x86-64`).
 
 ## The DOS utility
 
