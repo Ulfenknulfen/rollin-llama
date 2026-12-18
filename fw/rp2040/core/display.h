@@ -32,6 +32,11 @@
 //     volume x expression, 0..127); bit 7 flips when there was one
 //   7 notes held
 //
+// The SC-55s: beside the panel the 16 parts, followed from the MIDI messages (the
+// panel shows one part at a time, and the card has no buttons to change it).
+// DISPLAY_PARTS bytes, 8 each from [8 * (part - 1)], as a channel above, but
+//   6 key shift (0x40 = 0)   7 receive channel 0..15, 16 = off
+//
 // SysEx (persona_select.h's card-manager space), USB-MIDI only:
 //   F0 7D 52 4C 0C <n> F7     host -> card: 2 = send the whole display, then
 //                             every change; 1 = go on; 0 = stop. Without a 1 or
@@ -41,6 +46,8 @@
 //                             byte 7 * <block> on. Every 8 data bytes carry 7
 //                             bytes of state: their top bits first (bit 0 = the
 //                             first byte's), then the 7 bytes' low 7 bits.
+//   F0 7D 52 4C 0F <kind> <block> <data...> F7   card -> host: the parts of an
+//                             SC-55, packed the same way.
 // <kind> is the persona kind (PSEL_KIND_*).
 // =============================================================================
 #ifndef DISPLAY_H
@@ -49,6 +56,7 @@
 
 #define DISPLAY_BYTES     147            // 21 blocks of 7
 #define DISPLAY_BLOCKS    (DISPLAY_BYTES / 7)
+#define DISPLAY_PARTS     133            // 19 blocks of 7, the last 5 bytes 0
 #define DISPLAY_CG        80
 #define DISPLAY_ON        144
 #define DISPLAY_LEASE_MS  5000
@@ -60,4 +68,5 @@ void display_midi(const uint8_t *b, uint16_t n);   // one message for the person
 void display_cmd(uint8_t n, uint32_t now_ms);   // SysEx 0C
 void display_tick(uint32_t now_ms);      // main loop: send what changed
 const uint8_t *display_state(void);      // DISPLAY_BYTES
+const uint8_t *display_parts(void);      // DISPLAY_PARTS
 #endif

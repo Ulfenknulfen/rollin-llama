@@ -144,7 +144,7 @@
   #lcd { display: block; margin-top: .8rem; width: 100%; height: auto; border-radius: 6px;
          border: 1px solid var(--line); }
   #lcd.mt32 { max-width: 560px; margin-left: auto; margin-right: auto; }
-  #lcd.midi { cursor: pointer; }
+  #lcd.midi, #lcd.pick { cursor: pointer; }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
   #volume .val { font-family: ui-monospace, monospace; font-size: .82rem;
@@ -339,6 +339,11 @@
     <p class="tag" id="display-panel" data-i18n>
       What the synth shows on its front panel, live from the board. The CM-32L
       has no panel, but its firmware writes to one all the same.
+    </p>
+    <p class="tag hidden" id="display-parts" data-i18n>
+      Click a part in the level meter for its instrument and settings, again for the
+      original panel. These values come from the MIDI messages the board receives,
+      with the General MIDI names.
     </p>
     <p class="tag hidden" id="display-midi" data-i18n>
       This synth has no original front panel, so this one is made up: the 16 MIDI

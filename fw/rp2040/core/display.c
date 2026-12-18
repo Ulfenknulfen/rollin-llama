@@ -12,6 +12,8 @@ enum { LCD_NONE, LCD_HD44780, LCD_SED1200, LCD_MIDI };
 
 static uint8_t  st[DISPLAY_BYTES];
 static uint32_t dirty;                   // one bit per block of 7
+static uint8_t  pt[DISPLAY_PARTS];       // the SC-55's parts
+static uint32_t pt_dirty;
 static int      kind = -1, lcd;
 static uint8_t  addr, cg_addr;           // display RAM / character generator address
 static uint8_t  to_cg, two_lines, back;  // HD44780: data goes to CG RAM; both: two lines, step back
@@ -23,12 +25,29 @@ static uint8_t  streaming;
 static uint32_t lease_ms, tick_ms;
 
 const uint8_t *display_state(void) { return st; }
+const uint8_t *display_parts(void) { return pt; }
 
 static void put(int i, uint8_t v)
 {
     if (st[i] == v) return;              // the SC-55 redraws everything all the time
     st[i] = v;
     dirty |= 1u << (i / 7);
+}
+
+static void ptput(int i, uint8_t v)
+{
+    if (pt[i] == v) return;
+    pt[i] = v;
+    pt_dirty |= 1u << (i / 7);
+}
+
+static void parts_defaults(void)
+{
+    for (int c = 0; c < 16; c++) {
+        const uint8_t d[8] = { 0, 0, 100, (uint8_t)(c == 9 ? 0x80 | 64 : 64), 40, 0, 0x40, (uint8_t)c };
+        for (int i = 0; i < 8; i++) ptput(8 * c + i, d[i]);
+        bank[c] = 0;
+    }
 }
 
 // what GM System On and GS Reset leave
@@ -50,6 +69,8 @@ void display_reset(int k)
         : (k == PSEL_KIND_MT32 || k == PSEL_KIND_CM32L)  ? LCD_SED1200
         : (k == PSEL_KIND_GS2K || k == PSEL_KIND_BB_BTS || k == PSEL_KIND_OPL3) ? LCD_MIDI : LCD_NONE;
     memset(st, 0, sizeof st);
+    memset(pt, 0, sizeof pt); pt_dirty = (1u << (DISPLAY_PARTS / 7)) - 1;
+    if (lcd == LCD_HD44780) parts_defaults();
     if (lcd == LCD_MIDI) midi_defaults(); else memset(st, ' ', DISPLAY_CG);
     struck = 0;
     addr = cg_addr = to_cg = two_lines = back = fifo_n = 0;
@@ -174,8 +195,59 @@ static void midi_sysex(const uint8_t *b, uint16_t n)
     }
 }
 
+// ---- the SC-55's parts -----------------------------------------------------------
+static void parts_dt1(const uint8_t *b, uint16_t n)        // GS DT1: F0 41 10 42 12 a a a data.. sum F7
+{
+    uint8_t sum = 0;
+    for (int i = 5; i < n - 1; i++) sum += b[i];
+    if (b[2] != 0x10 || (sum & 127)) return;
+    if ((b[5] == 0x40 || b[5] == 0x00) && b[6] == 0 && b[7] == 0x7F) { parts_defaults(); return; }
+    if (b[5] != 0x40 || (b[6] & 0xF0) != 0x10) return;
+    int p = b[6] & 15, o;
+    p = p == 0 ? 9 : p <= 9 ? p - 1 : p;                   // the part number the panel shows, less 1
+    o = 8 * p;
+    for (int i = 8; i < n - 2; i++) {
+        uint8_t d = b[i] & 127;
+        switch (b[7] + i - 8) {
+        case 0x00: ptput(o + 1, d); bank[p] = d; break;    // tone number: bank, program
+        case 0x01: ptput(o, d); break;
+        case 0x02: ptput(o + 7, d > 16 ? 16 : d); break;
+        case 0x15: ptput(o + 3, (uint8_t)((pt[o + 3] & 0x7F) | (d ? 0x80 : 0))); break;
+        case 0x16: ptput(o + 6, d); break;
+        case 0x19: ptput(o + 2, d); break;
+        case 0x1C: ptput(o + 3, (uint8_t)((pt[o + 3] & 0x80) | d)); break;
+        case 0x21: ptput(o + 5, d); break;
+        case 0x22: ptput(o + 4, d); break;
+        }
+    }
+}
+
+static void parts_midi(const uint8_t *b, uint16_t n)
+{
+    if (b[0] == 0xF0) {
+        if (n == 6 && b[1] == 0x7E && b[3] == 0x09 && b[4] == 1) parts_defaults();     // GM System On
+        else if (n >= 11 && b[1] == 0x41 && b[3] == 0x42 && b[4] == 0x12) parts_dt1(b, n);
+        return;
+    }
+    if (b[0] > 0xEF || n < 2) return;
+    uint8_t d1 = b[1] & 127, d2 = n > 2 ? b[2] & 127 : 0;
+    for (int p = 0; p < 16; p++) {
+        int o = 8 * p;
+        if (pt[o + 7] != (b[0] & 15)) continue;
+        if ((b[0] & 0xF0) == 0xC0) { ptput(o, d1); ptput(o + 1, bank[p]); }
+        else if ((b[0] & 0xF0) == 0xB0) switch (d1) {
+        case 0:  bank[p] = d2; break;                      // taken by the next program change
+        case 7:  ptput(o + 2, d2); break;
+        case 10: ptput(o + 3, (uint8_t)((pt[o + 3] & 0x80) | (d2 ? d2 : 1))); break;   // 0 = random, by SysEx only
+        case 91: ptput(o + 4, d2); break;
+        case 93: ptput(o + 5, d2); break;
+        }
+    }
+}
+
 void display_midi(const uint8_t *b, uint16_t n)
 {
+    if (lcd == LCD_HD44780) { parts_midi(b, n); return; }
     if (lcd != LCD_MIDI || n < 2) return;
     if (b[0] == 0xF0) { midi_sysex(b, n); return; }
     int c = b[0] & 15, o = 8 * c, d1 = b[1] & 127, d2 = n > 2 ? b[2] & 127 : 0;
@@ -219,35 +291,42 @@ void display_midi(const uint8_t *b, uint16_t n)
 void display_cmd(uint8_t n, uint32_t now_ms)
 {
     if (n > 2) return;
-    if (n == 2 || !streaming) dirty = (1u << DISPLAY_BLOCKS) - 1;
+    if (n == 2 || !streaming) { dirty = (1u << DISPLAY_BLOCKS) - 1; pt_dirty = (1u << (DISPLAY_PARTS / 7)) - 1; }
     streaming = n != 0;
     lease_ms = now_ms;
+}
+
+// The next run of changed blocks, up to 5 of them: 48 bytes, so two messages fit
+// the reply ring (usb_core1.c). 0 = no room.
+static int send_run(uint8_t cmd, const uint8_t *from, uint32_t *d)
+{
+    uint8_t m[7 + 5 * 8 + 1];
+    int b = 0, k = 0, n = 0;
+    while (!(*d >> b & 1)) b++;
+    m[k++] = 0xF0; m[k++] = 0x7D; m[k++] = 'R'; m[k++] = 'L'; m[k++] = cmd;
+    m[k++] = (uint8_t)kind; m[k++] = (uint8_t)b;
+    for (; n < 5 && (*d >> (b + n) & 1); n++) {
+        const uint8_t *s = from + 7 * (b + n);
+        uint8_t top = 0;
+        for (int i = 0; i < 7; i++) top |= (uint8_t)((s[i] >> 7) << i);
+        m[k++] = top;
+        for (int i = 0; i < 7; i++) m[k++] = s[i] & 0x7F;
+    }
+    m[k++] = 0xF7;
+    if (!hal_midi_reply_try(m, (unsigned)k)) return 0;
+    *d &= ~(((1u << n) - 1) << b);
+    return 1;
 }
 
 void display_tick(uint32_t now_ms)
 {
     if (!streaming) return;
     if (now_ms - lease_ms >= DISPLAY_LEASE_MS) { streaming = 0; return; }
-    if (lcd == LCD_NONE || !dirty || now_ms - tick_ms < DISPLAY_TICK_MS) return;
+    int parts = lcd == LCD_HD44780 && pt_dirty;
+    if (lcd == LCD_NONE || (!dirty && !parts) || now_ms - tick_ms < DISPLAY_TICK_MS) return;
     tick_ms = now_ms;
-    while (dirty) {
-        // a run of changed blocks, up to 5 of them: 48 bytes, so two messages
-        // fit the reply ring (usb_core1.c)
-        uint8_t m[7 + 5 * 8 + 1];
-        int b = 0, k = 0, n = 0;
-        while (!(dirty >> b & 1)) b++;
-        m[k++] = 0xF0; m[k++] = 0x7D; m[k++] = 'R'; m[k++] = 'L'; m[k++] = 0x0D;
-        m[k++] = (uint8_t)kind; m[k++] = (uint8_t)b;
-        for (; n < 5 && (dirty >> (b + n) & 1); n++) {
-            const uint8_t *s = st + 7 * (b + n);
-            uint8_t top = 0;
-            for (int i = 0; i < 7; i++) top |= (uint8_t)((s[i] >> 7) << i);
-            m[k++] = top;
-            for (int i = 0; i < 7; i++) m[k++] = s[i] & 0x7F;
-        }
-        m[k++] = 0xF7;
-        if (!hal_midi_reply_try(m, (unsigned)k)) return;   // no room: the rest with the next tick
-        dirty &= ~(((1u << n) - 1) << b);
-    }
+    // the parts first, one message a tick: the panel of an SC-55 always has more to say
+    if (parts && !send_run(0x0F, pt, &pt_dirty)) return;
+    while (dirty) if (!send_run(0x0D, st, &dirty)) return;  // no room: the rest with the next tick
     struck = 0;
 }

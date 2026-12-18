@@ -13,12 +13,23 @@ export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32'
 
 export class DisplayState {
   constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.peak = Array(16).fill(0);
-    this.time = 0; this.hit = null; this.sel = 0; this.alt = false; }   // alt: Beep mode, DMXOPL
+    this.time = 0; this.hit = null; this.sel = 0; this.alt = false;     // alt: Beep mode, DMXOPL
+    this.parts = null; this.part = -1; }   // SC-55: its parts (SysEx 0F), the one picked, -1 = the panel as it is
+  // SysEx 0F: the parts of an SC-55
+  feedParts(d) {
+    if (d.length < 16 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C ||
+        d[4] !== 0x0F || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8 || displayType(d[5]) !== 'sc55') return false;
+    if (d[5] !== this.partsKind) { this.partsKind = d[5]; this.parts = null; this.partsBuf = new Uint8Array(133); }
+    for (let i = 7, o = d[6] * 7; i < d.length - 1; i += 8, o += 7)
+      for (let j = 0; j < 7 && o + j < 133; j++) this.partsBuf[o + j] = d[i + 1 + j] | ((d[i] >> j & 1) << 7);
+    if (d[6] * 7 + (d.length - 8) / 8 * 7 >= 133) this.parts = this.partsBuf;     // shown once all are there
+    return true;
+  }
   // One SysEx message. True when it was a display message.
   feed(d) {
     if (d.length < 16 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C ||
         d[4] !== 0x0D || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8) return false;
-    if (d[5] !== this.kind) { this.kind = d[5]; this.meter.fill(0); this.peak.fill(0); this.hit = null; this.mem.fill(0); this.mem.fill(0x20, 0, CG); }
+    if (d[5] !== this.kind) { this.kind = d[5]; this.part = -1; this.meter.fill(0); this.peak.fill(0); this.hit = null; this.mem.fill(0); this.mem.fill(0x20, 0, CG); }
     for (let i = 7, o = d[6] * 7; i < d.length - 1; i += 8, o += 7)
       for (let j = 0; j < 7 && o + j < DISPLAY_BYTES; j++)
         this.mem[o + j] = d[i + 1 + j] | ((d[i] >> j & 1) << 7);
@@ -40,6 +51,15 @@ export class DisplayState {
     const drums = pan > 127, kit = this.kind === 4 && KITS[program];
     return { program, bank, volume, pan: (pan & 127) - 64, reverb, chorus, notes, drums,
              name: drums ? (kit ? kit + ' Kit' : 'Drums') : GM[program & 127] };
+  }
+  // what the SC-55's fields say for part p (0..15); null = the board sends no parts
+  partFields(p) {
+    if (!this.parts || p < 0) return null;
+    const [program, bank, volume, pan, reverb, chorus, key, rx] = this.parts.subarray(8 * p, 8 * p + 8);
+    const drums = pan > 127, x = (pan & 127) - 64, n3 = v => String(v).padStart(3), sign = (v, a, b) => v ? (v < 0 ? a : b) + Math.abs(v) : '0';
+    const name = drums ? (KITS[program] ? KITS[program] + ' Kit' : 'Drums') : GM[program & 127], short = twoLines(name);
+    return { program, bank, drums, name, text: [String(p + 1).padStart(2, '0'), name.length <= 16 ? name : short.join(' ').length <= 16 ? short.join(' ') : short.join(''),
+             n3(volume), x === -64 ? 'Rnd' : sign(x, 'L', 'R').padStart(3), n3(reverb), n3(chorus), sign(key - 64, '-', '+').padStart(3), rx > 15 ? 'Off' : String(rx + 1).padStart(3)] };
   }
   // The meters fall by themselves, slowly while notes are held, and the peak
   // marks behind them. True while
@@ -128,6 +148,7 @@ const SC55 = {
            [6, 45, 49, 3, 'REVERB'], [29, 45, 46, 3, 'CHORUS'],
            [6, 63, 52, 3, 'K SHIFT'], [29, 63, 55, 3, 'MIDI CH']],
 };
+const SC55M = { x: 52, y: 24, w: 7.4, h: 3.1 };     // its level meter
 const MT32 = { w: 132, h: 19, bg: '#9ccc3c', lit: '#13220a', unlit: 'rgba(20, 40, 0, .07)', fields: [[6, 6, 0, 20, null]] };
 const OFF = { sc55: '#4a3216', mt32: '#39451f' };
 
@@ -144,28 +165,32 @@ export function drawDisplay(canvas, s) {
     g.fillStyle = lit ? L.lit : L.unlit;
     g.fillRect(x * k, y * k, w * k - gap, h * k - gap);
   };
-  for (const [x, y, at, n, label] of L.fields) {
+  const mine = type === 'sc55' ? s.partFields(s.part) : null;
+  L.fields.forEach(([x, y, at, n, label], f) => {
+    if (mine && f === 1) label = `${mine.drums ? 'DRUM SET' : 'INSTRUMENT'} ${String(mine.program + 1).padStart(3, '0')}${mine.bank && !mine.drums ? `   BANK ${mine.bank}` : ''}`;
     if (label) {
       g.fillStyle = L.label; g.font = `600 ${3.6 * k}px system-ui, sans-serif`; g.textBaseline = 'alphabetic';
       g.fillText(label, x * k, (y - 1.6) * k);
     }
     for (let c = 0; c < n; c++) {
-      const rows = s.glyph(at + c);
+      const rows = mine ? fontRows(mine.text[f].charCodeAt(c) || 32) : s.glyph(at + c);
       for (let r = 0; r < (type === 'mt32' ? 8 : 7); r++)
         for (let b = 0; b < 5; b++) if (r < 7 || rows[r] & (16 >> b)) dot(x + c * 6 + b, y + r, s.on && rows[r] & (16 >> b));
     }
-  }
+  });
   if (type !== 'sc55') return;
   // the level meter: the parts' columns sit in the characters at 20 and 60,
   // five to a character, 8 rows each
-  const X = 52, Y = 24, W = 7.4, H = 3.1;
+  const { x: X, y: Y, w: W, h: H } = SC55M;
   for (let part = 0; part < 16; part++) {
     const cell = Math.floor(part / 5), bit = 16 >> (part % 5);
     for (let half = 0; half < 2; half++) {
       const rows = s.glyph((half ? 60 : 20) + cell);
       for (let r = 0; r < 8; r++) dot(X + part * W, Y + (half * 8 + r) * H, s.on && rows[r] & bit, W - 1, H - .6);
     }
-    g.fillStyle = L.label; g.font = `600 ${3.6 * k}px system-ui, sans-serif`; g.textAlign = 'center';
+    const own = mine && part === s.part;
+    if (own) { g.fillStyle = L.lit; g.fillRect((X + part * W - .4) * k, (Y + 16 * H + .5) * k, (W - .4) * k, 4.5 * k); }
+    g.fillStyle = own ? L.bg : L.label; g.font = `600 ${3.6 * k}px system-ui, sans-serif`; g.textAlign = 'center';
     g.fillText(String(part + 1), (X + part * W + (W - 1) / 2) * k, (Y + 16 * H + 4) * k);
     g.textAlign = 'left';
   }
@@ -222,8 +247,12 @@ export function channelDots(s) {
   }
   return on;
 }
-// the channel under a point of the canvas, given as 0..1 across; -1 = none
-export function channelAt(s, x) {
+// the channel (SC-55: the part) under a point of the canvas, given as 0..1 across and down; -1 = none
+export function channelAt(s, x, y = .5) {
+  if (s.type === 'sc55') {
+    const n = Math.floor((x * SC55.w - SC55M.x) / SC55M.w);
+    return y * SC55.h >= SC55M.y - 2 && n >= 0 && n < 16 ? n : -1;
+  }
   if (s.kind === 4) {
     const n = Math.floor((x * MU.w - MU.x + .5) / MU.step);
     return n >= 0 && n < 16 ? n : -1;

@@ -567,9 +567,19 @@ document.addEventListener('visibilitychange', updateLcd);
 window.addEventListener('resize', onLcd);
 // the MIDI channels: a click on a meter or the arrow keys pick the channel shown
 function lcdSelect(c) { if (lcd.type === 'midi' && c >= 0) { lcd.sel = c & 15; onLcd(); } }
-$('lcd').addEventListener('click', e => lcdSelect(channelAt(lcd, e.offsetX / $('lcd').clientWidth)));
+// an SC-55's parts: a click on a meter picks one, again or beside the meters = the original panel
+function lcdPart(p) { if (lcd.type === 'sc55' && lcd.parts) { lcd.part = p === lcd.part ? -1 : p; onLcd(); } }
+$('lcd').addEventListener('click', e => {
+  const c = channelAt(lcd, e.offsetX / $('lcd').clientWidth, e.offsetY / $('lcd').clientHeight);
+  if (lcd.type === 'sc55') lcdPart(c); else lcdSelect(c);
+});
 $('lcd').addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: 15, ArrowDown: 15 }[e.key];
+  if (lcd.type === 'sc55' && lcd.parts && (step || e.key === 'Escape')) {
+    e.preventDefault();
+    lcd.part = !step ? -1 : lcd.part < 0 ? (step === 1 ? 0 : 15) : lcd.part + step & 15;
+    onLcd();
+  }
   if (step && lcd.type === 'midi') { e.preventDefault(); lcdSelect(lcd.sel + step & 15); }
 });
 function onLcd() {
@@ -582,12 +592,16 @@ function onLcd() {
     $('display-midi').classList.toggle('hidden', type !== 'midi' || lcd.kind === 4);
     $('display-gs2k').classList.toggle('hidden', lcd.kind !== 4);
     $('lcd').className = type;
-    $('lcd').tabIndex = type === 'midi' ? 0 : -1;
+    $('lcd').tabIndex = type === 'midi' || type === 'sc55' && lcd.parts ? 0 : -1;
+    $('lcd').classList.toggle('pick', type === 'sc55' && !!lcd.parts);
+    $('display-parts').classList.toggle('hidden', type !== 'sc55' || !lcd.parts);
     lcd.alt = isBeep(persona.id) || bankOf(persona.id) > 0;
     const moving = type === 'midi' && lcd.fall(now);
     drawDisplay($('lcd'), lcd);
     if (moving) onLcd();
     if (type === 'midi') { $('lcd').setAttribute('aria-label', `${tr('MIDI channel')} ${lcd.sel + 1}: ${lcd.channel(lcd.sel).name}`); return; }
+    const own = type === 'sc55' && lcd.partFields(lcd.part);
+    if (own) { $('lcd').setAttribute('aria-label', `${tr('Part')} ${lcd.part + 1}: ${own.name}`); return; }
     $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.text(0, 20) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
   });
 }
@@ -1056,7 +1070,7 @@ let queryTimer = null;
 let readingDone = () => {};
 function onMidiMessage(e) {
   const d = e.data;
-  if (lcd.feed(d)) { onLcd(); return; }
+  if (lcd.feed(d) || lcd.feedParts(d)) { onLcd(); return; }
   if (d.length === 7 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x04 && d[6] === 0xF7) {
     clearTimeout(queryTimer);

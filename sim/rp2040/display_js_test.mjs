@@ -8,7 +8,9 @@ import { channelAt, channelDots, DisplayState, muPanel, twoLines } from '../../d
 const s = new DisplayState(), seen = new Set();
 const lines = readFileSync(process.argv[2], 'utf8').trim().split('\n');
 for (const l of lines) {
-  assert(s.feed(Uint8Array.from(l.match(/../g), x => parseInt(x, 16))));
+  const d = Uint8Array.from(l.match(/../g), x => parseInt(x, 16));
+  if (d[4] === 0x0F) { assert(s.feedParts(d) && !s.feed(d)); continue; }
+  assert(s.feed(d) && !s.feedParts(d));
   seen.add(s.type + '|' + s.text(0, 20));
 }
 assert(seen.has('mt32|1 2 3 4 5 R █vol: 50'));
@@ -20,6 +22,22 @@ const pics = new Set(Array.from({ length: 95 }, (_, i) => { f.mem[0] = 0x21 + i;
 assert(pics.size === 95 && !pics.has('0,0,0,0,0,0,0,0'));
 assert([...seen].some(x => x.startsWith('sc55|ALL- SOUND Canvas -')));
 assert.equal(s.type, 'mt32');
+// the SC-55's parts, as the last messages left them
+const sc = new DisplayState();
+assert.equal(sc.partFields(0), null);
+const views = new Set();
+for (const l of lines) {
+  sc.feedParts(Uint8Array.from(l.match(/../g), x => parseInt(x, 16)));
+  if (sc.parts) for (let p = 0; p < 16; p++) views.add(sc.partFields(p).text.join('|'));
+}
+for (const v of ['01|Acoustic GrandPno| 100|  0| 40|  0|  0|  1', '10|Standard Kit|100|  0| 40|  0|  0| 10', '03|Electric Piano 2| 64|L44| 11| 12|  0|  3',
+                 '03|Flute|100|  0| 40|  0|  0|  3', '02|Strings Ensemb.1|100|  0| 40|  0| -2|  2', '04|Acoustic GrandPno| 99|  0| 40|  0|  0|Off'].map(x => x.replace('| 100', '|100').replace('Acoustic GrandPno', 'AcousticGrandPno')))
+  assert(views.has(v), v + '\n' + [...views].join('\n'));
+assert(![...views].some(v => v.includes('-64')));      // nothing before all parts are there
+sc.kind = 3; sc.parts = new Uint8Array(133);
+for (let i = 0; i < 128; i++) { sc.parts[0] = i; sc.parts[1] = 8; const f = sc.partFields(0); assert(f.text.every((x, j) => x.length <= [3, 16, 3, 3, 3, 3, 3, 3][j]), f.text.join('|')); }
+assert.equal(sc.partFields(0).text[3], 'Rnd');
+assert.deepEqual([[.28, .5], [.32, .5], [.99, .5], [.32, .1], [.1, .5]].map(([x, y]) => channelAt(sc, x, y)), [-1, 0, -1, -1, -1]);
 // the MIDI channels: what the last messages before the SC-55 set
 const g = new DisplayState(), hits = [];
 for (const l of lines) {

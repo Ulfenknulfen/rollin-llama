@@ -207,7 +207,11 @@ them, `rollin-llama-full.uf2` erases them.
 While the MT-32, CM-32L or an SC-55 runs, the web flasher shows what the synth
 writes to its front-panel display, live over USB-MIDI: the MT-32's 20
 characters (also the messages some games send to it) and the SC-55's
-parameters and level meter. The GS2K, BeepBlaster and OPL3 run no original
+parameters and level meter. The SC-55's panel shows one part at a time and the
+board has no buttons to change it, so a click on a part in the level meter shows
+that part's instrument, bank, level, pan, sends, key shift and MIDI channel,
+followed from the MIDI messages; a second click brings the original panel back.
+The GS2K, BeepBlaster and OPL3 run no original
 firmware; for them the page makes a display from the MIDI messages, with the
 levels of the 16 channels. The GS2K's is modelled on the MU2000's, the other two
 are dot-matrix displays of our own. A click on a channel shows its instrument,

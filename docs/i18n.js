@@ -34,6 +34,9 @@ export const DE = {
     'Dieser Synth hat keine originale Frontanzeige, diese hier ist erfunden: die 16 MIDI-Kanäle, wie das Board sie empfängt. Ein Klick auf einen Kanal zeigt sein Instrument und seine Einstellungen.',
   'Modelled on the display of the Yamaha MU2000, whose samples this synth plays. No Yamaha firmware runs here: the picture is made from the MIDI messages the board receives. Click a channel for its instrument and settings.':
     'Dem Display des Yamaha MU2000 nachempfunden, dessen Samples dieser Synth spielt. Hier läuft keine Yamaha-Firmware: Das Bild entsteht aus den MIDI-Nachrichten, die das Board empfängt. Ein Klick auf einen Kanal zeigt sein Instrument und seine Einstellungen.',
+  'Click a part in the level meter for its instrument and settings, again for the original panel. These values come from the MIDI messages the board receives, with the General MIDI names.':
+    'Ein Klick auf einen Part in der Pegelanzeige zeigt sein Instrument und seine Einstellungen, ein zweiter wieder die originale Anzeige. Diese Werte stammen aus den MIDI-Nachrichten, die das Board empfängt, mit den Namen von General MIDI.',
+  'Part': 'Part',
   'MIDI channel': 'MIDI-Kanal',
   'BeepBlaster: Beep mode': 'BeepBlaster: Beep-Modus',
   'The board\'s mode jumper: off = Beeptable mode (BTS), on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its start mode under "Synth defaults" is Beep. A long press (1 s) on the board\'s button switches it too.':

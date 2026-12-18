@@ -14,17 +14,18 @@ static int failures, room = 1000, sent;
 static FILE *out;
 static uint8_t host[DISPLAY_BYTES];      // what a host has put together
 static int host_kind = -1;
+static uint8_t parts[DISPLAY_PARTS];     // SysEx 0F
 static void ck(int ok, const char *n) { if (!ok) { printf("FAIL %s\n", n); failures++; } }
 
 int hal_midi_reply_try(const uint8_t *m, unsigned n)
 {
     if (room <= 0) return 0;
     room--; sent++;
-    ck(n <= 48 && m[0] == 0xF0 && m[1] == 0x7D && m[2] == 'R' && m[3] == 'L' && m[4] == 0x0D && m[n - 1] == 0xF7 && (n - 8) % 8 == 0, "frame");
+    ck(n <= 48 && m[0] == 0xF0 && m[1] == 0x7D && m[2] == 'R' && m[3] == 'L' && (m[4] == 0x0D || m[4] == 0x0F) && m[n - 1] == 0xF7 && (n - 8) % 8 == 0, "frame");
     for (unsigned i = 1; i < n - 1; i++) ck(m[i] < 0x80, "7-bit");
     host_kind = m[5];
     for (unsigned i = 7, b = m[6]; i < n - 1; i += 8, b++)
-        for (int j = 0; j < 7; j++) host[b * 7 + j] = (uint8_t)(m[i + 1 + j] | ((m[i] >> j & 1) << 7));
+        for (int j = 0; j < 7; j++) (m[4] == 0x0F ? parts : host)[b * 7 + j] = (uint8_t)(m[i + 1 + j] | ((m[i] >> j & 1) << 7));
     if (out) { for (unsigned i = 0; i < n; i++) fprintf(out, "%02x", m[i]); fprintf(out, "\n"); }
     return 1;
 }
@@ -80,6 +81,7 @@ int main(int argc, char **argv)
 
     // ---- SC-55: function set, user character, the whole screen again and again
     display_reset(PSEL_KIND_SC55MK1); display_cmd(2, t);
+    for (int i = 0; i < 6; i++) display_tick(t += 100);          // the parts, below
     w(0, 0x38); w(0, 0x0C); w(0, 0x06); w(0, 0x01);
     for (int r = 0; r < 3; r++) {
         w(0, 0x40); for (int i = 0; i < 64; i++) w(1, 0xE0 | (i & 0x1F));
@@ -93,6 +95,34 @@ int main(int argc, char **argv)
     ck(same() && sent == s0, "a redraw of the same screen sends nothing");
     w(0, 0x80 | 39); w(1, 'x'); w(1, 'y'); w(0, 0x80 | 0x40 | 39); w(1, 0xFF); w(1, 'z'); flush();
     ck(display_state()[39] == 'x' && display_state()[40] == '1' && display_state()[79] == 0xFF, "sc55 line ends");
+
+    // ---- the SC-55's parts, from the MIDI messages
+    {
+        #define P(...) do { const uint8_t m_[] = { __VA_ARGS__ }; display_midi(m_, sizeof m_); } while (0)
+        #define DT(a, b, c, ...) do { uint8_t m_[] = { 0xF0, 0x41, 0x10, 0x42, 0x12, a, b, c, __VA_ARGS__, 0, 0xF7 }; int s_ = 0; \
+            for (unsigned i_ = 5; i_ < sizeof m_ - 2; i_++) { s_ += m_[i_]; } \
+            m_[sizeof m_ - 2] = (uint8_t)(-s_ & 127); display_midi(m_, sizeof m_); } while (0)
+        const uint8_t *S = display_parts();
+        display_reset(PSEL_KIND_MK2); display_cmd(2, t);
+        for (int i = 0; i < 6; i++) display_tick(t += 100);
+        ck(!memcmp(parts, S, DISPLAY_PARTS) && S[2] == 100 && S[3] == 64 && S[4] == 40 && S[6] == 0x40 && S[75] == (0x80 | 64) && S[127] == 15, "parts: defaults");
+        P(0xB2, 0, 8); ck(S[17] == 0, "parts: the bank waits"); P(0xC2, 5); P(0xB2, 7, 64); P(0xB2, 10, 20); P(0xB2, 91, 11); P(0xB2, 93, 12); P(0x92, 60, 100);
+        ck(S[16] == 5 && S[17] == 8 && S[18] == 64 && S[19] == 20 && S[20] == 11 && S[21] == 12, "parts: controllers");
+        P(0xB2, 10, 0); ck(S[19] == 1, "parts: pan 0 is hard left, not random"); P(0xB2, 10, 20);
+        P(0xB2, 121, 0); ck(S[18] == 64 && S[19] == 20, "parts: reset all controllers keeps volume and pan");
+        display_tick(t += 100); ck(!memcmp(parts, S, DISPLAY_PARTS), "parts sent");
+        DT(0x40, 0x1A, 0x15, 2); ck(S[83] == (0x80 | 64), "parts: 11 as drums"); DT(0x40, 0x10, 0x00, 16, 25); ck(S[72] == 25 && S[73] == 16, "parts: tone number of part 10");
+        DT(0x40, 0x13, 0x19, 33, 0, 0, 5); ck(S[18] == 33 && S[19] == 5, "parts: a run of parameters"); DT(0x40, 0x13, 0x16, 0x34); DT(0x40, 0x13, 0x21, 70, 80);
+        ck(S[22] == 0x34 && S[21] == 70 && S[20] == 80, "parts: key shift and sends");
+        DT(0x40, 0x14, 0x02, 2); P(0xB2, 7, 99); ck(S[18] == 99 && S[26] == 99 && S[31] == 2, "parts: two parts on one channel"); DT(0x40, 0x14, 0x02, 16); P(0xB3, 7, 1); ck(S[26] == 99 && S[31] == 16, "parts: receive off");
+        P(0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x13, 0x19, 1, 0, 0xF7); ck(S[18] == 99, "parts: wrong checksum");
+        for (int i = 0; i < 6; i++) display_tick(t += 100);
+        P(0xB2, 7, 98); room = 1; w(0, 0x80); text("zz"); flush(); display_tick(t += 100); ck(!memcmp(parts, S, DISPLAY_PARTS) && !same(), "parts go first"); room = 1000; display_tick(t += 100); ck(same(), "then the panel");
+        DT(0x40, 0x00, 0x7F, 0); ck(S[16] == 0 && S[18] == 100 && S[22] == 0x40 && S[31] == 3, "parts: GS Reset");
+        P(0xC2, 5); P(0xF0, 0x7E, 0x7F, 9, 1, 0xF7); ck(S[16] == 0, "parts: GM System On"); P(0xC2, 73); P(0xB2, 0, 8); P(0xC1, 48); DT(0x40, 0x12, 0x16, 0x3E);
+        for (int i = 0; i < 6; i++) display_tick(t += 100);
+        ck(!memcmp(parts, S, DISPLAY_PARTS), "parts at the end");
+    }
 
     // ---- the personas without a panel: the MIDI channels
     {
