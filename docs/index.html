@@ -289,23 +289,6 @@
     browser.
   </section>
 
-  <section id="connect">
-    <h2 data-i18n>1 · Connect</h2>
-    <button id="btn-bootsel" data-i18n>Put board in BOOTSEL mode</button>
-    <button id="btn-connect" disabled data-i18n>Connect to board</button>
-    <span id="verify-wrap" class="hidden">
-      <progress id="verify-progress" value="0" max="100"></progress>
-      <span class="tag" id="verify-label" data-i18n>Verifying ROMs…</span>
-    </span>
-    <div class="status" id="connect-status" data-i18n>
-      Plug the board in over USB, then press the button.
-    </div>
-    <p class="tag hidden" id="win-note" data-i18n>
-      On Windows, the browser needs a one-time driver step before it can talk
-      to the board — <a href="#" id="win-help">how to set that up</a>.
-    </p>
-  </section>
-
   <section id="persona" class="hidden">
     <h2 data-i18n>Persona</h2>
     <p class="tag" data-i18n>
@@ -399,6 +382,23 @@
       <button id="btn-set-volume" data-i18n>Set</button>
     </div>
     <div class="status" id="volume-status"></div>
+  </section>
+
+  <section id="connect">
+    <h2 data-i18n>1 · Connect</h2>
+    <button id="btn-bootsel" data-i18n>Put board in BOOTSEL mode</button>
+    <button id="btn-connect" disabled data-i18n>Connect to board</button>
+    <span id="verify-wrap" class="hidden">
+      <progress id="verify-progress" value="0" max="100"></progress>
+      <span class="tag" id="verify-label" data-i18n>Verifying ROMs…</span>
+    </span>
+    <div class="status" id="connect-status" data-i18n>
+      Plug the board in over USB, then press the button.
+    </div>
+    <p class="tag hidden" id="win-note" data-i18n>
+      On Windows, the browser needs a one-time driver step before it can talk
+      to the board — <a href="#" id="win-help">how to set that up</a>.
+    </p>
   </section>
 
   <section id="firmware" class="hidden">
