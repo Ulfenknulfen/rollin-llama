@@ -495,7 +495,7 @@ s_beep:     db 'bb_beep'            ; /B1
 s_opl3:     db 'opl3'               ; /D0
 s_dmx:      db 'opl3_dmx'           ; /D1
 
-msg_usage:  db "ROLLIN 1.2.0_RC1 - Rollin' Llama mode select", 0x0D, 0x0A
+msg_usage:  db "ROLLIN 1.2.1B1 - Rollin' Llama mode select", 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Usage: ROLLIN <mode> [port]', 0x0D, 0x0A
             db '       ROLLIN /V<n>  [port]', 0x0D, 0x0A
