@@ -101,7 +101,7 @@ int main(int argc, char **argv)
         display_midi((const uint8_t[]){ 0x90, 60, 100 }, 3); ck(S[6] != 100, "a panel persona ignores MIDI");
         display_reset(PSEL_KIND_GS2K); display_tick(t += 100);
         ck(same() && host_kind == PSEL_KIND_GS2K && S[2] == 100 && S[3] == 64 && S[4] == 40 && S[9 * 8 + 3] == (0x80 | 64), "midi defaults");
-        M(0xB2, 0, 8); ck(S[17] == 0, "the bank waits for the program"); M(0xC2, 5); ck(S[16] == 5 && S[17] == 8, "bank and program");
+        M(0xB2, 0, 8); ck(S[17] == 8, "GS2K: the bank at once"); M(0xC2, 5); ck(S[16] == 5 && S[17] == 8, "bank and program");
         M(0xB2, 7, 64); M(0xB2, 10, 20); M(0xB2, 91, 11); M(0xB2, 93, 12); M(0xB9, 10, 1);
         ck(S[18] == 64 && S[19] == 20 && S[20] == 11 && S[21] == 12 && S[75] == 0x81, "controllers");
         int hit = S[22] & 0x80;
@@ -111,6 +111,12 @@ int main(int argc, char **argv)
         M(0xB2, 11, 64); M(0x92, 67, 127); ck((S[22] & 0x80) == hit && (S[22] & 127) == 32 && S[23] == 3, "a new note after the message flips again");
         M(0x82, 60, 0); M(0x92, 64, 0); M(0x82, 1, 0); ck(S[23] == 1, "note offs"); M(0xB2, 123, 0); ck(S[23] == 0, "all notes off");
         M(0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x1A, 0x15, 2, 0, 0xF7); ck(S[83] == (0x80 | 64), "GS: channel 11 as drums");
+        #define GS(a, d) M(0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x1A, a, d, 0, 0xF7)
+        GS(0x19, 33); GS(0x1C, 5); GS(0x22, 99); GS(0x21, 77);
+        ck(S[82] == 33 && S[83] == (0x80 | 5) && S[84] == 99 && S[85] == 77, "GS: part volume, pan, reverb, chorus");
+        GS(0x1C, 0); ck(S[83] == (0x80 | 64), "GS: random pan plays in the middle");
+        M(0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x10, 0, 8, 25, 0, 0xF7); ck(S[72] == 25 && S[73] == 8, "GS: part 10's bank and program");
+        GS(0x1C, 5); M(0xBA, 121, 0); ck(S[82] == 100 && S[83] == (0x80 | 64) && S[84] == 99 && S[85] == 77, "reset all controllers keeps the sends");
         M(0xF0, 0x7E, 0x7F, 9, 1, 0xF7); ck(S[16] == 0 && S[17] == 0 && S[18] == 100 && S[83] == 64, "GM System On");
         M(0xC2, 5); M(0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0, 0x7F, 0, 0x41, 0xF7); ck(S[16] == 0, "GS Reset");
         for (int i = 0; i < 128; i++) M(0x9F, (uint8_t)i, 127);

@@ -144,16 +144,31 @@ void display_packet(const uint8_t *p)
 }
 
 // ---- the MIDI channels (GS2K, BeepBlaster, OPL3) --------------------------------
+// the GS2K: the same messages with the same effect as in synth_ctl.c
+static void gs2k_sysex(const uint8_t *b, uint16_t n)
+{
+    if (n >= 6 && b[1] == 0x7E && b[3] == 0x09) { midi_defaults(); return; }           // GM System On
+    if (n < 11 || b[1] != 0x41 || b[3] != 0x42 || b[4] != 0x12) return;                // GS DT1
+    if (b[5] == 0x40 && b[6] == 0 && b[7] == 0x7F) { midi_defaults(); return; }        // GS Reset
+    if (b[5] != 0x40 || ((b[6] & 0xF0) != 0x10 && (b[6] & 0xF0) != 0x20)) return;      // else: one part
+    int p = b[6] & 15, o = 8 * (p == 0 ? 9 : p <= 9 ? p - 1 : p), d = b[8] & 127;
+    switch (b[7]) {
+    case 0x00: put(o + 1, (uint8_t)d); if (n > 11) put(o, b[9] & 127); break;          // bank, program
+    case 0x15: put(o + 3, (uint8_t)((st[o + 3] & 0x7F) | (d ? 0x80 : 0))); break;      // use for rhythm part
+    case 0x19: put(o + 2, (uint8_t)d); break;
+    case 0x1C: put(o + 3, (uint8_t)((st[o + 3] & 0x80) | (d ? d : 64))); break;        // 0 = random: played in the middle
+    case 0x21: put(o + 5, (uint8_t)d); break;
+    case 0x22: put(o + 4, (uint8_t)d); break;
+    }
+}
+
 static void midi_sysex(const uint8_t *b, uint16_t n)
 {
+    if (kind == PSEL_KIND_GS2K) { gs2k_sysex(b, n); return; }
     if (n == 6 && b[1] == 0x7E && b[3] == 0x09 && (b[4] == 1 || b[4] == 3)) {          // GM / GM2 System On
         midi_defaults();
     } else if (n == 11 && b[1] == 0x41 && b[3] == 0x42 && b[4] == 0x12) {              // GS DT1, one byte
         if ((b[5] == 0x40 || b[5] == 0x00) && b[6] == 0 && b[7] == 0x7F) midi_defaults();
-        else if (kind == PSEL_KIND_GS2K && b[5] == 0x40 && (b[6] & 0xF0) == 0x10 && b[7] == 0x15) {              // use for rhythm part
-            int p = b[6] & 15, c = p == 0 ? 9 : p <= 9 ? p - 1 : p;
-            put(8 * c + 3, (uint8_t)((st[8 * c + 3] & 0x7F) | (b[8] ? 0x80 : 0)));
-        }
     } else if (n == 9 && b[1] == 0x43 && b[3] == 0x4C && b[4] == 0 && b[5] == 0 && b[6] == 0x7E) {
         midi_defaults();                                                               // XG System On
     }
@@ -180,19 +195,22 @@ void display_midi(const uint8_t *b, uint16_t n)
         break;
     case 0xB0:
         switch (d1) {
-        case 0:   bank[c] = (uint8_t)d2; break;
+        case 0:   bank[c] = (uint8_t)d2; if (kind == PSEL_KIND_GS2K) put(o + 1, bank[c]); break;   // the GS2K does not wait for the program
         case 7:   put(o + 2, (uint8_t)d2); break;
         case 10:  put(o + 3, (uint8_t)((st[o + 3] & 0x80) | d2)); break;
         case 11:  if (kind != PSEL_KIND_OPL3) expr[c] = (uint8_t)d2; break;   // the OPL3 has no expression
         case 91:  put(o + 4, (uint8_t)d2); break;
         case 93:  put(o + 5, (uint8_t)d2); break;
-        case 121: expr[c] = 127; break;
+        case 121:
+            expr[c] = 127;
+            if (kind == PSEL_KIND_GS2K) { put(o + 2, 100); put(o + 3, (uint8_t)((st[o + 3] & 0x80) | 64)); }
+            break;
         default:
             if (d1 == 120 || d1 >= 123) { memset(held[c], 0, sizeof held[c]); put(o + 7, 0); }
         }
         break;
     case 0xC0:
-        put(o, (uint8_t)d1); put(o + 1, bank[c]);
+        put(o, (uint8_t)d1); if (kind != PSEL_KIND_GS2K) put(o + 1, bank[c]);
         break;
     }
 }
