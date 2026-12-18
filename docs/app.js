@@ -567,7 +567,7 @@ document.addEventListener('visibilitychange', updateLcd);
 window.addEventListener('resize', onLcd);
 // the MIDI channels: a click on a meter or the arrow keys pick the channel shown
 function lcdSelect(c) { if (lcd.type === 'midi' && c >= 0) { lcd.sel = c & 15; onLcd(); } }
-$('lcd').addEventListener('click', e => lcdSelect(channelAt(e.offsetX / $('lcd').clientWidth)));
+$('lcd').addEventListener('click', e => lcdSelect(channelAt(lcd, e.offsetX / $('lcd').clientWidth)));
 $('lcd').addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: 15, ArrowDown: 15 }[e.key];
   if (step && lcd.type === 'midi') { e.preventDefault(); lcdSelect(lcd.sel + step & 15); }
@@ -579,7 +579,8 @@ function onLcd() {
     if (!type || !lcdTimer) return;
     $('display').classList.remove('hidden');
     $('display-panel').classList.toggle('hidden', type === 'midi');
-    $('display-midi').classList.toggle('hidden', type !== 'midi');
+    $('display-midi').classList.toggle('hidden', type !== 'midi' || lcd.kind === 4);
+    $('display-gs2k').classList.toggle('hidden', lcd.kind !== 4);
     $('lcd').className = type;
     $('lcd').tabIndex = type === 'midi' ? 0 : -1;
     lcd.alt = isBeep(persona.id) || bankOf(persona.id) > 0;

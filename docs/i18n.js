@@ -29,9 +29,11 @@ export const DE = {
     'Wechselt die Persona im laufenden Betrieb, solange das Board im normalen Modus (MIDI) ist – genau wie der Taster auf dem Board. Beim nächsten Einschalten startet das Board wieder die letzte Persona.',
   'Display': 'Display',
   'What the synth shows on its front panel, live from the board. The CM-32L has no panel, but its firmware writes to one all the same.':
-    'Was der Synth auf seiner Frontanzeige zeigt, live vom Board. Der CM-32L hat keine Anzeige, seine Firmware schreibt aber trotzdem auf eine.',
+    'Was der Synth auf seiner Frontanzeige zeigt, kommt live vom Board. Der CM-32L hat keine Anzeige, seine Firmware schreibt aber trotzdem auf eine.',
   'This synth has no original front panel, so this one is made up: the 16 MIDI channels as the board receives them. Click a channel for its instrument and settings.':
     'Dieser Synth hat keine originale Frontanzeige, diese hier ist erfunden: die 16 MIDI-Kanäle, wie das Board sie empfängt. Ein Klick auf einen Kanal zeigt sein Instrument und seine Einstellungen.',
+  'Modelled on the display of the Yamaha MU2000, whose samples this synth plays. No Yamaha firmware runs here: the picture is made from the MIDI messages the board receives. Click a channel for its instrument and settings.':
+    'Dem Display des Yamaha MU2000 nachempfunden, dessen Samples dieser Synth spielt. Hier läuft keine Yamaha-Firmware: Das Bild entsteht aus den MIDI-Nachrichten, die das Board empfängt. Ein Klick auf einen Kanal zeigt sein Instrument und seine Einstellungen.',
   'MIDI channel': 'MIDI-Kanal',
   'BeepBlaster: Beep mode': 'BeepBlaster: Beep-Modus',
   'The board\'s mode jumper: off = Beeptable mode (BTS), on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its start mode under "Synth defaults" is Beep. A long press (1 s) on the board\'s button switches it too.':

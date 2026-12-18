@@ -4,7 +4,7 @@
 // (unit_display.c): node display_js_test.mjs <file with one SysEx per line>
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert';
-import { channelAt, channelDots, DisplayState } from '../../docs/display.js';
+import { channelAt, channelDots, DisplayState, muPanel, twoLines } from '../../docs/display.js';
 const s = new DisplayState(), seen = new Set();
 const lines = readFileSync(process.argv[2], 'utf8').trim().split('\n');
 for (const l of lines) {
@@ -33,10 +33,18 @@ assert(hits.some(h => h.c2.name === 'Electric Piano 2' && h.c2.bank === 8 && h.c
 assert(hits.some(h => h.c15.name === 'Flute' && h.c15.notes === 128));
 const last = hits.at(-1); assert(last.c0.volume === 127 && last.c0.notes === 1 && last.m[0] === 1);
 // its panel: channel 1 full and held (a block with the number cut out), 2 at rest
-g.kind = 4; g.mem.fill(0); g.mem[7] = 1; g.meter.fill(0); g.meter[0] = 1;
+g.kind = 5; g.mem.fill(0); g.mem[7] = 1; g.meter.fill(0); g.meter[0] = 1;
 const dots = channelDots(g), at = (x, y) => dots[y * 192 + x];
 assert(at(62, 14) && !at(70, 14) && at(70, 50) && at(62, 55) && !at(70, 55) && at(62, 63) && !at(70, 63));
-assert.deepEqual([channelAt(.1), channelAt(65 / 198), channelAt(.999)], [-1, 0, 15]);
+assert.deepEqual([.1, 65 / 198, .999].map(x => channelAt(g, x)), [-1, 0, 15]);
+// the GS2K's: every instrument fits two lines of 8 and has a line of its own to start with
+g.kind = 4;
+for (let i = 0; i < 128; i++) { g.mem[0] = i; const l = twoLines(g.channel(0).name); assert(l.length === 2 && l[0] && l.every(x => x.length <= 8), l.join('/')); }
+assert.deepEqual([.01, 6 / 114, 52 / 114, .6, .999].map(x => channelAt(g, x)), [-1, 0, 15, -1, -1]);
+const panel = (...state) => { g.mem.set(state); return muPanel(g); };
+assert.deepEqual(panel(73, 8, 127, 64, 0, 127, 0, 1), { text: ['Flute', ''], part: '01', bank: '008', program: '074', picture: 9, volume: 8, pan: 0, reverb: 0, chorus: 8, bars: [16, ...Array(15).fill(1)] });
+assert.deepEqual([0, 21, 42, 43, 63, 65, 85, 127].map(x => panel(0, 0, 0, x, 1, 17).pan), [-3, -3, -2, -1, -1, 1, 1, 3]);
+assert(panel(0, 0, 16, 0x80 | 64, 1, 17).picture === 16 && muPanel(g).volume === 1 && muPanel(g).reverb === 1 && muPanel(g).chorus === 2);
 assert(!s.feed(Uint8Array.of(0xF0, 0x7D, 0x52, 0x4C, 4, 100, 0xF7)));
 // the meter: part 1 full, part 6 three bars, part 16 one
 const m = new DisplayState();

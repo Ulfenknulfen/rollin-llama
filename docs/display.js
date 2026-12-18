@@ -132,7 +132,7 @@ const MT32 = { w: 132, h: 19, bg: '#9ccc3c', lit: '#13220a', unlit: 'rgba(20, 40
 const OFF = { sc55: '#4a3216', mt32: '#39451f' };
 
 export function drawDisplay(canvas, s) {
-  if (s.type === 'midi') return drawChannels(canvas, s);
+  if (s.type === 'midi') return s.kind === 4 ? drawMu(canvas, s) : drawChannels(canvas, s);
   const type = s.type, L = type === 'mt32' ? MT32 : SC55;
   // whole device pixels per dot, at least as many as the page shows
   const k = Math.max(2, Math.ceil((canvas.clientWidth || 2 * L.w) * (globalThis.devicePixelRatio || 1) / L.w));
@@ -178,7 +178,6 @@ export function drawDisplay(canvas, s) {
 // notes. The colors follow the persona's LED.
 const DOTS = { w: 192, h: 64 }, METER = { x: 62, y: 14, step: 8, segs: 13 }, PAD = 3;
 const LOOK = {
-  gs2k: { bg: '#e0a526', lit: '#2b1a02', unlit: 'rgba(60, 35, 0, .08)' },
   bts:  { bg: '#15130a', lit: '#ffd83a', unlit: 'rgba(255, 216, 58, .07)' },
   beep: { bg: '#170f16', lit: '#ff9de2', unlit: 'rgba(255, 157, 226, .07)' },
   opl3: { bg: '#1c43c8', lit: '#f1f6ff', unlit: 'rgba(255, 255, 255, .07)' },
@@ -196,12 +195,11 @@ export function channelDots(s) {
   }));
   text(String(c + 1).padStart(2), 2, 2);
   text(ch.name, 20, 2);
-  if (s.kind === 4 && ch.bank && !ch.drums) text(('B' + ch.bank).padStart(4), 166, 2);
   box(0, 11, DOTS.w, 1);
   const pan = ch.pan ? (ch.pan < 0 ? 'L' : 'R') + Math.abs(ch.pan) : 'C';
-  const rows = [['VOL', ch.volume], ['PAN', pan], ...(s.kind === 4 ? [['REV', ch.reverb], ['CHO', ch.chorus]] : []), ['NOTE', ch.notes]];
+  const rows = [['VOL', ch.volume], ['PAN', pan], ['NOTE', ch.notes]];
   rows.forEach(([name, v], i) => {
-    const y = 15 + i * (rows.length > 3 ? 10 : 18);
+    const y = 15 + i * 18;
     text(name, 2, y); text(String(v).padStart(3), 34, y);
   });
   for (let n = 0; n < 16; n++) {
@@ -225,14 +223,18 @@ export function channelDots(s) {
   return on;
 }
 // the channel under a point of the canvas, given as 0..1 across; -1 = none
-export function channelAt(x) {
+export function channelAt(s, x) {
+  if (s.kind === 4) {
+    const n = Math.floor((x * MU.w - MU.x + .5) / MU.step);
+    return n >= 0 && n < 16 ? n : -1;
+  }
   const n = Math.floor((x * (DOTS.w + 2 * PAD) - PAD - METER.x + .5) / METER.step);
   return n >= 0 ? Math.min(n, 15) : -1;
 }
 
 let grid = null;                         // the unlit panel, drawn once per size and color
 function drawChannels(canvas, s) {
-  const look = LOOK[s.kind === 4 ? 'gs2k' : s.kind === 7 ? (s.alt ? 'dmx' : 'opl3') : s.alt ? 'beep' : 'bts'];
+  const look = LOOK[s.kind === 7 ? (s.alt ? 'dmx' : 'opl3') : s.alt ? 'beep' : 'bts'];
   const k = Math.max(2, Math.ceil((canvas.clientWidth || 2 * DOTS.w) * (globalThis.devicePixelRatio || 1) / (DOTS.w + 2 * PAD)));
   const W = (DOTS.w + 2 * PAD) * k, H = (DOTS.h + 2 * PAD) * k, gap = Math.max(1, Math.round(k / 6));
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -250,4 +252,116 @@ function drawChannels(canvas, s) {
   const g = canvas.getContext('2d'), on = channelDots(s);
   g.drawImage(grid.c, 0, 0);
   g.fillStyle = look.lit; dots(g, i => on[i]);
+}
+
+// ---- the GS2K: after the MU2000's display -------------------------------------------------
+// The GS2K plays the MU2000's samples, so its panel follows that synth's display:
+// the levels and 2 x 8 characters on top; part, bank, program, a picture of the
+// instrument, volume, pan and the two sends below. No Yamaha firmware runs here:
+// all of it is made from the state of the channels, pictures and names are our own.
+// Measures in dots of the top matrix.
+const MU = { w: 114, h: 44, bg: '#9ccc2e', lit: '#101a06', unlit: 'rgba(20, 40, 0, .07)', label: 'rgba(16, 26, 6, .8)',
+             x: 5, y: 3, step: 3, rows: 16, text: 59 };
+// names that do not fit two lines of 8
+const SHORT = Object.fromEntries(('Acoustic Grand Piano=Acoustic/GrandPno|Bright Acoustic Piano=Bright/AcousPno|Electric Grand Piano=Electric/GrandPno|' +
+  'Honky-tonk Piano=Honky-/tonk Pno|Harpsichord=Harpsi-/chord|Glockenspiel=Glocken-/spiel|Vibraphone=Vibra-/phone|Xylophone=Xylo-/phone|' +
+  'Percussive Organ=Percuss./Organ|Accordion=Accord./|Harmonica=Harmo-/nica|Tango Accordion=Tango/Accord.|Overdriven Guitar=Overdrv./Guitar|' +
+  'Distortion Guitar=Distort./Guitar|Guitar Harmonics=Guitar/Harmonic|Contrabass=Contra-/bass|Pizzicato Strings=Pizzic./Strings|' +
+  'Orchestral Harp=Orchest./Harp|String Ensemble 1=Strings/Ensemb.1|String Ensemble 2=Strings/Ensemb.2|Synth Strings 1=Synth/Strings1|' +
+  'Synth Strings 2=Synth/Strings2|Orchestra Hit=Orchest./Hit|Shakuhachi=Shaku-/hachi|Polysynth Pad=PolySyn./Pad|Soundtrack FX=Sound-/track FX|' +
+  'Atmosphere FX=Atmos-/phere FX|Brightness FX=Bright-/ness FX|Woodblock=Wood-/block|Guitar Fret Noise=GtrFret/Noise|' +
+  'Telephone Ring=Tele-/phone|Helicopter=Heli-/copter').split('|').map(x => x.split('=')));
+export function twoLines(name) {
+  if (SHORT[name]) return SHORT[name].split('/');
+  const w = name.split(' ');
+  for (let i = w.length; i; i--) {
+    const l = [w.slice(0, i).join(' '), w.slice(i).join(' ')];
+    if (l.every(x => x.length <= 8)) return l;
+  }
+  return [name.slice(0, 8), name.slice(8, 16)];
+}
+// one 16 x 16 picture per General MIDI family, then the drums; 4 hex digits a row
+const PICTURES = (
+  '00007ffc400640057ffd40054005ffffb6dbb6dbb6db92499249ffff20042004 ' +
+  '00030006000800100020604060800000db00db60db6cdb6cdb6cdb60db000000 ' +
+  '018001800db00db06db66db66db66db66db62524ffff8001bffdaa55bffdffff ' +
+  '0006000f001c0030006000c031807f80f700e380e3c0f7c07f807f803f000000 ' +
+  '00030006000c00180030406060c071903fb03ff07fe077c07f807f003c000000 ' +
+  '0004000c081a08321c6236c4238437081e083f106d904ca06da03f401e400080 ' +
+  '0000318c7bde7bde318c00007bdeffffffffffff6fde679e678c630c00000000 ' +
+  '00002a002a032a072a0fffffffff2a0f7fe75523552055207fe03fc000000000 ' +
+  '001c00360062006000c000d001a00180c340e380768077003e003c0018000000 ' +
+  '0006000f001e0038006800e0016003c006800f0016003c006800700060000000 ' +
+  '000000008102c183a14291228912850a830681020000ffffaaabaaab8001ffff ' +
+  '00000f0030c040208011000a000400000f0030c040208011000a000400000000 ' +
+  '01000100210813900ba007c01ff0fffe1ff007c00ba013902108010001000000 ' +
+  '03c00c30100810083ffc249429243ffc1ff80ff003c0018003c00ff01ff80000 ' +
+  '00000ff0300c40026006581a47e2518a4a5244224a52518a6006300c0ff00000 ' +
+  '0100030807040f22ff12ff12ff12ff12ff120f22070403080100000000000000 ' +
+  '7e7e181818187bde7bde7bde1bd81fec303427944fcc4fcc4fcc279430344fca'
+).split(' ');
+// what the panel shows for the selected channel
+export function muPanel(s) {
+  const ch = s.channel(s.sel), steps = v => v && Math.min(8, Math.floor((v - 1) / 16) + 1);
+  return { text: twoLines(ch.name), part: String(s.sel + 1).padStart(2, '0'), bank: String(ch.bank).padStart(3, '0'),
+           program: String(ch.program + 1).padStart(3, '0'), picture: ch.drums ? 16 : ch.program >> 3,
+           volume: Math.round(ch.volume / 16), pan: Math.sign(ch.pan) * Math.ceil(Math.abs(ch.pan) / 21.34),
+           reverb: steps(ch.reverb), chorus: steps(ch.chorus),
+           bars: s.meter.map(v => Math.max(1, Math.round(v * MU.rows))) };
+}
+function drawMu(canvas, s) {
+  const k = Math.max(3, Math.ceil((canvas.clientWidth || 4 * MU.w) * (globalThis.devicePixelRatio || 1) / MU.w));
+  if (canvas.width !== MU.w * k || canvas.height !== MU.h * k) { canvas.width = MU.w * k; canvas.height = MU.h * k; }
+  const g = canvas.getContext('2d'), p = muPanel(s), gap = Math.max(1, Math.round(k / 7)), lit = new Path2D(), unlit = new Path2D();
+  g.fillStyle = MU.bg; g.fillRect(0, 0, canvas.width, canvas.height);
+  const dot = (x, y, on, d = 1, dy = d) => (on ? lit : unlit).rect(Math.round(x * k), Math.round(y * k),
+    Math.round((x + d) * k) - Math.round(x * k) - gap, Math.round((y + dy) * k) - Math.round(y * k) - gap);
+  const chars = (str, n, x, y, d = 1) => {
+    for (let c = 0; c < n; c++) {
+      const rows = fontRows(str.charCodeAt(c) || 32);
+      for (let r = 0; r < 8; r++) for (let b = 0; b < 5; b++) dot(x + (6 * c + b) * d, y + r * d, rows[r] & (16 >> b), d);
+    }
+  };
+  const label = (str, x, y, size = 2.3, color = MU.label) => {
+    g.fillStyle = color; g.font = `600 ${size * k}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillText(str, x * k, y * k);
+  };
+  // the levels: two columns of dots to a channel
+  for (let n = 0; n < 16; n++) {
+    const x = MU.x + n * MU.step;
+    for (let r = 0; r < MU.rows; r++) for (let b = 0; b < 2; b++) dot(x + b, MU.y + MU.rows - 1 - r, r < p.bars[n]);
+    if (n === s.sel) { g.fillStyle = MU.lit; g.fillRect((x - .5) * k, (MU.y + MU.rows + .4) * k, 3 * k - gap, 2.9 * k); }
+    label(String(n + 1), x + .95, MU.y + MU.rows + 2.65, 2.1, n === s.sel ? MU.bg : MU.lit);
+  }
+  p.text.forEach((l, i) => chars(l, 8, MU.text, MU.y + 8 * i));
+  // the lower half
+  const Y = 27, D = .9, B = 41.5;
+  chars(p.part, 2, 5, Y + 2, D); label('PART', 10, B);
+  chars(p.bank, 3, 19, Y + 2, D); label('BANK', 27, B);
+  chars(p.program, 3, 38, Y + 2, D); label('PGM#', 46, B);
+  for (let r = 0; r < 16; r++) {
+    const row = parseInt(PICTURES[p.picture].substr(4 * r, 4), 16);
+    for (let b = 0; b < 16; b++) dot(57 + b * .7, Y + r * .7, row & (0x8000 >> b), .7);
+  }
+  for (let r = 0; r < 8; r++) dot(73, Y + 9.6 - r * 1.35, r < p.volume, 5, 1);
+  label('VOL', 75.4, B);
+  // strokes: seven pan marks around a ring, eight arcs for each send
+  const arc = (x, y, r, a, b, on, w) => {
+    g.beginPath(); g.arc(x * k, y * k, r * k, a, b); g.lineWidth = w * k; g.strokeStyle = on ? MU.lit : MU.unlit; g.stroke();
+  };
+  const px = 86, py = Y + 6, up = -Math.PI / 2;
+  arc(px, py, 5.2, up - 2.35, up + 2.35, true, .35);
+  for (let i = -3; i <= 3; i++) {
+    const a = up + i * .68;
+    g.beginPath(); g.moveTo((px + 1.4 * Math.cos(a)) * k, (py + 1.4 * Math.sin(a)) * k);
+    g.lineTo((px + 4.2 * Math.cos(a)) * k, (py + 4.2 * Math.sin(a)) * k);
+    g.lineWidth = .75 * k; g.strokeStyle = i === p.pan ? MU.lit : MU.unlit; g.stroke();
+  }
+  label('PAN', px, B);
+  for (const [x, v, name] of [[97, p.reverb, 'REV'], [107, p.chorus, 'CHO']]) {
+    for (let i = 0; i < 8; i++) arc(x, Y + 12, 1.6 + i * 1.35, up - .42, up + .42, i < v, .8);
+    label(name, x, B);
+  }
+  g.fillStyle = MU.unlit; g.fill(unlit);
+  g.fillStyle = MU.lit; g.fill(lit);
 }
