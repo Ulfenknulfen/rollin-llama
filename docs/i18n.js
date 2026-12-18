@@ -16,7 +16,7 @@ export const DE = {
     "Firmware-Releases flashen und eigene ROM-Dumps auf das Wavetable-Board Rollin' Llama laden – komplett im Browser. ROM-Dateien werden lokal geprüft und umgewandelt; nichts wird ins Internet hochgeladen.",
   'This page needs WebMIDI and WebUSB — use Chrome or a Chromium-based browser.':
     'Diese Seite braucht WebMIDI und WebUSB – bitte Chrome oder einen Chromium-basierten Browser verwenden.',
-  '1 · Connect': '1 · Verbinden',
+  'Connect': 'Verbinden',
   'Put board in BOOTSEL mode': 'Board in den BOOTSEL-Modus versetzen',
   'Connect to board': 'Mit dem Board verbinden',
   'Verifying ROMs…': 'ROMs werden geprüft …',
@@ -61,13 +61,13 @@ export const DE = {
     'Der Frequenzgang von DAC und analogem Ausgang des Originals. Präsenzanhebung: +4 bis +5 dB um 12 kHz, darüber steiler Abfall. Deutlich hörbar. Analoger Ausgang und USB-Audio gleichermaßen.',
   'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle. Analog output and USB audio alike.':
     'Der Frequenzgang von DAC und analogem Ausgang des Originals. Sanfter Höhenabfall: −1 dB bei 8 kHz, −2 dB bei 12 kHz. Dezent. Analoger Ausgang und USB-Audio gleichermaßen.',
-  '2 · Firmware': '2 · Firmware',
+  'Firmware': 'Firmware',
   'Currently installed firmware:': 'Installierte Firmware:',
   'reading…': 'wird gelesen …',
   'Firmware check:': 'Firmware-Prüfung:',
   'Board revision:': 'Board-Revision:',
   'Load firmware (.uf2)': 'Firmware laden (.uf2)',
-  '3 · ROMs': '3 · ROMs',
+  'ROMs': 'ROMs',
   'Supply dumps from your own units. Each file is checked against the reference SHA-1 before anything is written.':
     'Dumps aus den eigenen Geräten bereitstellen. Jede Datei wird mit der Referenz-SHA-1 verglichen, bevor etwas geschrieben wird.',
   'Upload from zip…': 'Aus Zip hochladen …',
@@ -76,7 +76,7 @@ export const DE = {
   'Erase all ROMs…': 'Alle ROMs löschen …',
   'Wipes every uploaded ROM from the board. Firmware and settings are kept.':
     'Löscht alle hochgeladenen ROMs vom Board. Firmware und Einstellungen bleiben erhalten.',
-  '4 · OPL3 instrument sets': '4 · OPL3-Instrumenten-Sets',
+  'OPL3 instrument sets': 'OPL3-Instrumenten-Sets',
   'Four places for sets of your own, beside the two built-in ones. Load a <code>.op2</code> file, or the WAD of your Doom, Heretic, Hexen or Strife: the set is taken out of it here in the browser. Firmware updates keep them, the full recovery image erases them.':
     'Vier Plätze für eigene Sets, zusätzlich zu den zwei eingebauten. Lade eine <code>.op2</code>-Datei oder die WAD deines Doom, Heretic, Hexen oder Strife: Das Set wird hier im Browser herausgeholt. Firmware-Updates lassen sie stehen, das vollständige Recovery-Image löscht sie.',
   'Own set {n}': 'Eigenes Set {n}',
@@ -108,7 +108,7 @@ export const DE = {
   'Name': 'Name',
   '175 instruments from {file}, for own set {n}.': '175 Instrumente aus {file}, für eigenes Set {n}.',
   '<p>It replaces <b>{old}</b>.</p>': '<p>Es ersetzt <b>{old}</b>.</p>',
-  '5 · Settings': '5 · Einstellungen',
+  'Settings': 'Einstellungen',
   'Which USB interfaces the board presents, and how the output sounds. Changes take effect on the next boot.':
     'Welche USB-Schnittstellen das Board anbietet und wie der Ausgang klingt. Änderungen gelten ab dem nächsten Start.',
   'USB Audio Capture Interface': 'USB-Audio-Aufnahmeschnittstelle',

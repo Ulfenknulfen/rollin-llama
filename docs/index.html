@@ -144,6 +144,9 @@
   #lcd { display: block; margin-top: .8rem; width: 100%; height: auto; border-radius: 6px;
          border: 1px solid var(--line); }
   #lcd.mt32 { max-width: 560px; margin-left: auto; margin-right: auto; }
+  /* the cards are numbered as shown: a hidden one does not count */
+  main { counter-reset: card; }
+  main > section > h2::before { counter-increment: card; content: counter(card) ' · '; }
   #lcd.midi, #lcd.pick { cursor: pointer; }
   #volume .row { display: flex; align-items: center; gap: .8rem; margin-top: .6rem; }
   #volume input[type=range] { flex: 1; accent-color: var(--accent); min-width: 8rem; }
@@ -385,7 +388,7 @@
   </section>
 
   <section id="connect">
-    <h2 data-i18n>1 · Connect</h2>
+    <h2 data-i18n>Connect</h2>
     <button id="btn-bootsel" data-i18n>Put board in BOOTSEL mode</button>
     <button id="btn-connect" disabled data-i18n>Connect to board</button>
     <span id="verify-wrap" class="hidden">
@@ -402,7 +405,7 @@
   </section>
 
   <section id="firmware" class="hidden">
-    <h2 data-i18n>2 · Firmware</h2>
+    <h2 data-i18n>Firmware</h2>
     <div class="facts">
       <span data-i18n>Currently installed firmware:</span><span id="fw-version" class="mono" data-i18n>reading…</span>
       <span data-i18n>Firmware check:</span><span id="fw-check" class="mono" data-i18n>reading…</span>
@@ -417,7 +420,7 @@
   </section>
 
   <section id="roms" class="hidden">
-    <h2 data-i18n>3 · ROMs</h2>
+    <h2 data-i18n>ROMs</h2>
     <p class="tag" data-i18n>
       Supply dumps from your own units. Each file is checked against the
       reference SHA-1 before anything is written.
@@ -440,7 +443,7 @@
   </section>
 
   <section id="opl3-sets" class="hidden">
-    <h2 data-i18n>4 · OPL3 instrument sets</h2>
+    <h2 data-i18n>OPL3 instrument sets</h2>
     <p class="tag" data-i18n>
       Four places for sets of your own, beside the two built-in ones. Load a
       <code>.op2</code> file, or the WAD of your Doom, Heretic, Hexen or Strife: the set
@@ -453,7 +456,7 @@
   </section>
 
   <section id="settings" class="hidden">
-    <h2 data-i18n>5 · Settings</h2>
+    <h2 data-i18n>Settings</h2>
     <p class="tag" data-i18n>
       Which USB interfaces the board presents, and how the output sounds.
       Changes take effect on the next boot.
