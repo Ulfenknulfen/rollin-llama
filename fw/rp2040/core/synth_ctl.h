@@ -23,4 +23,8 @@ void synth_ctl_all_off(void);           // fast-off every slot (GM / GS reset)
 void synth_ctl_tick(uint32_t now_ms);   // main-loop pass: retire released slots whose release has run out
 // diagnostics: 0 notes on, 1 slots stolen, 2 missing voices, 3 register bytes written, 4 active slots (est.)
 uint32_t synth_ctl_stat(int id);
+// The melodic voice that bank msb and program play: its name in the ROM (10
+// characters, blank-padded) and the bank it is from, 0 when there is no such
+// variation and the capital tone plays. -1 = none (no ROM data yet).
+int synth_ctl_voice(int msb, int prog, char name[10]);
 #endif

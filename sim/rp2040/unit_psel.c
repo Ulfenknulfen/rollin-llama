@@ -17,6 +17,7 @@
 // flash model: manifest lives at RL_FLASH_MANIFEST_OFF
 static uint8_t flash_img[RL_FLASH_MANIFEST_OFF + 0x1000];
 static int reboot_calls;
+int synth_ctl_voice(int msb, int prog, char name[10]) { (void)msb; (void)prog; (void)name; return -1; }
 void hal_reboot_bootsel(void) { reboot_calls++; }
 // bulk-link stub: record the halfword writes the volume path makes
 static uint32_t bulk_last_addr; static uint16_t bulk_last_hw; static int bulk_writes, bulk_cs;

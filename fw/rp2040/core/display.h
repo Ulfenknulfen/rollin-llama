@@ -47,7 +47,11 @@
 //                             bytes of state: their top bits first (bit 0 = the
 //                             first byte's), then the 7 bytes' low 7 bits.
 //   F0 7D 52 4C 0F <kind> <block> <data...> F7   card -> host: the parts of an
-//                             SC-55, packed the same way.
+//                             SC-55, packed the same way. From the GS2K the
+//                             melodic voice of each channel, 11 bytes from
+//                             [11 * ch]: the bank it is from (0 when the one asked
+//                             for has no such tone), then its name in the ROM, 10
+//                             characters; all 0 = unknown.
 // <kind> is the persona kind (PSEL_KIND_*).
 // =============================================================================
 #ifndef DISPLAY_H
@@ -56,7 +60,7 @@
 
 #define DISPLAY_BYTES     147            // 21 blocks of 7
 #define DISPLAY_BLOCKS    (DISPLAY_BYTES / 7)
-#define DISPLAY_PARTS     133            // 19 blocks of 7, the last 5 bytes 0
+#define DISPLAY_PARTS     182            // 26 blocks of 7; an SC-55 uses and sends 19
 #define DISPLAY_CG        80
 #define DISPLAY_ON        144
 #define DISPLAY_LEASE_MS  5000
@@ -68,5 +72,5 @@ void display_midi(const uint8_t *b, uint16_t n);   // one message for the person
 void display_cmd(uint8_t n, uint32_t now_ms);   // SysEx 0C
 void display_tick(uint32_t now_ms);      // main loop: send what changed
 const uint8_t *display_state(void);      // DISPLAY_BYTES
-const uint8_t *display_parts(void);      // DISPLAY_PARTS
+const uint8_t *display_parts(void);      // DISPLAY_PARTS (SC-55, GS2K)
 #endif

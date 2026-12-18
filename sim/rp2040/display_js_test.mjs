@@ -70,4 +70,13 @@ m.kind = 0; m.mem.fill(0x20, 0, 80);
 for (let i = 0; i < 4; i++) { m.mem[20 + i] = i; m.mem[60 + i] = 4 + i; }
 m.mem.fill(0x10, 80, 88); m.mem.fill(0x10, 112, 120); m.mem.fill(0x10, 125, 128); m.mem[143] = 0x10;
 assert.deepEqual(m.levels(), [16, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+// the GS2K's voices: the ROM's name and the bank that plays, once all are there
+const vs = new DisplayState(), voices = new Set();
+for (const l of lines) {
+  const d = Uint8Array.from(l.match(/../g), x => parseInt(x, 16));
+  if (d[5] !== 4) continue;
+  vs.feed(d) || vs.feedParts(d);
+  for (const c of [1, 2]) { const ch = vs.channel(c); voices.add(`${c} ${ch.program} ${ch.bank} ${ch.name}`); }
+}
+for (const x of ['1 0 0 Acoustic Grand Piano', '1 0 0 C000', '1 4 8 V004', '1 5 0 C005', '2 4 8 V004']) assert(voices.has(x), x + " / " + [...voices].join(", "));
 console.log(`display_js_test: ${lines.length} messages, ALL PASS`);

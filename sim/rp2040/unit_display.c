@@ -14,6 +14,14 @@ static int failures, room = 1000, sent;
 static FILE *out;
 static uint8_t host[DISPLAY_BYTES];      // what a host has put together
 static int host_kind = -1;
+static int voices_there;                 // the GS2K's ROM data: program 4 has a variation 8, the others only capitals
+int synth_ctl_voice(int msb, int prog, char name[10])
+{
+    if (!voices_there) return -1;
+    int b = msb == 8 && prog == 4 ? 8 : 0;
+    char s[16]; snprintf(s, sizeof s, "%c%03d      ", b ? 'V' : 'C', prog); memcpy(name, s, 10);
+    return b;
+}
 static uint8_t parts[DISPLAY_PARTS];     // SysEx 0F
 static void ck(int ok, const char *n) { if (!ok) { printf("FAIL %s\n", n); failures++; } }
 
@@ -73,6 +81,20 @@ int main(int argc, char **argv)
         w(0, 0xC0); flush(); display_tick(t += 100); ck(same() && host[10] == i, "mt32 characters");
     }
 
+    // ---- the GS2K's voices: the bank that plays and the ROM's name
+    {
+        const uint8_t *V = display_parts();
+        #define T6 for (int i = 0; i < 8; i++) display_tick(t += 100)
+        display_reset(PSEL_KIND_GS2K); display_cmd(2, t); T6;
+        ck(V[0] == 0 && V[1] == 0 && !memcmp(parts, V, DISPLAY_PARTS), "voices: none without ROM data");
+        voices_there = 1; T6; ck(!memcmp(V + 1, "C000      ", 10) && !memcmp(V + 11 * 15 + 1, "C000", 4), "voices: the defaults");
+        display_midi((const uint8_t[]){ 0xB1, 0, 8 }, 3); display_midi((const uint8_t[]){ 0xC1, 4 }, 2); T6;
+        ck(V[11] == 8 && !memcmp(V + 12, "V004", 4) && display_state()[9] == 8, "voices: a variation");
+        display_midi((const uint8_t[]){ 0xC1, 5 }, 2); T6; ck(V[11] == 0 && !memcmp(V + 12, "C005", 4) && display_state()[9] == 8, "voices: no such variation");
+        display_midi((const uint8_t[]){ 0xC2, 4 }, 2); display_midi((const uint8_t[]){ 0xB2, 0, 8 }, 3); T6;
+        ck(!memcmp(parts, V, DISPLAY_PARTS), "voices sent");
+    }
+
     // ---- the lease
     display_cmd(1, t); sed("A", 0x80); flush(); display_tick(t + DISPLAY_LEASE_MS - 1); ck(same(), "lease runs");
     t += DISPLAY_LEASE_MS; sed("B", 0x80); flush(); s0 = sent; display_tick(t); display_tick(t + 100); ck(sent == s0, "lease over");
@@ -104,6 +126,7 @@ int main(int argc, char **argv)
             m_[sizeof m_ - 2] = (uint8_t)(-s_ & 127); display_midi(m_, sizeof m_); } while (0)
         const uint8_t *S = display_parts();
         display_reset(PSEL_KIND_MK2); display_cmd(2, t);
+        memset(parts, 0, sizeof parts);        // the page starts a new copy with a new persona
         for (int i = 0; i < 6; i++) display_tick(t += 100);
         ck(!memcmp(parts, S, DISPLAY_PARTS) && S[2] == 100 && S[3] == 64 && S[4] == 40 && S[6] == 0x40 && S[75] == (0x80 | 64) && S[127] == 15, "parts: defaults");
         P(0xB2, 0, 8); ck(S[17] == 0, "parts: the bank waits"); P(0xC2, 5); P(0xB2, 7, 64); P(0xB2, 10, 20); P(0xB2, 91, 11); P(0xB2, 93, 12); P(0x92, 60, 100);

@@ -6,14 +6,16 @@
 #include <string.h>
 #include "display.h"
 #include "persona_select.h"
+#include "synth_ctl.h"
 #include "rl_hal.h"
 
 enum { LCD_NONE, LCD_HD44780, LCD_SED1200, LCD_MIDI };
 
 static uint8_t  st[DISPLAY_BYTES];
 static uint32_t dirty;                   // one bit per block of 7
-static uint8_t  pt[DISPLAY_PARTS];       // the SC-55's parts
+static uint8_t  pt[DISPLAY_PARTS];       // the SC-55's parts, the GS2K's voices
 static uint32_t pt_dirty;
+static uint16_t voice_of[16];            // GS2K: bank << 8 | program its name was looked up for
 static int      kind = -1, lcd;
 static uint8_t  addr, cg_addr;           // display RAM / character generator address
 static uint8_t  to_cg, two_lines, back;  // HD44780: data goes to CG RAM; both: two lines, step back
@@ -32,6 +34,11 @@ static void put(int i, uint8_t v)
     if (st[i] == v) return;              // the SC-55 redraws everything all the time
     st[i] = v;
     dirty |= 1u << (i / 7);
+}
+
+static uint32_t pt_all(void)             // every block of it this persona sends
+{
+    return lcd == LCD_HD44780 ? (1u << 19) - 1 : kind == PSEL_KIND_GS2K ? (1u << (DISPLAY_PARTS / 7)) - 1 : 0;
 }
 
 static void ptput(int i, uint8_t v)
@@ -69,7 +76,8 @@ void display_reset(int k)
         : (k == PSEL_KIND_MT32 || k == PSEL_KIND_CM32L)  ? LCD_SED1200
         : (k == PSEL_KIND_GS2K || k == PSEL_KIND_BB_BTS || k == PSEL_KIND_OPL3) ? LCD_MIDI : LCD_NONE;
     memset(st, 0, sizeof st);
-    memset(pt, 0, sizeof pt); pt_dirty = (1u << (DISPLAY_PARTS / 7)) - 1;
+    memset(pt, 0, sizeof pt); pt_dirty = pt_all();
+    memset(voice_of, 0xFF, sizeof voice_of);
     if (lcd == LCD_HD44780) parts_defaults();
     if (lcd == LCD_MIDI) midi_defaults(); else memset(st, ' ', DISPLAY_CG);
     struck = 0;
@@ -291,9 +299,24 @@ void display_midi(const uint8_t *b, uint16_t n)
 void display_cmd(uint8_t n, uint32_t now_ms)
 {
     if (n > 2) return;
-    if (n == 2 || !streaming) { dirty = (1u << DISPLAY_BLOCKS) - 1; pt_dirty = (1u << (DISPLAY_PARTS / 7)) - 1; }
+    if (n == 2 || !streaming) { dirty = (1u << DISPLAY_BLOCKS) - 1; pt_dirty = pt_all(); }
     streaming = n != 0;
     lease_ms = now_ms;
+}
+
+// the GS2K's voices, looked up when bank or program changed
+static void voices_update(void)
+{
+    for (int c = 0; c < 16; c++) {
+        uint16_t key = (uint16_t)(st[8 * c + 1] << 8 | st[8 * c]);
+        if (key == voice_of[c]) continue;
+        char name[10];
+        int b = synth_ctl_voice(key >> 8, key & 0xFF, name);
+        if (b < 0) { memset(name, 0, sizeof name); b = 0; }  // and again with the next tick
+        else voice_of[c] = key;
+        ptput(11 * c, (uint8_t)b);
+        for (int i = 0; i < 10; i++) ptput(11 * c + 1 + i, (uint8_t)name[i]);
+    }
 }
 
 // The next run of changed blocks, up to 5 of them: 48 bytes, so two messages fit
@@ -322,11 +345,11 @@ void display_tick(uint32_t now_ms)
 {
     if (!streaming) return;
     if (now_ms - lease_ms >= DISPLAY_LEASE_MS) { streaming = 0; return; }
-    int parts = lcd == LCD_HD44780 && pt_dirty;
-    if (lcd == LCD_NONE || (!dirty && !parts) || now_ms - tick_ms < DISPLAY_TICK_MS) return;
+    if (lcd == LCD_NONE || now_ms - tick_ms < DISPLAY_TICK_MS) return;
     tick_ms = now_ms;
+    if (kind == PSEL_KIND_GS2K) voices_update();
     // the parts first, one message a tick: the panel of an SC-55 always has more to say
-    if (parts && !send_run(0x0F, pt, &pt_dirty)) return;
+    if (pt_dirty && !send_run(0x0F, pt, &pt_dirty)) return;
     while (dirty) if (!send_run(0x0D, st, &dirty)) return;  // no room: the rest with the next tick
     struck = 0;
 }

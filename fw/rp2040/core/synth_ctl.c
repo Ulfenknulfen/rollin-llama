@@ -287,19 +287,27 @@ static const uint8_t *bank_row(uint32_t row)
     for (uint32_t r = 0; r < nrows; r++) if (rd32(banks + r * 516) == row) return banks + r * 516 + 4;
     return 0;
 }
-static const uint8_t *melodic_voice(int c)      // voice record in voices.bin, or NULL
+static const uint8_t *voice_of(int msb, int prog)   // voice record in voices.bin, or NULL
 {
-    uint32_t row = ch[c].msb == 0 ? 0 : (ch[c].msb == 127 ? 75 : lsbrow[ch[c].msb]);
+    uint32_t row = msb == 0 ? 0 : (msb == 127 ? 75 : lsbrow[msb]);
     for (int pass = 0; pass < 2; pass++, row = 0) {
         const uint8_t *r = bank_row(row);
         if (!r) continue;
-        uint32_t off = rd32(r + 4 * ch[c].prog);
+        uint32_t off = rd32(r + 4 * prog);
         if (off == 0xffffffffu) continue;
         const uint8_t *v = voices + off;
         if (memcmp(v + 2, "Silence", 7) == 0) continue;
         return v;
     }
     return 0;
+}
+static const uint8_t *melodic_voice(int c) { return voice_of(ch[c].msb, ch[c].prog); }
+int synth_ctl_voice(int msb, int prog, char name[10])
+{
+    const uint8_t *v = voices ? voice_of(msb, prog) : 0;
+    if (!v) return -1;
+    memcpy(name, v + 2, 10);
+    return v == voice_of(0, prog) ? 0 : msb;
 }
 static const uint8_t *drum_record(int c, int note)
 {

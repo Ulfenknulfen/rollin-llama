@@ -14,15 +14,17 @@ export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32'
 export class DisplayState {
   constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.peak = Array(16).fill(0);
     this.time = 0; this.hit = null; this.sel = 0; this.alt = false;     // alt: Beep mode, DMXOPL
+    this.voices = null;                                                 // GS2K: bank and ROM name of each channel's voice (SysEx 0F)
     this.parts = null; this.part = -1; }   // SC-55: its parts (SysEx 0F), the one picked, -1 = the panel as it is
-  // SysEx 0F: the parts of an SC-55
+  // SysEx 0F: the parts of an SC-55, the voices of the GS2K
   feedParts(d) {
     if (d.length < 16 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C ||
-        d[4] !== 0x0F || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8 || displayType(d[5]) !== 'sc55') return false;
-    if (d[5] !== this.partsKind) { this.partsKind = d[5]; this.parts = null; this.partsBuf = new Uint8Array(133); }
+        d[4] !== 0x0F || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8 || (displayType(d[5]) !== 'sc55' && d[5] !== 4)) return false;
+    const size = d[5] === 4 ? 182 : 133;
+    if (d[5] !== this.partsKind) { this.partsKind = d[5]; this.parts = this.voices = null; this.partsBuf = new Uint8Array(size); }
     for (let i = 7, o = d[6] * 7; i < d.length - 1; i += 8, o += 7)
-      for (let j = 0; j < 7 && o + j < 133; j++) this.partsBuf[o + j] = d[i + 1 + j] | ((d[i] >> j & 1) << 7);
-    if (d[6] * 7 + (d.length - 8) / 8 * 7 >= 133) this.parts = this.partsBuf;     // shown once all are there
+      for (let j = 0; j < 7 && o + j < size; j++) this.partsBuf[o + j] = d[i + 1 + j] | ((d[i] >> j & 1) << 7);
+    if (d[6] * 7 + (d.length - 8) / 8 * 7 >= size) this[d[5] === 4 ? 'voices' : 'parts'] = this.partsBuf;     // shown once all are there
     return true;
   }
   // One SysEx message. True when it was a display message.
@@ -49,8 +51,9 @@ export class DisplayState {
   channel(c) {
     const [program, bank, volume, pan, reverb, chorus, , notes] = this.mem.subarray(8 * c, 8 * c + 8);
     const drums = pan > 127, kit = this.kind === 4 && KITS[program];
-    return { program, bank, volume, pan: (pan & 127) - 64, reverb, chorus, notes, drums,
-             name: drums ? (kit ? kit + ' Kit' : 'Drums') : GM[program & 127] };
+    const v = this.kind === 4 && !drums && this.voices?.subarray(11 * c, 11 * c + 11), rom = v && v[1] ? String.fromCharCode(...v.subarray(1)).trim() : '';
+    return { program, bank: rom ? v[0] : bank, volume, pan: (pan & 127) - 64, reverb, chorus, notes, drums,
+             name: rom ? rom : drums ? (kit ? kit + ' Kit' : 'Drums') : GM[program & 127] };
   }
   // what the SC-55's fields say for part p (0..15); null = the board sends no parts
   partFields(p) {

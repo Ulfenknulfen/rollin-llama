@@ -216,7 +216,9 @@ firmware; for them the page makes a display from the MIDI messages, with the
 levels of the 16 channels. The GS2K's is modelled on the MU2000's, the other two
 are dot-matrix displays of our own. A click on a channel shows its instrument,
 volume and pan, and bank, reverb and chorus send (GS2K) or the number of notes
-held (the others). The board sends it only while the page is open.
+held (the others). The GS2K's instrument names come from your
+MU2000 ROMs, and its bank is the one that plays: 0 when there is no such
+variation. The board sends the display only while the page is open.
 On Windows only one program at a time can usually open the board's USB-MIDI
 port, so play from the sound card, the MIDI jack or another computer while you
 watch.
