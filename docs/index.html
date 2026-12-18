@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rollin' Llama Web Flasher</title>
+<title>Web Llamero – Rollin' Llama</title>
 <style>
   :root {
     --bg: #14161a; --panel: #1d2026; --text: #e8e6e0; --dim: #9a978f;
@@ -35,7 +35,7 @@
   :root.i18n-wait main { visibility: hidden; }
   header .hero { display: inline-flex; flex-direction: column; align-items: center; }
   header h1 { margin: 0; }
-  header img { width: min(440px, 82vw); height: auto; display: block; }
+  header img { width: min(520px, 81vw); height: auto; display: block; }
   header .subtitle {
     display: flex; align-items: center; gap: .9rem; width: 100%;
     margin-top: .9rem; color: var(--accent);
@@ -265,8 +265,8 @@
 <main>
   <header>
     <div class="hero">
-      <h1><img id="logo" src="logo.svg" alt="Rollin' Llama"></h1>
-      <div class="subtitle"><span>Web Flasher</span></div>
+      <h1><img id="logo" src="llamero.svg" alt="Rollin' Llama"></h1>
+      <div class="subtitle"><span>Web Llamero</span></div>
       <div class="version" title="Firmware &amp; ROM flasher" data-i18n-title>Version 2.1</div>
     </div>
     <div class="switches">
@@ -510,7 +510,7 @@
     const logo = document.getElementById('logo');
     function apply(t) {
       document.documentElement.dataset.theme = t;
-      logo.src = t === 'light' ? 'logo-black.svg' : 'logo.svg';
+      logo.src = t === 'light' ? 'llamero-black.svg' : 'llamero.svg';
       btns.forEach(b => b.classList.toggle('active', b.dataset.setTheme === t));
     }
     apply(document.documentElement.dataset.theme);

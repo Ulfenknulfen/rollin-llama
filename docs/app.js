@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Eivind Bøhler
-// Rollin' Llama web flasher — connection state machine.
+// Web Llamero, the Rollin' Llama web flasher — connection state machine.
 //
 // Normal mode: the board is a USB-MIDI device ("Rollin' Llama"). The live-mode
 // operations are the BOOTSEL doorbell SysEx (F0 7D 52 4C 02 F7), persona

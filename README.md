@@ -28,7 +28,7 @@
 > and an offline flasher for Windows. The branch `display` holds the beta
 > **1.2.1B1**, with the synths' displays and own OPL3 instrument sets in the
 > flasher; the release candidate 1.2.0_RC1 is in `main`. Use the flasher that comes with it
-> ([`RollinLlamaFlasher.exe`](#windows-offline-flasher) or this repo's
+> ([`WebLlamero.exe`](#windows-offline-flasher) or this repo's
 > `docs/`): the online flasher of the original project does not know this
 > firmware's flash layout and settings.
 
@@ -95,9 +95,9 @@ MIDI message.
 
 ## Getting started
 
-Use the web flasher (Chrome, Edge or another Chromium-based browser required:
+Use Web Llamero, the web flasher (Chrome, Edge or another Chromium-based browser required:
 it talks to the board over WebMIDI and WebUSB). On Windows, start
-[`RollinLlamaFlasher.exe`](#windows-offline-flasher) from the release. On
+[`WebLlamero.exe`](#windows-offline-flasher) from the release. On
 macOS and Linux, serve this repo's `docs/` folder and open
 `http://localhost:8000/`:
 
@@ -155,7 +155,7 @@ uploads and settings go through PICOBOOT.
 
 ### Windows: offline flasher
 
-Each release carries `RollinLlamaFlasher.exe`: the web flasher as a single
+Each release carries `WebLlamero.exe`: the web flasher as a single
 Windows program (64-bit), which works without an internet connection. Start
 it and it serves the flasher on `http://localhost:8000/` (reachable only from
 your own PC; the next free port is used if 8000 is taken) and opens it in
@@ -166,8 +166,8 @@ running flasher.
 
 You still need the firmware `.uf2` from the Releases page, and the driver
 setup above still applies. The EXE is not code-signed, so Windows SmartScreen
-may warn the first time: *More info → Run anyway*. Its source is in the
-[`windows-launcher`](../../tree/windows-launcher/windows) branch.
+may warn the first time: *More info → Run anyway*. Its source is in
+[`windows/`](windows).
 
 ## Using the board
 
@@ -347,7 +347,7 @@ and the OPL3's DMXOPL bank, and neither holds ROM data.
   takes a few minutes to flash.
 
 The release also holds the [offline flasher](#windows-offline-flasher)
-`RollinLlamaFlasher.exe`, [`ROLLIN.COM`](#dos-utility-rollincom) and the
+`WebLlamero.exe`, [`ROLLIN.COM`](#dos-utility-rollincom) and the
 licenses of the BeepBlaster firmware, DMXOPL and S-MU2000. Flash the firmware
 with the flasher of the same release: an older one may not know its settings
 and would overwrite your synth defaults when it saves. Going back to an older
@@ -386,7 +386,8 @@ The board design is not in this repository.
 | `build/`, `board/` | The Vivado build scripts and the pin and timing constraints. |
 | `tools/` | The table generators, the ROM staging, the flash image builder and the GS2K pack builder. |
 | `design/` | Design notes on the analog output stage and the PSRAM. |
-| `docs/` | The web flasher, a static page. |
+| `docs/` | Web Llamero, the web flasher, a static page. |
+| `windows/` | The source of `WebLlamero.exe`, the offline flasher. |
 | `dos/` | `ROLLIN.COM` and its source. |
 | `Midi-Modes/` | MIDI files that switch the persona from any MIDI player. |
 | `ext/` | The mt32-hdl and sc55-hdl submodules. |
