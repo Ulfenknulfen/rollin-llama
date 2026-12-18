@@ -7,6 +7,7 @@
 // together and draws it on a canvas.
 export const DISPLAY_SYX = n => [0xF0, 0x7D, 0x52, 0x4C, 0x0C, n, 0xF7];   // 2 = everything, 1 = go on, 0 = stop
 export const DISPLAY_BYTES = 147;
+export const TEXT_MS = 5000;             // how long a text message stays at least
 const CG = 80, ON = 144;
 // persona kinds (persona_select.h PSEL_KIND_*)
 export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi' })[kind] ?? null;
@@ -15,17 +16,39 @@ export class DisplayState {
   constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.peak = Array(16).fill(0);
     this.time = 0; this.hit = null; this.sel = 0; this.alt = false;     // alt: Beep mode, DMXOPL
     this.voices = null;                                                 // GS2K: bank and ROM name of each channel's voice (SysEx 0F)
+    this.clean = true; this.note = null; this.noteSeen = -1;            // MT-32: see cleanText
     this.parts = null; this.part = -1; }   // SC-55: its parts (SysEx 0F), the one picked, -1 = the panel as it is
   // SysEx 0F: the parts of an SC-55, the voices of the GS2K
   feedParts(d) {
     if (d.length < 16 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C ||
-        d[4] !== 0x0F || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8 || (displayType(d[5]) !== 'sc55' && d[5] !== 4)) return false;
+        d[4] !== 0x0F || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8 || !['sc55', 'mt32'].includes(displayType(d[5])) && d[5] !== 4) return false;
+    if (displayType(d[5]) === 'mt32') return this.feedText(d);
     const size = d[5] === 4 ? 182 : 133;
     if (d[5] !== this.partsKind) { this.partsKind = d[5]; this.parts = this.voices = null; this.partsBuf = new Uint8Array(size); }
     for (let i = 7, o = d[6] * 7; i < d.length - 1; i += 8, o += 7)
       for (let j = 0; j < 7 && o + j < size; j++) this.partsBuf[o + j] = d[i + 1 + j] | ((d[i] >> j & 1) << 7);
     if (d[6] * 7 + (d.length - 8) / 8 * 7 >= size) this[d[5] === 4 ? 'voices' : 'parts'] = this.partsBuf;     // shown once all are there
     return true;
+  }
+  // SysEx 0F of the MT-32 and CM-32L: the last text message, whole. The one the
+  // board still has from before the page asked is not news.
+  feedText(d) {
+    if (d[6] !== 0 || d.length < 40) return true;
+    const b = [];
+    for (let i = 7; i < 39; i += 8) b.push(...d.slice(i + 1, i + 8));
+    const news = this.noteKind === d[5] && this.noteSeen >= 0 && b[0] !== this.noteSeen;
+    this.noteKind = d[5]; this.noteSeen = b[0];
+    if (news) this.note = b[1] ? { text: String.fromCharCode(...b.slice(2, 22)), until: Date.now() + TEXT_MS } : null;
+    else if (!b[0]) this.note = null;                // the synth started again
+    return true;
+  }
+  // The text to show instead of the panel's own, or null: for TEXT_MS whatever
+  // the synth makes of it, then as long as the panel still shows it, without the
+  // characters the CM-32L's ROM leaves behind a short one.
+  cleanText(now = Date.now()) {
+    if (!this.clean || !this.note || this.type !== 'mt32' || this.kind !== this.noteKind) return null;
+    const { text, until } = this.note;
+    return now < until || this.text(0, 20).startsWith(text.trimEnd()) ? text : null;
   }
   // One SysEx message. True when it was a display message.
   feed(d) {
@@ -168,7 +191,7 @@ export function drawDisplay(canvas, s) {
     g.fillStyle = lit ? L.lit : L.unlit;
     g.fillRect(x * k, y * k, w * k - gap, h * k - gap);
   };
-  const mine = type === 'sc55' ? s.partFields(s.part) : null;
+  const mine = type === 'sc55' ? s.partFields(s.part) : null, clean = s.cleanText();
   L.fields.forEach(([x, y, at, n, label], f) => {
     if (mine && f === 1) label = `${mine.drums ? 'DRUM SET' : 'INSTRUMENT'} ${String(mine.program + 1).padStart(3, '0')}${mine.bank && !mine.drums ? `   BANK ${mine.bank}` : ''}`;
     if (label) {
@@ -176,7 +199,7 @@ export function drawDisplay(canvas, s) {
       g.fillText(label, x * k, (y - 1.6) * k);
     }
     for (let c = 0; c < n; c++) {
-      const rows = mine ? fontRows(mine.text[f].charCodeAt(c) || 32) : s.glyph(at + c);
+      const rows = mine ? fontRows(mine.text[f].charCodeAt(c) || 32) : clean ? fontRows(clean.charCodeAt(at + c)) : s.glyph(at + c);
       for (let r = 0; r < (type === 'mt32' ? 8 : 7); r++)
         for (let b = 0; b < 5; b++) if (r < 7 || rows[r] & (16 >> b)) dot(x + c * 6 + b, y + r, s.on && rows[r] & (16 >> b));
     }

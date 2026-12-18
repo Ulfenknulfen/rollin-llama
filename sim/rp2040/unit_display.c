@@ -95,6 +95,27 @@ int main(int argc, char **argv)
         ck(!memcmp(parts, V, DISPLAY_PARTS), "voices sent");
     }
 
+    // ---- the MT-32's text messages as received
+    {
+        const uint8_t *N = display_parts();
+        #define TX(x, y, s_) do { uint8_t m_[60] = { 0xF0, 0x41, 0x10, 0x16, 0x12, 0x20, x, y }; int l_ = (int)sizeof(s_) - 1, q_ = 0; memcpy(m_ + 8, s_, l_); \
+            for (int i_ = 5; i_ < 8 + l_; i_++) { q_ += m_[i_]; } \
+            m_[8 + l_] = (uint8_t)(-q_ & 127); m_[9 + l_] = 0xF7; display_midi(m_, (uint16_t)(10 + l_)); display_tick(t += 100); } while (0)
+        for (int k = 0; k < 2; k++) {
+            memset(parts, 0, sizeof parts);
+            display_reset(k ? PSEL_KIND_CM32L : PSEL_KIND_MT32); display_cmd(2, t); display_tick(t += 100); ck(N[0] == 0 && N[1] == 0, "text: none yet");
+            TX(0, 0, "  King's Quest 5\0\0\0\0"); ck(N[0] == 1 && N[1] == 1 && !memcmp(N + 2, "  King's Quest 5    ", 20) && !memcmp(parts, N, 28), "text: zeros are blanks");
+            TX(0, 0, "** Quest Studios **"); ck(N[0] == 2 && !memcmp(N + 2, "** Quest Studios ** ", 20) && !memcmp(parts, N, 28), "text: a short one");
+            TX(0, 3, "Queen"); ck(N[0] == 3 && !memcmp(N + 2, k ? "** Queen Studios ** " : "Queen               ", 20), "text: an address");
+            TX(0, 0, "                    "); ck(N[0] == 4 && N[1] == 0, "text: cleared");
+            TX(0, 0, "1234567890123456789012345"); ck(N[0] == 5 && !memcmp(N + 2, "12345678901234567890", 20) && N[22] == 0, "text: too long");
+            TX(1, 0, "\0"); ck(N[0] == 6 && N[1] == 0, "text: Display Reset");
+            display_midi((const uint8_t[]){ 0xF0, 0x41, 0x10, 0x16, 0x12, 0x20, 0, 0, 'A', 0, 0xF7 }, 11); ck(N[0] == 6, "text: wrong checksum");
+            display_midi((const uint8_t[]){ 0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0, 0, 'A', 0x2F, 0xF7 }, 11); display_midi((const uint8_t[]){ 0xC1, 5 }, 2); ck(N[0] == 6, "text: something else");
+            TX(0, 0, "Last one"); ck(!memcmp(parts, N, 28), "text sent");
+        }
+    }
+
     // ---- the lease
     display_cmd(1, t); sed("A", 0x80); flush(); display_tick(t + DISPLAY_LEASE_MS - 1); ck(same(), "lease runs");
     t += DISPLAY_LEASE_MS; sed("B", 0x80); flush(); s0 = sent; display_tick(t); display_tick(t + 100); ck(sent == s0, "lease over");

@@ -207,7 +207,10 @@ them, `rollin-llama-full.uf2` erases them.
 While the MT-32, CM-32L or an SC-55 runs, the web flasher shows what the synth
 writes to its front-panel display, live over USB-MIDI: the MT-32's 20
 characters (also the messages some games send to it) and the SC-55's
-parameters and level meter. The SC-55's panel shows one part at a time and the
+parameters and level meter. With "Show text messages cleanly" (on by default) a
+text for the MT-32 or CM-32L stays for at least 5 seconds and has no old
+characters behind it: an MT-32 with ROM 1.07 drops a text at the next instrument
+change, and a CM-32L does not clear behind a short one. The SC-55's panel shows one part at a time and the
 board has no buttons to change it, so a click on a part in the level meter shows
 that part's instrument, bank, level, pan, sends, key shift and MIDI channel,
 followed from the MIDI messages; a second click brings the original panel back.

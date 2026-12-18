@@ -582,6 +582,15 @@ $('lcd').addEventListener('keydown', e => {
   }
   if (step && lcd.type === 'midi') { e.preventDefault(); lcdSelect(lcd.sel + step & 15); }
 });
+// MT-32, CM-32L: text messages shown whole and for a while, or just as the synth does
+try { lcd.clean = localStorage.getItem('lcd-clean') !== '0'; } catch { /* private window */ }
+$('lcd-clean').checked = lcd.clean;
+$('lcd-clean').addEventListener('change', () => {
+  lcd.clean = $('lcd-clean').checked;
+  try { localStorage.setItem('lcd-clean', lcd.clean ? '1' : '0'); } catch { /* private window */ }
+  onLcd();
+});
+let lcdNoteTimer = 0;
 function onLcd() {
   if (!lcdDrawn) lcdDrawn = requestAnimationFrame(now => {
     lcdDrawn = 0;
@@ -589,6 +598,9 @@ function onLcd() {
     if (!type || !lcdTimer) return;
     $('display').classList.remove('hidden');
     $('display-panel').classList.toggle('hidden', type === 'midi');
+    $('lcd-clean-opt').classList.toggle('hidden', type !== 'mt32');
+    clearTimeout(lcdNoteTimer);
+    if (type === 'mt32' && lcd.note && lcd.note.until > Date.now()) lcdNoteTimer = setTimeout(onLcd, lcd.note.until - Date.now() + 20);
     $('display-midi').classList.toggle('hidden', type !== 'midi' || lcd.kind === 4);
     $('display-gs2k').classList.toggle('hidden', lcd.kind !== 4);
     $('lcd').className = type;
@@ -602,7 +614,7 @@ function onLcd() {
     if (type === 'midi') { $('lcd').setAttribute('aria-label', `${tr('MIDI channel')} ${lcd.sel + 1}: ${lcd.channel(lcd.sel).name}`); return; }
     const own = type === 'sc55' && lcd.partFields(lcd.part);
     if (own) { $('lcd').setAttribute('aria-label', `${tr('Part')} ${lcd.part + 1}: ${own.name}`); return; }
-    $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.text(0, 20) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
+    $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.cleanText() ?? lcd.text(0, 20) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
   });
 }
 

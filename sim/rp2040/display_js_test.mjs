@@ -79,4 +79,24 @@ for (const l of lines) {
   for (const c of [1, 2]) { const ch = vs.channel(c); voices.add(`${c} ${ch.program} ${ch.bank} ${ch.name}`); }
 }
 for (const x of ['1 0 0 Acoustic Grand Piano', '1 0 0 C000', '1 4 8 V004', '1 5 0 C005', '2 4 8 V004']) assert(voices.has(x), x + " / " + [...voices].join(", "));
+// the MT-32's texts: shown whole for a while, then while the panel still has them
+for (const kind of [1, 2]) {
+  const n = new DisplayState(), shown = new Set(), now = Date.now();
+  n.kind = kind; n.mem.set([...'1 2 3 4 5 R |vol:100'].map(c => c.charCodeAt(0)));
+  for (const l of lines) {
+    const d = Uint8Array.from(l.match(/../g), x => parseInt(x, 16));
+    if (d[4] === 0x0F && d[5] === kind) { assert(n.feedParts(d)); shown.add(n.cleanText()); }
+    if (n.cleanText()?.startsWith('Last')) break;      // later tests start the persona again
+  }
+  for (const x of [null, "  King's Quest 5    ", '** Quest Studios ** ', 'Last one            ']) assert(shown.has(x), `${kind}: ${x} / ${[...shown]}`);
+  assert.equal(n.cleanText(now + 4900), 'Last one            ');
+  assert.equal(n.cleanText(now + 20000), null);
+  n.mem.set([...'Last one5 R |vol:100'].map(c => c.charCodeAt(0)));
+  assert.equal(n.cleanText(now + 20000), 'Last one            ');
+  n.clean = false; assert.equal(n.cleanText(now), null);
+}
+{ // what the board still has when the page opens is not shown again
+  const n = new DisplayState(), l = lines.filter(l => l.startsWith('f07d524c0f01')).at(-1);
+  n.kind = 1; n.feedParts(Uint8Array.from(l.match(/../g), x => parseInt(x, 16))); assert.equal(n.cleanText(), null);
+}
 console.log(`display_js_test: ${lines.length} messages, ALL PASS`);

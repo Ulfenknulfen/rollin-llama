@@ -85,10 +85,10 @@
   #firmware .facts { display: grid; grid-template-columns: max-content 1fr; column-gap: .6rem; row-gap: .15rem; }
   #settings .opt { display: block; margin: .35rem 0; }
   #persona .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
-  #persona .opt { margin: .6rem 0 0; display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: baseline; }
-  #persona .opt input { margin: 0; grid-row: 1 / span 2; align-self: start; position: relative; top: .15rem; }
-  #persona .opt .sub { grid-column: 2; margin: .15rem 0 0; }
-  #persona .opt.hidden { display: none; }   /* the id rule above outranks .hidden */
+  #persona .opt, #display .opt { margin: .6rem 0 0; display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: baseline; }
+  #persona .opt input, #display .opt input { margin: 0; grid-row: 1 / span 2; align-self: start; position: relative; top: .15rem; }
+  #persona .opt .sub, #display .opt .sub { grid-column: 2; margin: .15rem 0 0; }
+  #persona .opt.hidden, #display .opt.hidden { display: none; }   /* the id rule above outranks .hidden */
   #persona .opt-sel { margin: .8rem 0 0; display: grid; grid-template-columns: auto minmax(0, 20rem); gap: .3rem .8rem; align-items: center; }
   #persona .opt-sel.hidden { display: none; }
   #persona .opt-sel .sub { grid-column: 1 / -1; }
@@ -341,6 +341,11 @@
       board receives. Click a channel for its instrument and settings.
     </p>
     <canvas id="lcd" role="img"></canvas>
+    <label class="opt hidden" id="lcd-clean-opt"><input type="checkbox" id="lcd-clean" checked>
+      <span data-i18n>Show text messages cleanly</span>
+      <span class="tag sub" data-i18n>Every text a game or MIDI file sends stays for at least
+      5 seconds, with no old characters behind it, even if the synth overwrites or
+      ignores it. Off: exactly what the synth shows.</span></label>
   </section>
 
   <section id="synth" class="hidden">

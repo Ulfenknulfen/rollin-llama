@@ -51,7 +51,13 @@
 //                             melodic voice of each channel, 11 bytes from
 //                             [11 * ch]: the bank it is from (0 when the one asked
 //                             for has no such tone), then its name in the ROM, 10
-//                             characters; all 0 = unknown.
+//                             characters; all 0 = unknown. From the MT-32 and
+//                             CM-32L the last text message (DT1 to 20 00 xx) as
+//                             received, 22 bytes in one message: a count that
+//                             goes up by one per text (1..127), 1 = a text or 0 =
+//                             the display was cleared, 20 characters. The synth
+//                             may drop or overwrite a text, or leave old
+//                             characters behind it.
 // <kind> is the persona kind (PSEL_KIND_*).
 // =============================================================================
 #ifndef DISPLAY_H
@@ -72,5 +78,5 @@ void display_midi(const uint8_t *b, uint16_t n);   // one message for the person
 void display_cmd(uint8_t n, uint32_t now_ms);   // SysEx 0C
 void display_tick(uint32_t now_ms);      // main loop: send what changed
 const uint8_t *display_state(void);      // DISPLAY_BYTES
-const uint8_t *display_parts(void);      // DISPLAY_PARTS (SC-55, GS2K)
+const uint8_t *display_parts(void);      // DISPLAY_PARTS (SC-55, GS2K, MT-32)
 #endif

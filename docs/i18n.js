@@ -37,6 +37,9 @@ export const DE = {
   'Click a part in the level meter for its instrument and settings, again for the original panel. These values come from the MIDI messages the board receives, with the General MIDI names.':
     'Ein Klick auf einen Part in der Pegelanzeige zeigt sein Instrument und seine Einstellungen, ein zweiter wieder die originale Anzeige. Diese Werte stammen aus den MIDI-Nachrichten, die das Board empfängt, mit den Namen von General MIDI.',
   'Part': 'Part',
+  'Show text messages cleanly': 'Texte sauber anzeigen',
+  'Every text a game or MIDI file sends stays for at least 5 seconds, with no old characters behind it, even if the synth overwrites or ignores it. Off: exactly what the synth shows.':
+    'Jeder Text, den ein Spiel oder eine MIDI-Datei schickt, bleibt mindestens 5 Sekunden stehen, ohne alte Zeichen dahinter, auch wenn der Synth ihn überschreibt oder ignoriert. Aus: genau das, was der Synth zeigt.',
   'MIDI channel': 'MIDI-Kanal',
   'BeepBlaster: Beep mode': 'BeepBlaster: Beep-Modus',
   'The board\'s mode jumper: off = Beeptable mode (BTS), on = BeepBlaster mode. The BeepBlaster starts in BTS mode unless its start mode under "Synth defaults" is Beep. A long press (1 s) on the board\'s button switches it too.':

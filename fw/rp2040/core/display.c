@@ -13,7 +13,7 @@ enum { LCD_NONE, LCD_HD44780, LCD_SED1200, LCD_MIDI };
 
 static uint8_t  st[DISPLAY_BYTES];
 static uint32_t dirty;                   // one bit per block of 7
-static uint8_t  pt[DISPLAY_PARTS];       // the SC-55's parts, the GS2K's voices
+static uint8_t  pt[DISPLAY_PARTS];       // the SC-55's parts, the GS2K's voices, the MT-32's text
 static uint32_t pt_dirty;
 static uint16_t voice_of[16];            // GS2K: bank << 8 | program its name was looked up for
 static int      kind = -1, lcd;
@@ -38,7 +38,7 @@ static void put(int i, uint8_t v)
 
 static uint32_t pt_all(void)             // every block of it this persona sends
 {
-    return lcd == LCD_HD44780 ? (1u << 19) - 1 : kind == PSEL_KIND_GS2K ? (1u << (DISPLAY_PARTS / 7)) - 1 : 0;
+    return lcd == LCD_HD44780 ? (1u << 19) - 1 : kind == PSEL_KIND_GS2K ? (1u << (DISPLAY_PARTS / 7)) - 1 : lcd == LCD_SED1200 ? 0x0F : 0;
 }
 
 static void ptput(int i, uint8_t v)
@@ -253,8 +253,32 @@ static void parts_midi(const uint8_t *b, uint16_t n)
     }
 }
 
+// ---- a text for the MT-32's display: F0 41 10 16 12 20 00 <at> <text> <sum> F7 ------
+static void mt32_text(const uint8_t *b, uint16_t n)
+{
+    if (n < 11 || b[0] != 0xF0 || b[1] != 0x41 || b[2] != 0x10 || b[3] != 0x16 || b[4] != 0x12 || b[5] != 0x20) return;
+    uint8_t sum = 0;
+    for (int i = 5; i < n - 1; i++) sum += b[i];
+    if (sum & 127) return;
+    uint8_t *t = pt + 2;
+    int at = 0;
+    if (kind == PSEL_KIND_CM32L) {       // it minds the whole address, the MT-32 only the first byte
+        at = b[7];
+        if (b[6] == 1 && at == 0) memset(t, ' ', 20);                  // Display Reset
+        else if (b[6] || at > 19) return;
+    }
+    if (at == 0) memset(t, ' ', 20);
+    if (b[6] != 1 || kind != PSEL_KIND_CM32L)
+        for (int i = 8; i < n - 2 && at < 20; i++, at++) t[at] = b[i] >= 0x20 && b[i] < 0x7F ? b[i] : ' ';
+    pt[0] = (uint8_t)(pt[0] % 127 + 1);
+    pt[1] = 0;
+    for (int i = 0; i < 20; i++) if (t[i] > ' ') pt[1] = 1;
+    pt_dirty = pt_all();                 // always whole
+}
+
 void display_midi(const uint8_t *b, uint16_t n)
 {
+    if (lcd == LCD_SED1200) { mt32_text(b, n); return; }
     if (lcd == LCD_HD44780) { parts_midi(b, n); return; }
     if (lcd != LCD_MIDI || n < 2) return;
     if (b[0] == 0xF0) { midi_sysex(b, n); return; }
