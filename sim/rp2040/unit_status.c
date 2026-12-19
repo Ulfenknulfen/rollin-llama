@@ -35,6 +35,12 @@ void hal_led_pattern_midi(int r, int g, int b, uint64_t bits, int nbits, int uni
     hal_led_pattern(r, g, b, bits, nbits, unit_ms);
     blinking = 3;
 }
+static int recolours; static uint8_t lvl; static uint8_t msg[16]; static int msgs, room = 1;
+void hal_led_recolour(int r, int g, int b) { led[0] = r; led[1] = g; led[2] = b; recolours++; }
+uint8_t hal_led_level(void) { return lvl; }
+int hal_midi_reply_try(const uint8_t *m, unsigned n) { if (!room) return 0; memcpy(msg, m, n); msgs++; return 1; }
+static int u_blink = -1, u_own; static uint8_t u_rgb[3]; static int u_kind;
+static int cfg(int kind, int *blink, uint8_t rgb[3]) { u_kind = kind; if (u_blink >= 0) *blink = u_blink; if (u_own) memcpy(rgb, u_rgb, 3); return u_own; }
 void hal_mute(int m) { muted = m; }
 void hal_uart_send(uint8_t b) { (void)b; }
 
@@ -113,6 +119,28 @@ int main(void)
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 60, 16, 40, STATUS_RUNNING);
 
+    // the user's LED settings: effect and colour on their own, live
+    status_set_led_cfg(cfg);
+    status_persona_running(STATUS_PERSONA_OPL3_DMX);
+    if (u_kind != STATUS_PERSONA_OPL3) { printf("FAIL led-kind\n"); failures++; }
+    u_blink = 0; status_led_refresh();
+    steady("own-effect-breathe", 24, 0, 60, STATUS_RUNNING);
+    u_own = 1; memset(u_rgb, 127, 3); recolours = 0; status_led_refresh();
+    steady("own-colour-white", 60, 16, 40, STATUS_RUNNING);
+    if (recolours != 1) { printf("FAIL recolour restarts the effect\n"); failures++; }
+    u_rgb[0] = 0; u_rgb[1] = 5; u_rgb[2] = 64; status_led_refresh();
+    steady("own-colour-dark-not-off", 0, 1, 10, STATUS_RUNNING);
+    // the report: nothing unasked, on change only, again after a full ring, stops by itself
+    now += 100; status_led_tick(now);
+    if (msgs) { printf("FAIL led report unasked\n"); failures++; }
+    lvl = 255; status_led_cmd(2, now); now += 20; status_led_tick(now); now += 20; status_led_tick(now);
+    { const uint8_t w[11] = { 0xF0, 0x7D, 'R', 'L', 0x10, 2, 127, 0, 5, 64, 0xF7 };
+      if (msgs != 1 || memcmp(msg, w, 11)) { printf("FAIL led report\n"); failures++; } }
+    lvl = 100; room = 0; now += 20; status_led_tick(now); room = 1; now += 20; status_led_tick(now);
+    if (msgs != 2 || msg[6] != 50) { printf("FAIL led report after a full ring\n"); failures++; }
+    now += 6000; lvl = 0; status_led_tick(now); now += 20; status_led_tick(now);
+    if (msgs != 2) { printf("FAIL led report past its lease\n"); failures++; }
+    u_blink = -1; u_own = 0;
     status_persona_running(STATUS_PERSONA_MT32);       // restore for the error leg
     t = frame(0); status_telemetry_frame(&t);          // baseline
     t = frame(3); status_telemetry_frame(&t);          // errors rose

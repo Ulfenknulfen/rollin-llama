@@ -28,7 +28,7 @@ for (const m of calls) keys.add(literal(m[1]));
 for (const m of app.matchAll(/<(\w+)\b[^>\n]*\sdata-i18n>([^<$]+)<\/\1>/g)) keys.add(norm(m[2]));
 // texts that reach tr() or translate() through a table
 const part = (from, to) => app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
-const params = part('const MT_PARAMS', '// firmware persona kinds') + part('const SYNTHS =', 'let synthSupported');
+const params = part('const LED_PARAMS', '// firmware persona kinds') + part('const SYNTHS =', 'let synthSupported');
 for (const m of params.matchAll(new RegExp(`\\b(?:h|label|hint): (${STR})`, 'g'))) keys.add(literal(m[1]));
 for (const m of params.matchAll(/options: \[([^\]]*)\]/g))
   for (const s of m[1].matchAll(new RegExp(STR, 'g'))) keys.add(literal(s[0]));

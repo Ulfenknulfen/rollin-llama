@@ -141,6 +141,11 @@ void     hal_led_pattern(int r, int g, int b, uint64_t bits, int nbits, int unit
 // ~1.5 s without one brings the pattern back. For persona colours only
 // (the BeepBlaster personas), never for an error pattern.
 void     hal_led_pattern_midi(int r, int g, int b, uint64_t bits, int nbits, int unit_ms);
+// The same effect in another colour, without starting it again.
+void     hal_led_recolour(int r, int g, int b);
+// Brightness now, 0..255 as the eye sees it, and at least the brightest since
+// the last call, so a short MIDI flash is not missed.
+uint8_t  hal_led_level(void);
 uint32_t hal_millis(void);
 int      hal_persona_sw(void);           // GP26 switch level (card only)
 

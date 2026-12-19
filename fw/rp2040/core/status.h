@@ -27,4 +27,17 @@ void status_fw_corrupt(void);        // red SOS; reflash the firmware
 void status_telemetry_frame(const telemetry_t *t);
 void status_poll(void);
 status_state_t status_state(void);
+// the user's LED settings of a persona (synthdef_led), and: they changed, show them now
+void status_set_led_cfg(int (*cfg)(int kind, int *blink, uint8_t rgb[3]));
+void status_led_refresh(void);
+// What the LED does, for a host (the web flasher draws it), USB-MIDI only:
+//   F0 7D 52 4C 10 <n> F7   host -> card: 2 = send now and on every change,
+//        1 = go on, 0 = stop; stops by itself after STATUS_LED_LEASE_MS
+//   F0 7D 52 4C 10 <src> <level> <r> <g> <b> F7   card -> host: 0 = red, a
+//        start or an error, 1 = the persona's own colour, 2 = the user's,
+//        r g b 0..127; level 0..127 as the eye sees it
+#define STATUS_LED_LEASE_MS 5000
+#define STATUS_LED_TICK_MS  20
+void status_led_cmd(uint8_t n, uint32_t now_ms);
+void status_led_tick(uint32_t now_ms);
 #endif

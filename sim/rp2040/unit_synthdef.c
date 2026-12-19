@@ -12,7 +12,7 @@
 // stubs
 static uint8_t out[4096]; static int out_n, units;
 void midi_merge_inject(int src, const uint8_t *b, uint16_t n) { (void)src; memcpy(out + out_n, b, n); out_n += n; units++; }
-static uint8_t reply[64]; static unsigned reply_n;
+static uint8_t reply[96]; static unsigned reply_n;
 static int hw_writes; static uint32_t hw_addr; static uint16_t hw_val;
 void bulk_write_halfword(uint32_t a, uint16_t v) { hw_writes++; hw_addr = a; hw_val = v; }
 void hal_midi_reply(const uint8_t *m, unsigned n) { reply_n = n; memcpy(reply, m, n); }
@@ -45,8 +45,8 @@ int main(void)
     synthdef_init(store);
     CHECK(synthdef_get(PSEL_KIND_MT32, 0) == 9 && !synthdef_dirty(), "init: the saved values, nothing unsaved");
     synthdef_set(PSEL_KIND_MT32, 0, -1);
-    CHECK(synthdef_count(PSEL_KIND_MT32) == 6 && synthdef_count(PSEL_KIND_MK2) == 21 && synthdef_count(PSEL_KIND_GS2K) == 20 && synthdef_count(PSEL_KIND_OPL3) == 2
-          && synthdef_count(PSEL_KIND_BB_BTS) == 1 && synthdef_count(6) == 0, "counts");
+    CHECK(synthdef_count(PSEL_KIND_MT32) == 10 && synthdef_count(PSEL_KIND_MK2) == 25 && synthdef_count(PSEL_KIND_GS2K) == 24 && synthdef_count(PSEL_KIND_OPL3) == 6
+          && synthdef_count(PSEL_KIND_BB_BTS) == 5 && synthdef_count(6) == 0, "counts");
 
     // nothing set: nothing sent
     synthdef_running(PSEL_KIND_SC55MK1); clear(); synthdef_apply(0);
@@ -128,13 +128,13 @@ int main(void)
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_GS2K, 7, 1, 10, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
     CHECK(units == 0 && synthdef_get(PSEL_KIND_GS2K, 7) == 10, "08 for a persona not running: stored only");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_MK2, 0xF7 }; synthdef_cmd(q, sizeof q); }
-    CHECK(reply_n == 9 + 42 && reply[4] == 0x09 && reply[5] == PSEL_KIND_MK2 && reply[6] == 1 && reply[7] == 21 && reply[50] == 0xF7, "09 reply frame, unsaved (%u)", reply_n);
+    CHECK(reply_n == 9 + 50 && reply[4] == 0x09 && reply[5] == PSEL_KIND_MK2 && reply[6] == 1 && reply[7] == 25 && reply[58] == 0xF7, "09 reply frame, unsaved (%u)", reply_n);
     CHECK(reply[8] == 1 && reply[9] == 74 && reply[10] == 0 && reply[8 + 2 * 19] == 1 && reply[9 + 2 * 19] == 30, "09 reply values");
     { uint8_t q[] = { 0xF0, 0x7D, 'R', 'L', 0x09, PSEL_KIND_OPL3, 0xF7 }; synthdef_cmd(q, sizeof q); }
-    CHECK(reply_n == 9 + 4 && reply[7] == 2, "09 for the OPL3: start mode and filter");
+    CHECK(reply_n == 9 + 12 && reply[7] == 6, "09 for the OPL3: start mode and filter");
     synthdef_running(PSEL_KIND_MK2);
     { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MK2, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
-    int any = 0; for (int i = 0; i < 21; i++) any |= synthdef_get(PSEL_KIND_MK2, i) >= 0;
+    int any = 0; for (int i = 0; i < 25; i++) any |= synthdef_get(PSEL_KIND_MK2, i) >= 0;
     CHECK(!any && units == 0, "0A: all original, nothing sent");
     CHECK(synthdef_get(PSEL_KIND_MT32, 1) == 1, "0A leaves the other personas alone");
 
@@ -171,8 +171,8 @@ int main(void)
         synthdef_running(PSEL_KIND_MT32); hw_val = 9;
         { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_MT32, 0xF7 }; synthdef_cmd(c, sizeof c);
           CHECK(hw_val == 0 && synthdef_get(PSEL_KIND_MT32, 5) == -1, "0A: the stage off at once"); }
-        CHECK(synthdef_set(PSEL_KIND_GS2K, 20, 1) == 0 && synthdef_set(PSEL_KIND_BB_BTS, 1, 1) == 0
-              && synthdef_set(PSEL_KIND_OPL3, 2, 1) == 0 && synthdef_set(6, 0, 1) == 0 && !synthdef_dirty(), "no stage on the others");
+        CHECK(synthdef_set(PSEL_KIND_GS2K, 24, 1) == 0 && synthdef_set(PSEL_KIND_BB_BTS, 5, 1) == 0
+              && synthdef_set(PSEL_KIND_OPL3, 6, 1) == 0 && synthdef_set(6, 0, 1) == 0 && !synthdef_dirty(), "no stage on the others");
         // SysEx 05 / 06: per family, the tap live only
         synthdef_stage_set(RL_AN_SC | RL_AN_TAP);
         CHECK(hw_val == 2 && synthdef_stage_get() == 6, "05: SC-55 + tap with the MT-32 running: tap alone");
@@ -180,6 +180,35 @@ int main(void)
         synthdef_stage_push(PSEL_KIND_MK2); CHECK(hw_val == 3, "mk2 boot: on + tap");
         synthdef_stage_push(PSEL_KIND_GS2K); CHECK(hw_val == 2, "GS2K: no stage");
         synthdef_stage_set(0);
+    }
+
+    // the LED: the last four parameters of every kind, each its own bytes, no MIDI
+    {
+        static const int kinds[7] = { 0, 1, 2, 3, 4, 5, 7 };
+        memset(store, SYNTHDEF_UNSET, sizeof store);
+        synthdef_init(store); clear(); hw_writes = 0;
+        for (int a = 0; a < 7; a++) {
+            int k = kinds[a], p = synthdef_count(k) - 4, bl = 7; uint8_t rgb[3] = { 0 };
+            synthdef_running(k);
+            CHECK(synthdef_led(k, &bl, rgb) == 0 && bl == 7, "LED %d: original", k);
+            for (int i = 1; i < 4; i++) {
+                uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)k, (uint8_t)(p + i), 1, (uint8_t)(10 * a + i), 0xF7 };
+                synthdef_cmd(c, sizeof c);
+                CHECK(synthdef_take_led() == (i == 3) && synthdef_led(k, &bl, rgb) == (i == 3), "LED %d: the colour with its last part", k);
+            }
+            synthdef_set(k, p, 9);
+        }
+        for (int a = 0; a < 7; a++) {
+            int bl = 7; uint8_t rgb[3];
+            CHECK(synthdef_led(kinds[a], &bl, rgb) == 1 && bl == 1 && rgb[0] == 10 * a + 1 && rgb[2] == 10 * a + 3, "LED %d: kept apart", kinds[a]);
+        }
+        for (int i = 0; i < SYNTHDEF_LED_OFS; i++) { uint8_t s0[] = { 0xF0, 0x7D, 'R', 'L', 0x0B, 0xF7 }; if (!i) synthdef_cmd(s0, 6); CHECK(store[i] == SYNTHDEF_UNSET, "LED: byte %d untouched", i); }
+        synthdef_apply(0);
+        CHECK(units == 0 && synthdef_led(6, 0, 0) == 0, "LED: no MIDI, none for kind 6");
+        synthdef_take_led();
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_MT32, 6, 1, 0, 0xF7 }; synthdef_cmd(c, sizeof c); CHECK(!synthdef_take_led(), "LED of a persona not running"); }
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_OPL3, 0xF7 }; int bl = 7; uint8_t rgb[3]; synthdef_cmd(c, sizeof c);
+          CHECK(synthdef_take_led() && !synthdef_led(PSEL_KIND_OPL3, &bl, rgb) && bl == 7, "0A: the LED original"); }
     }
 
     printf("unit_synthdef: %s\n", fails ? "FAIL" : "ALL PASS");

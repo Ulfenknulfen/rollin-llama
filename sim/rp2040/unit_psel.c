@@ -25,6 +25,7 @@ void bulk_write_halfword(uint32_t a, uint16_t h) { bulk_last_addr = a; bulk_last
 uint32_t hal_millis(void) { return 1234; }
 static uint8_t reply[64]; static unsigned reply_n; static int replies;
 void hal_midi_reply(const uint8_t *m, unsigned n) { reply_n = n > 64 ? 64 : n; memcpy(reply, m, reply_n); replies++; }
+void status_led_cmd(uint8_t n, uint32_t now) { (void)n; (void)now; }
 int hal_midi_reply_try(const uint8_t *m, unsigned n) { hal_midi_reply(m, n); return 1; }
 void midi_merge_inject(int src, const uint8_t *b, uint16_t n) { (void)src; (void)b; (void)n; }   // synthdef.c: unit_synthdef tests it
 

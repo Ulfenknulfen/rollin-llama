@@ -97,6 +97,11 @@ mk1, purple SC-55 mk2 and amber GS2K breathe slowly when idle. Yellow BB_BTS
 instead, at 65 % brightness. All of them light at full brightness with each
 MIDI message.
 
+Colour and idle effect (breathe or blink) can be set per persona in the web
+flasher, under [Synth defaults](#synth-defaults) → *LED*; the BeepBlaster's and
+the OPL3's own colour then holds in all their modes. The *MIDI LED* at the top
+of the page shows live what the LED on the board does.
+
 ## Getting started
 
 Use [Web Llamero](#web-llamero), the web flasher. It needs Chrome, Edge or

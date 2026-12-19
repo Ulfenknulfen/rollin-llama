@@ -363,6 +363,7 @@ int main(void)
     // the RL SysEx selects by name.
     int have_card = 0;
     settings_load(&settings);           // defaults if the sector is blank
+    status_set_led_cfg(synthdef_led);
     synthdef_init(settings.synth);      // edited live in RAM, written only on the flasher's Save
     settings_compact();                  // log back to one slot: the erase runs here,
                                          // before core 1 (USB) starts
@@ -457,6 +458,8 @@ int main(void)
             usb_audio_watch();
             synth_ctl_tick(hal_millis());
             display_tick(hal_millis());
+            if (synthdef_take_led()) status_led_refresh();
+            status_led_tick(hal_millis());
             {   // DAC volume idle auto-save (volume.h: never on the change itself)
                 static uint32_t midi_seen, last_midi_ms;
                 uint32_t n = midi_merge_bytes_in(), now = hal_millis();

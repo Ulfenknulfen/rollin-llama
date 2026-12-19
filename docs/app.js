@@ -530,6 +530,7 @@ for (const p of SWITCH_PERSONAS) {
 }
 
 function showPersonaSection() {
+  updateLed();
   updateLcd();
   $('persona').classList.toggle('hidden', !personaSupported || !!picoboot);
   showSynthSection();
@@ -618,8 +619,53 @@ function onLcd() {
   });
 }
 
+// ---- the board's LED (live, MIDI mode) ------------------------------------------
+// The board reports what its LED does (status.h, SysEx 10) while this page asks
+// for it; the LED in the persona section follows. While a persona starts the
+// board cannot report: its red blink is drawn from here. A firmware without the
+// report never answers, and the LED stays hidden.
+const LED_SYX = n => [0xF0, 0x7D, 0x52, 0x4C, 0x10, n, 0xF7];
+let ledTimer = null, ledSeen = false, ledNow = null;
+async function ledAsk(n) {
+  try { (await midiOut('persona-status'))?.send(LED_SYX(n)); } catch (e) { /* no MIDI */ }
+}
+function updateLed() {
+  const want = personaKnown && personaSupported && !picoboot && !document.hidden;
+  if (want && !ledTimer) {
+    ledAsk(2);
+    ledTimer = setInterval(() => ledAsk(1), 2000);
+  } else if (!want && ledTimer) {
+    clearInterval(ledTimer);
+    ledTimer = null;
+    if (!picoboot) ledAsk(0);
+  }
+  if (!personaKnown) { ledSeen = false; ledNow = null; }
+  drawLed();
+}
+function drawLed() {
+  $('led-wrap').classList.toggle('hidden', !ledSeen);
+  const busy = personaKnown && persona.state === PSTATE_STARTING;
+  $('led').classList.toggle('busy', busy);
+  if (!ledNow) return;
+  const [src, level, r, g, b] = ledNow;
+  const s = SYNTHS.find(x => x.id.toLowerCase() === buttonId(persona.id).toLowerCase());
+  const c = busy || !src ? '#ff2a20' : src === 2 ? hex7(r, g, b) : isBeep(persona.id) ? LED_BEEP
+    : bankOf(persona.id) > 0 ? LED_BANK : s ? s.params.find(p => p.color).color : '#ffffff';
+  $('led').style.setProperty('--led', c);
+  $('led').style.setProperty('--level', busy ? 1 : level / 127);
+}
+function feedLed(d) {
+  if (d.length !== 11 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C || d[4] !== 0x10) return false;
+  ledSeen = true;
+  ledNow = [...d.slice(5, 10)];
+  drawLed();
+  return true;
+}
+document.addEventListener('visibilitychange', updateLed);
+
 function showPersona() {
   updateLcd();
+  updateLed();
   const st = personaKnown ? persona.state : null;
   for (const b of $('persona-buttons').children) {
     const lit = personaKnown && b.dataset.persona === buttonId(persona.id) &&
@@ -701,6 +747,15 @@ const SYNTH_SAVE = [0xF0, 0x7D, 0x52, 0x4C, 0x0B, 0xF7];
 // not the original's sound, so its row says Default (board: true). A firmware
 // before it reports fewer parameters: the row stays hidden.
 const sgn = x => (x > 0 ? '+' : '') + x;
+// The board's status LED while the synth runs (synthdef.h: four parameters,
+// the effect, then red, green, blue as one control). screen: what the
+// persona's own colour looks like, for the picker and the LED on this page.
+const LED_PARAMS = (i, blink, screen) => [
+  { h: 'LED', i },
+  { i, label: 'Without MIDI', options: ['Breathe', 'Blink'], start: blink, board: true, live: true },
+  { i: i + 1, label: 'Colour', color: screen, board: true, live: true,
+    hint: 'The LED on the board and the one at the top of this page. It flashes with every MIDI message in either setting. Dark colours make it dimmer.' },
+];
 const MT_PARAMS = [
   { h: 'System' },
   // 64 = 440 Hz, how the reset leaves it (the ROM writes 74, but a bug never applies it; Munt)
@@ -746,24 +801,31 @@ const SC55_PARAMS = [...GS_PARAMS,
 ];
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [
-  { kind: 1, id: 'mt32',    label: 'MT-32',      params: MT_PARAMS },
-  { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: MT_PARAMS },
-  { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: SC55_PARAMS },
-  { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: SC55_PARAMS },
+  { kind: 1, id: 'mt32',    label: 'MT-32',      params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#2a5cff')] },
+  { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#00e6c0')] },
+  { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#20e040')] },
+  { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#c832e6')] },
   // the GS2K's reverb resets to an MU2000 state that no GS reverb type gives
-  { kind: 4, id: 'gs2k',    label: 'GS2K',       params: GS_PARAMS.filter(p => p.gs2k !== false)
-      .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000', noLive: true } : p) },
+  { kind: 4, id: 'gs2k',    label: 'GS2K',       params: [...GS_PARAMS.filter(p => p.gs2k !== false)
+      .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000', noLive: true } : p), ...LED_PARAMS(20, 0, '#ff9a10')] },
   // the switches' start values: nothing sent, no restart; used the next time the persona starts
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ h: 'Start' },
-             { i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 }] },
+             { i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 },
+             ...LED_PARAMS(1, 1, '#ffe020')] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
     params: [{ h: 'Start' },
              { i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL', 'Own set 1', 'Own set 2', 'Own set 3', 'Own set 4'], start: 0, defText: 'SB16', banks: true },
              { h: 'Output', i: 1 },
              // the SB16's output filter (hdl/opl3/rl_opl3_lpf.sv): live, the board switches it at once
-             { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 1, live: true }] },
+             { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 1, live: true },
+             ...LED_PARAMS(2, 1, '#50b4ff')] },
 ];
+// the other modes have a colour of their own
+const LED_BEEP = '#ff8aa0', LED_BANK = '#8a50ff';
+const ledFirst = s => s.params.find(p => p.color).i - 1;          // the LED's first parameter
+const hex7 = (r, g, b) => '#' + [r, g, b].map(x => (x << 1 | x >> 6).toString(16).padStart(2, '0')).join('');
+const rgb7 = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16) >> 1);
 let synthSupported = false;
 let synthTab = SYNTHS[0];
 let synthVals = null;               // [{ set, value }] of synthTab, from the board
@@ -858,7 +920,9 @@ function renderSynth() {
     const set = !!cur?.set;
     const lab = document.createElement('label'); lab.textContent = tr(p.label);
     let ctl;
-    if (p.options) {
+    if (p.color) {
+      ctl = document.createElement('input'); ctl.type = 'color';
+    } else if (p.options) {
       ctl = document.createElement('select');
       p.options.forEach((o, k) => {
         if (p.banks && !bankThere(k) && !(set && cur.value === k)) return;
@@ -867,45 +931,78 @@ function renderSynth() {
     } else {
       ctl = document.createElement('input'); ctl.type = 'range'; ctl.min = p.min; ctl.max = p.max; ctl.step = 1;
     }
-    ctl.value = set ? cur.value : p.start;
+    ctl.value = p.color ? (set ? hex7(...[0, 1, 2].map(k => synthVals[p.i + k].value)) : p.color) : set ? cur.value : p.start;
     ctl.disabled = !synthVals;
     // The value next to a slider (a select shows its own, except the MU2000's
     // reverb, which is none of its options), and the button that sets it back;
     // with nothing set it only says so.
     const val = document.createElement('span');
-    const text = v => p.options ? '' : (p.fmt ? dec(tr(p.fmt(+v))) : String(v));
-    const defv = p.defText ?? (p.options ? tr(p.options[p.start]) : text(p.start));
+    const text = v => p.options || p.color ? '' : (p.fmt ? dec(tr(p.fmt(+v))) : String(v));
+    const defv = p.color ? '' : p.defText ?? (p.options ? tr(p.options[p.start]) : text(p.start));
     const rst = document.createElement('button');
     const show = on => {
       val.className = on ? 'val set' : 'val';
       val.textContent = on ? text(ctl.value) : (p.options && !p.noLive ? '' : defv);
       rst.disabled = !on;
-      rst.textContent = on ? tr('Default ({v})', { v: defv }) : p.board ? tr('Default') : tr('Original');
-      rst.title = on ? tr('Back to the original value, {v}, live', { v: defv }) : '';
+      rst.textContent = on ? (p.color ? tr('Default') : tr('Default ({v})', { v: defv })) : p.board ? tr('Default') : tr('Original');
+      rst.title = on && !p.color ? tr('Back to the original value, {v}, live', { v: defv }) : '';
     };
     show(set);
-    ctl.addEventListener('input', () => show(true));
-    ctl.addEventListener('change', async () => {
-      synthVals[p.i] = { set: 1, value: +ctl.value };
+    // Set to the original value by hand: original again, as with the button.
+    // Not where "original" is no setting of this control: the GS2K's MU2000
+    // reverb, and an effect's parameters while its type is the user's.
+    const atOriginal = () => {
+      if (p.color) return ctl.value === p.color;
+      if (p.noLive || +ctl.value !== p.start) return false;
+      if (!['sc55mk1', 'sc55mk2', 'gs2k'].includes(synthTab.id)) return true;
+      const type = p.i > 4 && p.i <= 9 ? 4 : p.i > 10 && p.i <= 17 ? 10 : -1;
+      return type < 0 || !synthVals[type]?.set;
+    };
+    const unsaved = () => {
       synthUnsaved = true;
-      if (synthTab.startOnly && !p.live)
-        setStatus('synth-status', tr('{name}: applies the next time it starts (power-up, or switched to from another persona).', { name: synthTab.label }), 'ok');
-      show(true);
       $('btn-synth-save').disabled = false; setText($('btn-synth-save'), tr('Save (unsaved changes)'));
-      try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
-    });
-    rst.addEventListener('click', async () => {
-      synthVals[p.i] = { set: 0, value: 0 };
-      synthUnsaved = true;
-      renderSynth();
+    };
+    const back = async () => {           // to original
+      for (let k = 0; k < (p.color ? 3 : 1); k++) synthVals[p.i + k] = { set: 0, value: 0 };
+      ctl.value = p.color ?? p.start;
+      show(false);
+      unsaved();
       try {
-        await synthSend(SYNTH_SYX(synthTab.kind, p.i, 0, 0));
+        for (let k = 0; k < (p.color ? 3 : 1); k++) await synthSend(SYNTH_SYX(synthTab.kind, p.i + k, 0, 0));
         await sendOriginals(synthTab, synthVals, p.i);
         setStatus('synth-status', p.noLive && synthIsRunning(synthTab)
           ? tr('The GS2K reverb is back to its MU2000 state with the next reset or start.') : '');
       } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
+    };
+    const sendColor = async () => {
+      const c = rgb7(ctl.value);
+      c.forEach((v, k) => { synthVals[p.i + k] = { set: 1, value: v }; });
+      for (let k = 0; k < 3; k++) await synthSend(SYNTH_SYX(synthTab.kind, p.i + k, 1, c[k]));
+    };
+    let colorSent = 0;
+    ctl.addEventListener('input', () => {
+      show(!atOriginal());
+      if (!p.color || Date.now() - colorSent < 60) return;      // live while picking, the last one with change
+      colorSent = Date.now();
+      unsaved();
+      sendColor().catch(() => {});
     });
-    const row = document.createElement('div'); row.className = p.options ? 'prow sel' : 'prow';
+    ctl.addEventListener('change', async () => {
+      if (atOriginal()) { back(); return; }
+      if (p.color) {
+        show(true); unsaved();
+        try { await sendColor(); } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
+        return;
+      }
+      synthVals[p.i] = { set: 1, value: +ctl.value };
+      if (synthTab.startOnly && !p.live)
+        setStatus('synth-status', tr('{name}: applies the next time it starts (power-up, or switched to from another persona).', { name: synthTab.label }), 'ok');
+      show(true);
+      unsaved();
+      try { await synthSend(SYNTH_SYX(synthTab.kind, p.i, 1, +ctl.value)); } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
+    });
+    rst.addEventListener('click', back);
+    const row = document.createElement('div'); row.className = p.options || p.color ? 'prow sel' : 'prow';
     ctl.id = `synth-ctl-${p.i}`; lab.htmlFor = ctl.id;
     row.append(lab, ctl, val, rst);
     box.append(row);
@@ -935,6 +1032,9 @@ async function synthReadAll() {
   if (SYNTHS.some(s => !synthCache[s.kind])) throw new Error('the board did not answer for every synth');
 }
 const csvCell = x => /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+// the parameters as the board has them: a colour is three
+const csvParams = s => s.params.filter(p => !p.h).flatMap(p => p.color
+  ? ['LED red', 'LED green', 'LED blue'].map((label, k) => ({ i: p.i + k, label, min: 0, max: 127 })) : [p]);
 function synthMeaning(p, v) {
   if (p.options) return p.options[v] ?? '';
   return p.fmt ? p.fmt(v) : String(v);
@@ -945,8 +1045,7 @@ $('btn-synth-export').addEventListener('click', async () => {
     await synthReadAll();
     const rows = ['synth,index,parameter,value,meaning'];
     for (const s of SYNTHS)
-      for (const p of s.params) {
-        if (p.h) continue;
+      for (const p of csvParams(s)) {
         const c = synthCache[s.kind][p.i];
         rows.push([s.id, p.i, p.label, c?.set ? c.value : 'original', c?.set ? synthMeaning(p, c.value) : ''].map(x => csvCell(String(x))).join(','));
       }
@@ -992,7 +1091,7 @@ $('synth-file').addEventListener('change', async e => {
     for (const r of rows) {
       const s = SYNTHS.find(x => x.id.toLowerCase() === (r[0] || '').toLowerCase());
       if (!s) continue;              // the header, or a synth this flasher does not know
-      const p = s.params.find(x => !x.h && x.i === Number(r[1]));
+      const p = csvParams(s).find(x => x.i === Number(r[1]));
       if (!p) throw new Error(`${r[0]}: unknown parameter index ${r[1]}`);
       const raw = (r[3] || '').toLowerCase();
       let v = -1;
@@ -1029,7 +1128,8 @@ $('synth-file').addEventListener('change', async e => {
       const w = want[s.kind];
       if (!w) continue;
       const cur = synthCache[s.kind];
-      const unset = w.some((v, i) => v === -1 && cur[i]?.set);
+      const led = ledFirst(s);           // the LED needs none of that
+      const unset = w.some((v, i) => v === -1 && cur[i]?.set && i < led);
       if (unset) {
         await synthSend(SYNTH_RESTORE(s.kind));
         await sendOriginals(s, cur.map(() => ({ set: 0, value: 0 })), -1);
@@ -1041,6 +1141,7 @@ $('synth-file').addEventListener('change', async e => {
         for (let i = 0; i < w.length; i++)
           if (w[i] !== undefined && w[i] >= 0 && !(cur[i]?.set && cur[i].value === w[i]))
             await synthSend(SYNTH_SYX(s.kind, i, 1, w[i]));
+          else if (w[i] === -1 && cur[i]?.set) await synthSend(SYNTH_SYX(s.kind, i, 0, 0));
       }
     }
     await synthReadAll();
@@ -1082,6 +1183,7 @@ let queryTimer = null;
 let readingDone = () => {};
 function onMidiMessage(e) {
   const d = e.data;
+  if (feedLed(d)) return;
   if (lcd.feed(d) || lcd.feedParts(d)) { onLcd(); return; }
   if (d.length === 7 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x04 && d[6] === 0xF7) {

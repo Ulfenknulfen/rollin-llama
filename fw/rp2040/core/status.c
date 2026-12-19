@@ -12,6 +12,7 @@
 //   RUNNING BB_BTS  yellow, double blink
 //   RUNNING BB_Beep rose (light pink), double blink (BB_BTS in Beep mode)
 //   RUNNING OPL3    sky blue, double blink
+//   (these and breathing / double blink: the user's, if set, synthdef.h)
 //   RUNNING other white          persona with an unrecognized manifest name
 //   ERROR         red, steady    config failure, telemetry loss, link errors
 //   HW_MISMATCH   red, 2 Hz      image built for a newer board revision
@@ -24,6 +25,7 @@
 #include "status.h"
 #include "telemetry.h"
 #include "rl_hal.h"
+#include <string.h>
 
 #define STATUS_TELEM_TIMEOUT_MS 500
 
@@ -71,8 +73,45 @@ static int      have_baseline;
 #define SOS_NBITS   35
 #define SOS_UNIT_MS 150
 
+static int (*led_cfg)(int kind, int *blink, uint8_t rgb[3]);   // the user's LED settings (synthdef.c)
+static int cur_blink;             // the effect shown: 1 = double blink
+static uint8_t own[3]; static int is_own;   // the user's colour, 0..127 as on a screen
+
+// The running persona's colour for the PWM; returns 1 = double blink. The
+// BeepBlaster and the OPL3 (one bitstream) blink by default: a steady red+green
+// mix reads like gs2k amber on this LED. WHITE is "persona I do not know about".
+static int led_now(uint8_t rgb[3])
+{
+    static const struct { uint8_t persona, blink, rgb[3]; } def[] = {
+        { STATUS_PERSONA_SC55MK1,  0, { LED_GREEN } },
+        { STATUS_PERSONA_MT32,     0, { LED_BLUE } },
+        { STATUS_PERSONA_CM32L,    0, { LED_CYAN } },
+        { STATUS_PERSONA_MK2,      0, { LED_PURPLE } },
+        { STATUS_PERSONA_GS2K,     0, { LED_AMBER } },
+        { STATUS_PERSONA_BB_BEEP,  1, { LED_ROSE } },
+        { STATUS_PERSONA_BB_BTS,   1, { LED_YELLOW } },
+        { STATUS_PERSONA_OPL3,     1, { LED_SKY } },
+        { STATUS_PERSONA_OPL3_DMX, 1, { LED_VIOLET } },
+    };
+    static const uint8_t white[3] = { LED_WHITE };
+    int blink = 0;
+    memcpy(rgb, white, 3);
+    for (unsigned i = 0; i < sizeof def / sizeof def[0]; i++)
+        if (def[i].persona == cur_persona) { memcpy(rgb, def[i].rgb, 3); blink = def[i].blink; }
+    int kind = cur_persona == STATUS_PERSONA_OPL3_DMX ? STATUS_PERSONA_OPL3
+             : cur_persona == STATUS_PERSONA_BB_BEEP ? STATUS_PERSONA_BB_BTS : cur_persona;
+    is_own = led_cfg && led_cfg(kind, &blink, own);
+    if (is_own)                   // screen value to light (squared), white = LED_WHITE; a colour never rounds to off
+        for (int i = 0; i < 3; i++) {
+            int l = own[i] * own[i] * white[i];
+            rgb[i] = (uint8_t)(l && l < 127 * 127 ? 1 : (l + 127 * 127 / 2) / (127 * 127));
+        }
+    return blink;
+}
+
 static void show(void)
 {
+    uint8_t rgb[3];
     switch (state) {
     case STATUS_INIT:
     case STATUS_CONFIG:
@@ -82,26 +121,11 @@ static void show(void)
         hal_led_blink(LED_BUSY, LED_BUSY_HZ);
         break;
     case STATUS_RUNNING:
-        switch (cur_persona) {
-        case STATUS_PERSONA_SC55MK1:  hal_led(LED_GREEN); break;
-        case STATUS_PERSONA_MT32:  hal_led(LED_BLUE);  break;
-        case STATUS_PERSONA_CM32L: hal_led(LED_CYAN);  break;
-        case STATUS_PERSONA_MK2:   hal_led(LED_PURPLE); break;
-        case STATUS_PERSONA_GS2K:  hal_led(LED_AMBER); break;
-        // The BeepBlaster personas double-blink: a steady red+green mix reads
-        // like gs2k amber on this LED, and no other state uses this rhythm.
-        // The blink is at 65 % brightness (hal_pico.c LED_PAT_GAIN); MIDI
-        // traffic flashes them at full brightness like the other personas.
-        case STATUS_PERSONA_BB_BEEP: hal_led_pattern_midi(LED_ROSE, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
-        case STATUS_PERSONA_BB_BTS:  hal_led_pattern_midi(LED_YELLOW, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
-        // OPL3 shares the BeepBlaster's bitstream and its rhythm
-        case STATUS_PERSONA_OPL3:    hal_led_pattern_midi(LED_SKY, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
-        case STATUS_PERSONA_OPL3_DMX: hal_led_pattern_midi(LED_VIOLET, BB_BITS, BB_NBITS, BB_UNIT_MS); break;
-        // WHITE is now genuinely "persona I do not know about": mk2 shipped
-        // as index 3 and fell through to it, because the colour was reserved
-        // in the palette but never given a case.
-        default:                   hal_led(LED_WHITE); break;
-        }
+        // Two idle effects: the slow breath and the double blink. MIDI
+        // traffic flashes either at full brightness (hal_pico.c).
+        cur_blink = led_now(rgb);
+        if (cur_blink) hal_led_pattern_midi(rgb[0], rgb[1], rgb[2], BB_BITS, BB_NBITS, BB_UNIT_MS);
+        else           hal_led(rgb[0], rgb[1], rgb[2]);
         break;
     case STATUS_ERROR:   hal_led(LED_RED); break;
     // Image declares a board revision newer than this one (RLVR min hw vs
@@ -115,6 +139,44 @@ static void show(void)
     // the check and the LED; the flasher reads the same CRC over PICOBOOT.
     case STATUS_FW_CORRUPT: hal_led_pattern(LED_RED, SOS_BITS, SOS_NBITS, SOS_UNIT_MS); break;
     }
+}
+
+void status_set_led_cfg(int (*cfg)(int kind, int *blink, uint8_t rgb[3])) { led_cfg = cfg; }
+
+void status_led_refresh(void)
+{
+    uint8_t rgb[3];
+    if (state != STATUS_RUNNING) return;
+    if (led_now(rgb) != cur_blink) show();
+    else hal_led_recolour(rgb[0], rgb[1], rgb[2]);
+}
+
+// ---- the LED for a host ----------------------------------------------------------
+static int led_stream, led_sent_ok;
+static uint32_t led_lease, led_tick_ms;
+static uint8_t led_sent[5];
+
+void status_led_cmd(uint8_t n, uint32_t now)
+{
+    if (n > 2) return;
+    if (n == 2 || !led_stream) led_sent_ok = 0;
+    led_stream = n != 0;
+    led_lease = now;
+}
+
+void status_led_tick(uint32_t now)
+{
+    if (!led_stream) return;
+    if (now - led_lease >= STATUS_LED_LEASE_MS) { led_stream = 0; return; }
+    if (now - led_tick_ms < STATUS_LED_TICK_MS) return;
+    led_tick_ms = now;
+    int src = state != STATUS_RUNNING ? 0 : is_own ? 2 : 1;
+    uint8_t m[11] = { 0xF0, 0x7D, 'R', 'L', 0x10, (uint8_t)src, (uint8_t)(hal_led_level() >> 1), 0, 0, 0, 0xF7 };
+    if (src == 2) memcpy(m + 7, own, 3);
+    if (led_sent_ok && !memcmp(led_sent, m + 5, 5)) return;
+    if (!hal_midi_reply_try(m, sizeof m)) return;        // no room: the next tick
+    memcpy(led_sent, m + 5, 5);
+    led_sent_ok = 1;
 }
 
 void status_init(void)

@@ -23,7 +23,7 @@ static volatile uint32_t vnd_w, vnd_r;
 static uint8_t  midi_buf[MIDI_RING];
 static volatile uint32_t midi_w, midi_r;
 
-#define REPLY_RING 128                   // host-bound replies, whole messages only
+#define REPLY_RING 256                   // host-bound replies, whole messages only
 static uint8_t  reply_buf[REPLY_RING];
 static volatile uint32_t reply_w, reply_r;
 

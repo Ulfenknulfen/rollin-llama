@@ -29,6 +29,7 @@
 #include "volume.h"
 #include "synthdef.h"
 #include "display.h"
+#include "status.h"
 
 // Keep in step with status.h's STATUS_PERSONA_*: the LED table is keyed on
 // these same numbers.
@@ -270,6 +271,11 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
     // 0x0C <n>: the front-panel display to the host (display.h)
     if (syx[4] == 0x0C && len == 7 && syx[6] == 0xF7) {
         display_cmd(syx[5], hal_millis());
+        return 1;
+    }
+    // 0x10 <n>: what the LED does, to the host (status.h)
+    if (syx[4] == 0x10 && len == 7 && syx[6] == 0xF7) {
+        status_led_cmd(syx[5], hal_millis());
         return 1;
     }
     // 0x0E <n>: one of the OPL3's other banks, 1..5 -> F0 7D 52 4C 0E <n>

@@ -8,24 +8,26 @@
 // are 0xFF is empty, any other invalid slot was torn by power loss and is
 // skipped. The flasher saves by erasing the sector and writing slot 0,
 // which compacts the log.
-// Version 5 (101 bytes):
-//   u32 magic "RLST" | u32 version (5) | u32 flags | char last_persona[8] |
-//   u8 volume (0..127) | u8 pad | u8 synth[77] (the synths' defaults, the
+// Version 6 (129 bytes):
+//   u32 magic "RLST" | u32 version (6) | u32 flags | char last_persona[8] |
+//   u8 volume (0..127) | u8 pad | u8 synth[105] (the synths' defaults, the
 //   start modes, the OPL3's SB16 filter and the output stages of SC-55 mk1,
-//   MT-32, CM-32L and SC-55 mk2, fw/rp2040/core/synthdef.h; 0xFF =
-//   original) | u16 CRC-16/CCITT-FALSE over bytes 0..98
-// Version 4 (97 bytes: 73 synth bytes, CRC at 95, no output stages),
+//   MT-32, CM-32L and SC-55 mk2, the status LED of each persona,
+//   fw/rp2040/core/synthdef.h; 0xFF = original) | u16 CRC-16/CCITT-FALSE
+//   over bytes 0..126
+// Version 5 (101 bytes: 77 synth bytes, CRC at 99, no LED),
+// version 4 (97 bytes: 73 synth bytes, CRC at 95, no output stages),
 // version 3 (96 bytes: 72 synth bytes, CRC at 94, no filter byte), version
 // 2 (24 bytes: CRC over 0..21 at offset 22, no synth bytes) and version 1
 // (22 bytes, no volume; CRC over 0..19 at offset 20) are still read —
 // what they lack is original, v1 volume 127 — and are rewritten as
-// version 5 on save. Up to version 4 the flag bits 3 and 4 switched the
+// version 6 on save. Up to version 4 the flag bits 3 and 4 switched the
 // output stages per family: read as on for both synths of it.
 // A blank or unparsable sector means defaults (extra interfaces OFF, no
 // remembered persona, volume 127).
 export const SETTINGS_OFF = 0x021000;
 export const SETTINGS_MAGIC = 0x54534c52;
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 export const FLAG_USB_VENDOR = 1 << 0;   // audio-capture (vendor) interface
 export const FLAG_USB_AUDIO  = 1 << 1;   // USB audio (UAC2) interface
 const FLAG_ANALOG_MT = 1 << 3;           // up to v4: vintage output stage on, MT-32/CM-32L
@@ -34,9 +36,10 @@ const FLAG_ANALOG_SC = 1 << 4;           // up to v4: the same, SC-55 mk1/mk2
 export const DEFAULT_FLAGS = 0;          // blank sector: MIDI only
 export const VOLUME_MAX = 127;           // 0 dB; 0.5 dB per step; 0 = mute
 export const DEFAULT_VOLUME = VOLUME_MAX;
-export const SYNTH_BYTES = 77;           // fw synthdef.h RL_SYNTH_BYTES
+export const SYNTH_BYTES = 105;          // fw synthdef.h RL_SYNTH_BYTES
 const STAGE_OFS = 73;                    // SYNTHDEF_STAGE_OFS: SC-55 mk1, MT-32, CM-32L, SC-55 mk2
-export const RECORD_LEN = 24 + SYNTH_BYTES;   // v5: 101; v4 (97), v3 (96), v2 (24) and v1 (22) fit
+const LED_OFS = 77;                      // SYNTHDEF_LED_OFS
+export const RECORD_LEN = 24 + SYNTH_BYTES;   // v6: 129; v5 (101), v4 (97), v3 (96), v2 (24) and v1 (22) fit
 export const SLOT_LEN = 256;             // one flash page per log slot
 export const SLOTS = 16;
 export const SECTOR_LEN = SLOT_LEN * SLOTS;
@@ -64,8 +67,8 @@ export function decodeSettings(bytes) {
   } else if (ver === 2) {
     if (v.getUint16(22, true) !== crc16(bytes, 22)) return bad;
     volume = Math.min(bytes[20], VOLUME_MAX);
-  } else if (ver >= 3 && ver <= SETTINGS_VERSION) {   // v3: 72 synth bytes, v4: 73, v5: 77
-    const k = 22 + (ver === 3 ? 72 : ver === 4 ? STAGE_OFS : SYNTH_BYTES);
+  } else if (ver >= 3 && ver <= SETTINGS_VERSION) {   // v3: 72 synth bytes, v4: 73, v5: 77, v6: 105
+    const k = 22 + (ver === 3 ? 72 : ver === 4 ? STAGE_OFS : ver === 5 ? LED_OFS : SYNTH_BYTES);
     if (bytes.length < k + 2 || v.getUint16(k, true) !== crc16(bytes, k)) return bad;
     volume = Math.min(bytes[20], VOLUME_MAX);
     synth.set(bytes.subarray(22, k));
