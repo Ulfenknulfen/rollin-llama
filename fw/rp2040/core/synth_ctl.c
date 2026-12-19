@@ -74,6 +74,7 @@ typedef struct {
     uint8_t sh_depth, sh_period, sh_cnt;    // ... its depth (byte 12), period in 20 ms ticks (0x40 - byte 9), countdown
     uint32_t sh_ms;                         // next 20 ms S&H tick (0 = none)
     uint16_t r_rel, r_d2;                   // AEG release and decay-2 rates (a damper pressed during the release falls back to decay 2)
+    uint32_t fall;                          // released: what is left of the 48 dB at off_ms, in 1/256 level units
     uint8_t damped;                         // the release is currently held at the decay-2 rate by the damper
 } slot_t;
 static chan_t ch[16];
@@ -406,7 +407,7 @@ static void release_slot(int i, int fast)
 {
     if (!sl[i].on) return;
     wr_hw(slot_hw(i) + 0x1F, fast ? 3 : 2);
-    sl[i].on = 2; sl[i].held = 0; sl[i].age = ++age_ctr; sl[i].off_ms = now_ms_g;
+    sl[i].on = 2; sl[i].fall = 8192u * 256u; sl[i].held = 0; sl[i].age = ++age_ctr; sl[i].off_ms = now_ms_g;
     if (fast) sl[i].rel_ms = 10;
 }
 static uint16_t release_ms(uint16_t r3)        // frames to fall 8192 units (48 dB) at r3/256 per frame, in ms: the MU frees a slot at -48 dB.
@@ -414,6 +415,17 @@ static uint16_t release_ms(uint16_t r3)        // frames to fall 8192 units (48 
     uint32_t frames = r3 ? (8192u * 256u) / r3 : 0xffffffffu;   // only a rate-0 release (never falls) saturates
     uint32_t ms = frames / 48u + 20u;
     return ms > 65535u ? 65535u : (uint16_t)ms;
+}
+// The pedal changes a released voice's rate from `was` to `now`: the time left
+// to -48 dB goes on from where the voice is. Counted anew at every pedal change
+// it never ran out, and the voices piled up, unheard one by one but not together.
+static void release_rate(int i, uint16_t was, uint16_t now)
+{
+    uint64_t done = (uint64_t)(now_ms_g - sl[i].off_ms) * 48u * was;
+    sl[i].fall = done < sl[i].fall ? sl[i].fall - (uint32_t)done : 0;
+    uint32_t ms = now ? sl[i].fall / (48u * now) + 20u : 65535u;
+    sl[i].off_ms = now_ms_g; sl[i].rel_ms = (uint16_t)(ms > 65535u ? 65535u : ms);
+    wr_hw(slot_hw(i) + 0x0E, now);
 }
 static void slot_pitch(int i)                     // pitch registers from the note, the channel bend and the S&H offset
 {
@@ -840,6 +852,20 @@ static void sysex(const uint8_t *b, int n)
 }
 
 // ---- control change ---------------------------------------------------------------------
+static void pedal(int c, int down)
+{
+    chan_t *C = &ch[c];
+    if (down == C->sus) return;
+    C->sus = (uint8_t)down;
+    for (int i = 0; i < GS2K_SLOTS; i++) {
+        if (sl[i].ch != c || sl[i].drum) continue;
+        if (C->sus && sl[i].on == 2 && !sl[i].damped && sl[i].rel_ms > 10) {   // damper during a release: back to the decay-2 rate (S-MU2000 6.164)
+            release_rate(i, sl[i].r_rel, sl[i].r_d2); sl[i].damped = 1;
+        } else if (!C->sus && sl[i].on == 2 && sl[i].damped) {               // damper up: the voice's release rate again
+            release_rate(i, sl[i].r_d2, sl[i].r_rel); sl[i].damped = 0;
+        } else if (!C->sus && sl[i].on == 1 && sl[i].held) release_slot(i, 0);
+    }
+}
 static void control(int c, int cc, int val)
 {
     chan_t *C = &ch[c];
@@ -860,24 +886,14 @@ static void control(int c, int cc, int val)
     case 99:  C->nrpn_msb = (uint8_t)val; C->last_nrpn = 1; break;
     case 98:  C->nrpn_lsb = (uint8_t)val; C->last_nrpn = 1; break;
     case 64:
-        if ((val >= 64) != C->sus) {
-            C->sus = val >= 64;
-            for (int i = 0; i < GS2K_SLOTS; i++) {
-                if (sl[i].ch != c || sl[i].drum) continue;
-                if (C->sus && sl[i].on == 2 && !sl[i].damped && sl[i].rel_ms > 10) {   // damper during a release: back to the decay-2 rate (S-MU2000 6.164)
-                    wr_hw(slot_hw(i) + 0x0E, sl[i].r_d2); sl[i].damped = 1; sl[i].off_ms = now_ms_g; sl[i].rel_ms = release_ms(sl[i].r_d2);
-                } else if (!C->sus && sl[i].on == 2 && sl[i].damped) {               // damper up: the voice's release rate again
-                    wr_hw(slot_hw(i) + 0x0E, sl[i].r_rel); sl[i].damped = 0; sl[i].off_ms = now_ms_g; sl[i].rel_ms = release_ms(sl[i].r_rel);
-                } else if (!C->sus && sl[i].on == 1 && sl[i].held) release_slot(i, 0);
-            }
-        }
+        pedal(c, val >= 64);
         break;
     case 101: C->rpn_msb = (uint8_t)val; C->last_nrpn = 0; break;
     case 100: C->rpn_lsb = (uint8_t)val; C->last_nrpn = 0; break;
     case 6:   data_entry(c, val); break;
     case 120: for (int i = 0; i < GS2K_SLOTS; i++) if (sl[i].on == 1 && sl[i].ch == c) release_slot(i, 1); break;
     case 123: for (int i = 0; i < GS2K_SLOTS; i++) if (sl[i].on == 1 && sl[i].ch == c && !sl[i].drum) release_slot(i, 0); break;
-    case 121: C->vol = 100; C->expr = 127; C->bend = 0; C->sus = 0; C->pan = 64; C->mod = 0; chan_reset_offsets(C); chan_update_atten(c); chan_update_pitch(c); chan_update_pan(c); chan_update_mod(c); chan_update_filter(c); break;
+    case 121: pedal(c, 0); C->vol = 100; C->expr = 127; C->bend = 0; C->pan = 64; C->mod = 0; chan_reset_offsets(C); chan_update_atten(c); chan_update_pitch(c); chan_update_pan(c); chan_update_mod(c); chan_update_filter(c); break;
     default: break;
     }
 }
