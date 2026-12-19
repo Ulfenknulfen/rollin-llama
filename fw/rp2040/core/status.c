@@ -209,6 +209,7 @@ void status_persona_running(int persona)
     state = STATUS_RUNNING;
     cur_persona = persona;
     last_frame_ms = hal_millis();
+    led_sent_ok = 0;             // the effect starts anew: tell the host
     show();
 }
 

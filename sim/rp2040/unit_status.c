@@ -141,6 +141,8 @@ int main(void)
     if (msgs != 2 || msg[5] != (2 | HAL_LED_MIDI << 2)) { printf("FAIL led report after a full ring\n"); failures++; }
     for (int i = 0; i < 50; i++) { now += 20; flash = now; status_led_tick(now); }
     if (msgs != 12) { printf("FAIL led flashes in 1 s: %d\n", msgs - 2); failures++; }
+    what = 0; now += 20; status_led_tick(now); msgs = 11; status_persona_running(STATUS_PERSONA_MT32); now += 20; status_led_tick(now);
+    if (msgs != 12) { printf("FAIL led report after a switch\n"); failures++; }
     now += 6000; what = 0; status_led_tick(now); now += 20; status_led_tick(now);
     if (msgs != 12) { printf("FAIL led report past its lease\n"); failures++; }
     u_blink = -1; u_own = 0;

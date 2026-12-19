@@ -664,6 +664,9 @@ function drawLed() {
   if (busy && !$('led').classList.contains('busy')) { ledAnim?.cancel(); ledAnim = null; }
   $('led').classList.toggle('busy', busy);
   if (!ledNow) return;
+  // started: the board's report may have come before the end of the start, or
+  // not at all, if the new persona does the same as the last one
+  if (!busy && !ledAnim) ledMove(ledNow[0] >> 2 & 3, ledNow[1]);
   const [src, , r, g, b] = ledNow;
   const s = SYNTHS.find(x => x.id.toLowerCase() === buttonId(persona.id).toLowerCase());
   const c = busy || !(src & 3) ? '#ff2a20' : (src & 3) === 2 ? hex7(r, g, b) : isBeep(persona.id) ? LED_BEEP
@@ -676,7 +679,7 @@ function feedLed(d) {
   const was = ledNow;
   ledNow = [...d.slice(5, 10)];
   if (!was || was[0] !== ledNow[0] || was.slice(2).join() !== ledNow.slice(2).join()) drawLed();   // not for every flash
-  if (persona.state !== PSTATE_STARTING && (!was || was[0] !== ledNow[0] || d[5] >> 2 === 2 || !ledAnim)) ledMove(d[5] >> 2 & 3, d[6]);
+  if (persona.state !== PSTATE_STARTING && (!was || was[0] !== ledNow[0] || d[5] >> 2 === 2 || d[6] || !ledAnim)) ledMove(d[5] >> 2 & 3, d[6]);
   return true;
 }
 document.addEventListener('visibilitychange', updateLed);
