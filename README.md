@@ -26,9 +26,9 @@
 > It adds the BeepBlaster and OPL3 personas, the synth defaults, an output
 > filter switch per synth that also works on USB audio, the MIDI mode files
 > and an offline flasher for Windows. This branch, `display`, holds the beta
-> **1.2.1B1**: the web flasher, now called [Web Llamero](#web-llamero), shows
-> the synths' [displays](#display) live and loads OPL3 instrument sets of your
-> own. The release candidate 1.2.0_RC1 is in `main`. Use the flasher that
+> **1.2.1B2**: the web flasher, now called [Web Llamero](#web-llamero), shows
+> the synths' [displays](#display) and the board's LED live and loads OPL3
+> instrument sets of your own. The release candidate 1.2.0_RC1 is in `main`. Use the flasher that
 > comes with the firmware ([`WebLlamero.exe`](#windows-offline-flasher) or this
 > repo's `docs/`): the online flasher of the original project does not know
 > this firmware's flash layout and settings.
