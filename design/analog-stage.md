@@ -88,7 +88,10 @@ for measurement); `06`
 queries (reply `... 06 <mm> F7`). The card's register gets the RUNNING
 persona's family bit; with the stage on the tap bit is set too, so the
 capture stream and USB audio carry the filtered signal like the DAC, and off
-they stay bit-exact. It is pushed after `bulk_done()` at persona boot like the volume and on every change. Bits 0-1 persist as settings
+they stay bit-exact. Bit 7 of the fmt byte in the 0xA8 info packet tells a
+capture which of the two it gets, and `rl_capture.py` never reports the
+filtered one as bit-exact. The register is pushed after `bulk_done()` at
+persona boot like the volume and on every change. Bits 0-1 persist as settings
 flags bit 3/4 (`RL_SET_ANALOG_MT/_SC`) through the volume's idle auto-save.
 The web flasher has a "Vintage output stage" card with the two checkboxes
 (live, MIDI mode); its Settings card carries the flags through unchanged.

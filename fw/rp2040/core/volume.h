@@ -60,5 +60,6 @@ void    an_set(uint8_t mode, uint32_t now_ms);    // mask to 3 bits, RAM, push, 
 uint8_t an_get(void);
 void    an_persona(const char *name);             // the persona now running (family lookup)
 void    an_push(void);                            // bulk write of the running family's bit (+ tap)
+int     an_post(void);                            // 1: the running persona's capture stream is the filtered signal
 
 #endif

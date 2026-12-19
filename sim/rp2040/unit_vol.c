@@ -87,6 +87,10 @@ int main(void)
         an_push();      eq("an-cm32l-on", last_hw, 3);
         an_persona("sc55mk1");
         an_push();      eq("an-mk1-off", last_hw, 0);
+        eq("an-post-off", an_post(), 0);
+        an_persona("gs2k");   eq("an-post-gs2k", an_post(), 0);   // no stage, whatever the register holds
+        an_persona("mt32");   eq("an-post-on", an_post(), 1);
+        an_persona("sc55mk1");
         an_set(RL_AN_SC | RL_AN_TAP, 30000);        // SC-55 on + tap, MT-32 off
         eq("an-set-value", an_get(), 6);
         eq("an-set-dirty", vol_dirty(), 1);
@@ -96,6 +100,7 @@ int main(void)
         an_push();      eq("an-mk2-on-tap", last_hw, 3);
         an_persona("mt32");
         an_push();      eq("an-mt32-off-tap", last_hw, 2);
+        eq("an-post-tap", an_post(), 1);
         an_set(0xFF, 30000);
         eq("an-set-mask", an_get(), 7);
         eq("an-push-count", pushes, p0 + 7);
