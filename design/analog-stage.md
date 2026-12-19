@@ -88,7 +88,9 @@ F7`, off by default). The card's register gets the RUNNING synth's switch,
 pushed after `bulk_done()` at persona boot like the volume and on every
 change. With the stage on, the firmware sets the tap bit too, so the capture
 stream and USB audio carry the filtered signal like the DAC; off, they stay
-on the bit-exact frames. The web flasher shows the switch in each synth's tab
+on the bit-exact frames. Bit 7 of the fmt byte in the 0xA8 info packet tells a
+capture which of the two it gets, and `rl_capture.py` never reports the
+filtered one as bit-exact. The web flasher shows the switch in each synth's tab
 under "Synth defaults"; like the other values it is written to flash on Save.
 Settings records up to version 4 held one flag per family (bits 3 and 4);
 they read as on for both synths of the family.

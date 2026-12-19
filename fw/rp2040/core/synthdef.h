@@ -58,6 +58,7 @@
 #define RL_AN_TAP       0x04u
 void    synthdef_stage_push(int kind);       // register write for this persona kind
 void    synthdef_stage_set(uint8_t mode);    // SysEx 05
+int synthdef_stage_post(void);   // 1: the running persona's capture stream is the filtered signal
 uint8_t synthdef_stage_get(void);            // SysEx 06
 
 void synthdef_init(uint8_t *store);          // RL_SYNTH_BYTES in the settings record (copied to RAM)

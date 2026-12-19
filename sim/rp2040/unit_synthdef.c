@@ -178,6 +178,8 @@ int main(void)
         CHECK(hw_val == 2 && synthdef_stage_get() == 6, "05: SC-55 + tap with the MT-32 running: tap alone");
         CHECK(synthdef_get(PSEL_KIND_SC55MK1, 20) == 1 && synthdef_get(PSEL_KIND_MK2, 20) == 1 && synthdef_get(PSEL_KIND_CM32L, 5) == 0, "05: both SC-55s");
         synthdef_stage_push(PSEL_KIND_MK2); CHECK(hw_val == 3, "mk2 boot: on + tap");
+        synthdef_running(PSEL_KIND_MK2); CHECK(synthdef_stage_post(), "capture: filtered with the stage on");
+        synthdef_running(PSEL_KIND_GS2K); CHECK(!synthdef_stage_post(), "capture: the GS2K has no stage");
         synthdef_stage_push(PSEL_KIND_GS2K); CHECK(hw_val == 2, "GS2K: no stage");
         synthdef_stage_set(0);
     }
