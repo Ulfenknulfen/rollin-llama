@@ -99,8 +99,8 @@ MIDI message.
 
 Colour and idle effect (breathe or blink) can be set per persona in the web
 flasher, under [Synth defaults](#synth-defaults) → *LED*; the BeepBlaster's and
-the OPL3's own colour then holds in all their modes. The *MIDI LED* at the top
-of the page shows live what the LED on the board does.
+the OPL3's own colour then holds in all their modes. The *MIDI LED* in the
+*Display* section shows live what the LED on the board does.
 
 ## Getting started
 

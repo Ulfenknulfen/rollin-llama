@@ -621,7 +621,7 @@ function onLcd() {
 
 // ---- the board's LED (live, MIDI mode) ------------------------------------------
 // The board reports what its LED does (status.h, SysEx 10) while this page asks
-// for it; the LED in the persona section follows. While a persona starts the
+// for it; the LED in the display section follows. While a persona starts the
 // board cannot report: its red blink is drawn from here. A firmware without the
 // report never answers, and the LED stays hidden.
 const LED_SYX = n => [0xF0, 0x7D, 0x52, 0x4C, 0x10, n, 0xF7];
@@ -772,7 +772,7 @@ const LED_PARAMS = (i, blink, screen) => [
   { h: 'LED', i },
   { i, label: 'Without MIDI', options: ['Breathe', 'Blink'], start: blink, board: true, live: true },
   { i: i + 1, label: 'Colour', color: screen, board: true, live: true,
-    hint: 'The LED on the board and the one at the top of this page. It flashes with every MIDI message in either setting. Dark colours make it dimmer.' },
+    hint: 'The LED on the board and the one in the Display card. It flashes with every MIDI message in either setting. Dark colours make it dimmer.' },
 ];
 const MT_PARAMS = [
   { h: 'System' },

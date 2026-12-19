@@ -66,8 +66,8 @@ export const DE = {
   'Breathe': 'Atmen',
   'Blink': 'Blinken',
   'Colour': 'Farbe',
-  'The LED on the board and the one at the top of this page. It flashes with every MIDI message in either setting. Dark colours make it dimmer.':
-    'Die LED auf dem Board und die oben auf dieser Seite. Bei jeder MIDI-Nachricht blitzt sie, egal was hier eingestellt ist. Dunkle Farben machen sie schwächer.',
+  'The LED on the board and the one in the Display card. It flashes with every MIDI message in either setting. Dark colours make it dimmer.':
+    'Die LED auf dem Board und die in der Display-Karte. Bei jeder MIDI-Nachricht blitzt sie, egal was hier eingestellt ist. Dunkle Farben machen sie schwächer.',
   'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible. Analog output and USB audio alike.':
     'Der Frequenzgang von DAC und analogem Ausgang des Originals. Präsenzanhebung: +4 bis +5 dB um 12 kHz, darüber steiler Abfall. Deutlich hörbar. Analoger Ausgang und USB-Audio gleichermaßen.',
   'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle. Analog output and USB audio alike.':
