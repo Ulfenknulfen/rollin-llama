@@ -90,12 +90,13 @@ module mt32_la32 #(
     output logic [15:0] dbg_wfifo_ovf,  // window-write FIFO full on a write
     output logic [31:0] dbg_st_reads,   // ISR status reads answered
     output logic [15:0] dbg_st_dry,     // status reads answered with no latch
-    output logic [15:0] dbg_tick_drop,  // tick arrived while the chip was busy
+    output logic [15:0] dbg_tick_drop,  // ticks or samples lost: mt32_outbuf full
     output logic [15:0] dbg_race_retry, // 0x00 fetch discarded (sweep race)
     output logic [15:0] dbg_ev_cancel,  // stale events retracted on re-key
     output logic [7:0]  dbg_live,       // live wedge probe, ctrl-domain view
     // residual-saturation instruments: how often the published
-    // frame was a REPEAT (no fresh chip sample since the last publication),
+    // frame was a REPEAT (mt32_outbuf ran empty: the chip was late by more
+    // than its depth),
     // the worst consecutive run of repeats, and how often a tick strobe
     // found the chip still busy (a deferral). These size what's left after
     // the cache/read-ahead/drain-budget fixes.
@@ -488,8 +489,9 @@ module mt32_la32 #(
     // (that is the stray-note class at the pins).
     // The strobe is held in tick_pend and presented to the chip only
     // while the port is idle; port launches hold while a tick is pending or
-    // the chip is mid-tick. A strobe arriving while one is already pending is
-    // a genuine overrun (an actual loss, counted in dbg_tick_drop).
+    // the chip is mid-tick. Strobes arriving while one is already pending are
+    // queued (mt32_outbuf); one is only lost, and counted in dbg_tick_drop,
+    // when that queue is full.
     // Anti-starvation: a pending tick must
     // not lock the port out indefinitely. When the chip saturates (busy ≈
     // the whole 768-clock frame at dense beats), strict tick-priority
@@ -498,16 +500,11 @@ module mt32_la32 #(
     // spend even while a tick pends: >= 4 accesses/frame outruns the
     // firmware's write rate (~1 per frame), so the FIFO cannot grow, at the
     // cost of <= ~160 clocks of bounded tick delay.
-    logic tick_pend;
+    wire  tick_pend;                       // from mt32_outbuf, which counts the strobes
     logic [2:0] dgrant;
     wire  drain_want = !wf_empty || (sf_req_c ^ sf_req_q) || sf_pend;
     wire  tick_go = tick_pend && (rsvc == R_IDLE) && !chip_busy
                     && !(drain_want && dgrant != 3'd0);
-    always_ff @(posedge clk_root) begin
-        if (root_rst)              tick_pend <= 1'b0;
-        else if (tick && !tick_go) tick_pend <= 1'b1;
-        else if (tick_go && !tick) tick_pend <= 1'b0;
-    end
 
     always_ff @(posedge clk_root) begin
         if (root_rst) begin
@@ -619,11 +616,6 @@ module mt32_la32 #(
 
     wire chip_busy;
     assign dbg_busy = chip_busy;
-    always_ff @(posedge clk_root) begin
-        if (root_rst) dbg_tick_drop <= '0;
-        else if (tick && tick_pend && !tick_go && dbg_tick_drop != 16'hFFFF)
-            dbg_tick_drop <= dbg_tick_drop + 16'd1;
-    end
 
     la32_chip u_chip (
         .clk     (clk_root),
@@ -809,7 +801,7 @@ module mt32_la32 #(
     // applied before the first tick (the contract's recreation discipline);
     // the sync'd defaults are mode 0 / time 0 / level 0 = the kill state.
     logic rvp_pend, rev_wv_d, rev_boot;
-    wire  rev_wetv;
+    wire  rev_wetv, rev_busy;
     wire  rv_prm_go = rvp_pend && (rev_wv_d || rev_boot);
     always_ff @(posedge clk_root) begin
         if (root_rst) begin
@@ -830,46 +822,56 @@ module mt32_la32 #(
         .prm_wr(rv_prm_go),
         .in_l  (rvin_l), .in_r (rvin_r),
         .wet_l (wet_l),  .wet_r (wet_r),
-        .wet_valid (rev_wetv), .busy ()
+        .wet_valid (rev_wetv), .busy (rev_busy)
     );
 
+    // The chip reads the reverb's output at the end of its NEXT tick. When
+    // mt32_outbuf has ticks queued, the chip runs them back to back, so the
+    // reverb (~45 clocks per tick) must finish before the chip's shortest tick
+    // (16 three-clock reduce steps plus a visit to each of the 32 slots in
+    // two passes) ends. Sim-only check that it does.
+`ifndef SYNTHESIS
+    integer rev_overlap = 0;
+    always_ff @(posedge clk_root)
+        if (!root_rst && s_valid && rev_busy) begin
+            rev_overlap <= rev_overlap + 1;
+            if (rev_overlap < 5)
+                $error("mt32_la32: chip sample ready while the reverb is still busy");
+        end
+    final if (rev_overlap != 0)
+        $display("REVERB-OVERLAP TOTAL: %0d", rev_overlap);
+`endif
+
     // ---- output re-timing: the chip finishes its serial tick work at a
-    // workload-dependent instant, but the card's I2S free-runs its own frame
-    // timing and latches at ITS boundary. Jittering publication across the
-    // I2S boundary duplicates/drops samples deterministically (fs/2
-    // artifacts). So: capture the streams at s_valid, present
-    // them on the NEXT frame strobe — one frame of latency, fixed cadence.
-    logic signed [15:0] h_dry_l, h_dry_r, h_send_l, h_send_r, h_ret_l, h_ret_r;
-    logic               ov_r;
-    logic               h_fresh;        // a chip sample landed since last publish
-    logic [7:0]         rep_run;
+    // workload-dependent instant, sometimes after the next strobe, but the
+    // card's I2S free-runs its own frame timing. mt32_outbuf (which also queues
+    // the ticks, above) plays the samples in order at a fixed cadence.
+    wire signed [15:0] h_dry_l, h_dry_r, h_send_l, h_send_r, h_ret_l, h_ret_r;
+    wire               ov_r, ob_repeat, ob_fresh, ob_drop;
+    mt32_outbuf u_outbuf (
+        .clk (clk_root), .rst (root_rst), .tick (tick),
+        .pend (tick_pend), .go (tick_go),
+        .s_valid (s_valid), .s_data ({dry_l, dry_r, send_l, send_r, ret_l, ret_r}),
+        .out_data ({h_dry_l, h_dry_r, h_send_l, h_send_r, h_ret_l, h_ret_r}),
+        .out_valid (ov_r),
+        .repeat_p (ob_repeat), .fresh_p (ob_fresh), .drop_p (ob_drop)
+    );
+
+    logic [7:0] rep_run;
     always_ff @(posedge clk_root) begin
         if (root_rst) begin
-            h_dry_l <= '0; h_dry_r <= '0; h_send_l <= '0; h_send_r <= '0;
-            h_ret_l <= '0; h_ret_r <= '0; ov_r <= 1'b0;
-            h_fresh <= 1'b0; rep_run <= '0;
+            rep_run <= '0; dbg_tick_drop <= '0;
             dbg_frame_rep <= '0; dbg_rep_max <= '0; dbg_tick_defer <= '0;
         end else begin
-            if (s_valid) begin
-                h_dry_l <= dry_l;  h_dry_r <= dry_r;
-                h_send_l<= send_l; h_send_r<= send_r;
-                h_ret_l <= ret_l;  h_ret_r <= ret_r;
-                h_fresh <= 1'b1;
-            end
-            ov_r <= tick;
-            if (tick) begin
-                if (!h_fresh && !s_valid) begin  // publishing a repeat
-                    if (dbg_frame_rep != 16'hFFFF)
-                        dbg_frame_rep <= dbg_frame_rep + 16'd1;
-                    rep_run <= (rep_run == 8'hFF) ? rep_run : rep_run + 8'd1;
-                    if (rep_run + 8'd1 > dbg_rep_max && rep_run != 8'hFF)
-                        dbg_rep_max <= rep_run + 8'd1;
-                end else rep_run <= '0;
-                h_fresh <= 1'b0;                 // consumed by this publish
-                                                 // (overrides a same-edge set)
-                if (chip_busy && dbg_tick_defer != 8'hFF)
-                    dbg_tick_defer <= dbg_tick_defer + 8'd1;
-            end
+            if (ob_drop && dbg_tick_drop != 16'hFFFF) dbg_tick_drop <= dbg_tick_drop + 16'd1;
+            if (ob_repeat) begin
+                if (dbg_frame_rep != 16'hFFFF) dbg_frame_rep <= dbg_frame_rep + 16'd1;
+                if (rep_run != 8'hFF) begin
+                    rep_run <= rep_run + 8'd1;
+                    if (rep_run + 8'd1 > dbg_rep_max) dbg_rep_max <= rep_run + 8'd1;
+                end
+            end else if (ob_fresh) rep_run <= '0;
+            if (tick && chip_busy && dbg_tick_defer != 8'hFF) dbg_tick_defer <= dbg_tick_defer + 8'd1;
         end
     end
 

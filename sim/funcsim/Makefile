@@ -236,7 +236,7 @@ MCS96 := $(HDL)/mcs96
 LA_COMMON := $(MCS96)/mcs96_decode_pkg.sv $(MCS96)/mcs96_core.sv $(MCS96)/mcs96_sfr.sv $(MCS96)/mcs96_top.sv \
         $(MCS96)/mcs96_pacer.sv $(HDL)/mt32/mt32_xing.sv $(HDL)/mt32/mt32_fetch.sv $(MT32_RTL_DIR)/breverb_chip.sv \
         $(HDL)/card/midi_replayer.sv $(HDL)/card/audio_hash.sv $(CARD_COMMON) \
-        $(MT32_RTL_DIR)/la32_chip.sv $(HDL)/mt32/mt32_la32.sv
+        $(MT32_RTL_DIR)/la32_chip.sv $(HDL)/mt32/mt32_outbuf.sv $(HDL)/mt32/mt32_la32.sv
 MT32_RTL  := $(LA_COMMON) $(MCS96)/mt32_board.sv  $(HDL)/card/rl_top_mt32.sv
 CM32L_RTL := $(LA_COMMON) $(MCS96)/cm32l_board.sv $(HDL)/card/rl_top_cm32l.sv
 SONG_TB_MK1 := tb_song_fs_sc55mk1.sv ../psram/rl_sim_psram.sv ../psram/rl_sim_psram_pads.sv ../wav/rl_wav_rec.sv
