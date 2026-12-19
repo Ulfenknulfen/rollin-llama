@@ -90,7 +90,7 @@ module mt32_la32 #(
     output logic [15:0] dbg_wfifo_ovf,  // window-write FIFO full on a write
     output logic [31:0] dbg_st_reads,   // ISR status reads answered
     output logic [15:0] dbg_st_dry,     // status reads answered with no latch
-    output logic [15:0] dbg_tick_drop,  // ticks lost: mt32_outbuf's queue full
+    output logic [15:0] dbg_tick_drop,  // ticks or samples lost: mt32_outbuf full
     output logic [15:0] dbg_race_retry, // 0x00 fetch discarded (sweep race)
     output logic [15:0] dbg_ev_cancel,  // stale events retracted on re-key
     output logic [7:0]  dbg_live,       // live wedge probe, ctrl-domain view
@@ -801,7 +801,7 @@ module mt32_la32 #(
     // applied before the first tick (the contract's recreation discipline);
     // the sync'd defaults are mode 0 / time 0 / level 0 = the kill state.
     logic rvp_pend, rev_wv_d, rev_boot;
-    wire  rev_wetv;
+    wire  rev_wetv, rev_busy;
     wire  rv_prm_go = rvp_pend && (rev_wv_d || rev_boot);
     always_ff @(posedge clk_root) begin
         if (root_rst) begin
@@ -822,8 +822,25 @@ module mt32_la32 #(
         .prm_wr(rv_prm_go),
         .in_l  (rvin_l), .in_r (rvin_r),
         .wet_l (wet_l),  .wet_r (wet_r),
-        .wet_valid (rev_wetv), .busy ()
+        .wet_valid (rev_wetv), .busy (rev_busy)
     );
+
+    // The chip reads the reverb's output at the end of its NEXT tick. When
+    // mt32_outbuf has ticks queued, the chip runs them back to back, so the
+    // reverb (~45 clocks per tick) must finish before the chip's shortest tick
+    // (16 three-clock reduce steps plus a visit to each of the 32 slots in
+    // two passes) ends. Sim-only check that it does.
+`ifndef SYNTHESIS
+    integer rev_overlap = 0;
+    always_ff @(posedge clk_root)
+        if (!root_rst && s_valid && rev_busy) begin
+            rev_overlap <= rev_overlap + 1;
+            if (rev_overlap < 5)
+                $error("mt32_la32: chip sample ready while the reverb is still busy");
+        end
+    final if (rev_overlap != 0)
+        $display("REVERB-OVERLAP TOTAL: %0d", rev_overlap);
+`endif
 
     // ---- output re-timing: the chip finishes its serial tick work at a
     // workload-dependent instant, sometimes after the next strobe, but the

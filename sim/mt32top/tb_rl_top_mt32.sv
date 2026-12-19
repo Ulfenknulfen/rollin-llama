@@ -142,6 +142,10 @@ module tb_rl_top_mt32;
                        dut.u_la32.dbg_tick_drop,
                        dut.u_la32.dbg_wfifo_ovf,
                        dut.u_la32.dbg_st_dry);
+        final $display("CR_FRAME_REP %0d  CR_REP_MAX %0d  CR_TICK_DEFER %0d",
+                       dut.u_la32.dbg_frame_rep,
+                       dut.u_la32.dbg_rep_max,
+                       dut.u_la32.dbg_tick_defer);
         // adapter handshake trace, +crwin=<first-frame> (200-frame window)
         integer crw = -1;
         initial void'($value$plusargs("crwin=%d", crw));
