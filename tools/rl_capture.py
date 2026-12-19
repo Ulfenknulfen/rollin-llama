@@ -12,7 +12,9 @@ link (hdl/card/rl_audio_stream.sv):
                          hash frame count, overrun count, CRC-16
   0xA9 display     72 B: front-panel LCD writes (rl_disp_stream; counted, not decoded here)
   0xA8 info         9 B: (RP2040-injected, once a second) seq, persona
-                         telemetry fmt, frame rate x100 LE32, CRC-16 — the
+                         telemetry fmt (bit 7: the frames are tapped after
+                         the vintage output stage), frame rate x100 LE32,
+                         CRC-16 — the
                          WAV's sample rate comes from here (mk2: 33,103.45 Hz,
                          the others 32 kHz); --rate overrides it
 
@@ -22,6 +24,13 @@ from the received frames and compared, which proves the captured samples
 bit-exact from any join point. The running hash uses audio_hash's
 first-non-zero convention, so a capture started before playback also
 equals the card's own telemetry hash and the sim goldens for that piece.
+
+That holds for the unfiltered frames. With the running persona's vintage
+output stage on, the stream carries the filtered signal, as the DAC does: the
+hashes still prove that the capture is what the card sent, but they are not
+the telemetry hash or the goldens. Such a capture is reported as FILTERED,
+never as BIT-EXACT. Firmware from before the fmt bit cannot say so.
+Exit status: 0 bit-exact, 1 not verified, 2 filtered.
 
     python3 tools/rl_capture.py out.wav [--seconds N] [--golden HEX]
 
@@ -95,6 +104,7 @@ class Verifier:
         self.disp_seq = None; self.disp_gaps = 0; self.disp_overrun = 0; self.disp_writes = 0
         self.disp_t = None          # unwrapped tick (the packet ts is 16-bit, 8.192 s)
         self.fmt = None
+        self.post = None            # from 0xA8: True if any frame kept may be post-stage
 
     def _seq(self, s):
         self.pkts += 1
@@ -108,6 +118,7 @@ class Verifier:
                 self.joined = True
                 self.sidx_next = None
                 self.frames = []
+                self.post = None
                 self.run_h, self.run_n, self.heard = 0, 0, False
                 # the display packets seen so far came from the same stale
                 # backlog (possibly even from the previous persona)
@@ -140,7 +151,8 @@ class Verifier:
         self.sidx_next = sidx + 32
 
     def info(self, pk):
-        self.fmt = pk[2]
+        self.fmt = pk[2] & 0x7F
+        self.post = bool(self.post) or bool(pk[2] & 0x80)
         self.rate = struct.unpack_from('<I', pk, 3)[0] / 100.0
 
     def disp(self, pk):
@@ -351,8 +363,20 @@ def main():
         g = int(a.golden, 16)
         print(f"  golden    : {'MATCH' if g == v.run_h else 'MISMATCH'} ({a.golden})")
         ok = ok and g == v.run_h
-    print("BIT-EXACT" if ok else "NOT VERIFIED — see counters above")
-    sys.exit(0 if ok else 1)
+    if v.post:
+        print("  stage     : the vintage output stage is on (or the tap is set behind it): these are "
+              "the filtered frames, not the ones the goldens and the telemetry hash cover")
+    if ok and v.post is None and not a.golden:
+        print("  stage     : no info packet from the card, so it is unknown whether this is the "
+              "filtered signal; capture for more than a second")
+        ok = False
+    if not ok:
+        print("NOT VERIFIED — see above")
+    elif v.post:
+        print("FILTERED — complete, but after the output stage; switch the stage off for a bit-exact capture")
+    else:
+        print("BIT-EXACT")
+    sys.exit(1 if not ok else 2 if v.post else 0)
 
 
 if __name__ == '__main__':

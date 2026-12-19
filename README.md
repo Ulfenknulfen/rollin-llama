@@ -528,8 +528,10 @@ the same check for the board and for the file before it is written.
 
 Yes, as a 48 kHz stereo input to the computer, whichever persona is
 playing. It is off by default; turn it on in the flasher's Settings section.  
-There's also support for a separate bit-exact capture stream interface. This is
-primarily meant as a debugging tool, and is not a sound device.
+There's also support for a separate capture stream interface. This is primarily
+meant as a debugging tool, and is not a sound device. It is bit-exact as long
+as the vintage output stage is off; with the stage on it carries the filtered
+signal.
 
 **How is this different from a software emulator?**
 

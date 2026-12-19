@@ -458,7 +458,8 @@ checks every sample against the card's audio hashes. It needs pyusb and
 libusb, and the capture interface switched on in the web flasher's Settings
 card. `--seconds` sets the length, `--golden` compares the running hash
 with a known value, and `--disp` also writes the front-panel writes as a
-log:
+log. With the vintage output stage on it reports `FILTERED` instead of
+`BIT-EXACT`, because the stream then carries the filtered signal:
 
     python3 tools/rl_capture.py out.wav --seconds 30 --disp disp.log
 

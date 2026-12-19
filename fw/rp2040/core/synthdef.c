@@ -136,6 +136,8 @@ void synthdef_stage_push(int kind)
     bulk_write_halfword(RL_AN_HW, (uint16_t)(on | (on | tap) << 1));
 }
 
+int synthdef_stage_post(void) { return has_stage(running) && (stage_on(running) || tap); }
+
 void synthdef_stage_set(uint8_t mode)
 {
     tap = (mode & RL_AN_TAP) != 0;
