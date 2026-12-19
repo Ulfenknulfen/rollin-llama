@@ -895,9 +895,6 @@ static volatile uint8_t  led_fade_from;     // gain at the start of FADE
 static volatile uint8_t  led_gain;          // last rendered gain, pre-gamma
 static volatile uint8_t  led_pat_midi;      // LED_PATTERN_MIDI: MIDI flashes showing
 
-static volatile uint8_t  led_lvl, led_peak; // for hal_led_level
-static void led_note(uint32_t g) { led_lvl = (uint8_t)g; if (g > led_peak) led_peak = (uint8_t)g; }
-
 static bool led_tick(repeating_timer_t *t)
 {
     (void)t;
@@ -909,7 +906,6 @@ static bool led_tick(repeating_timer_t *t)
         uint32_t p = led_period;
         if (now % p >= p / 2)
             c = 0;
-        led_note(c ? 255 : 0);
         led_render(c);
         return true;
     }
@@ -930,10 +926,9 @@ static bool led_tick(repeating_timer_t *t)
         if (led_effect == LED_PATTERN_MIDI) {
             // the idle blink of the BeepBlaster and OPL3 personas, dimmed on
             // the same curve as the breath; their MIDI flashes stay at full
-            g = c ? LED_PAT_GAIN : 0;
+            g = LED_PAT_GAIN;
             goto render;
         }
-        led_note(c ? 255 : 0);
         led_render(c);
         return true;
     }
@@ -971,7 +966,6 @@ static bool led_tick(repeating_timer_t *t)
     }
     led_gain = (uint8_t)g;
 render:;
-    led_note(g);
     // perceptual curve (gain squared), applied per channel in 16-bit:
     // level = c * g^2 * 256 / 255^2, max 255*255*255*256 = 4.24e9 fits 32 bits
     uint32_t gg = g * g;
@@ -1044,13 +1038,20 @@ void hal_led(int r, int g, int b)
 
 void hal_led_recolour(int r, int g, int b) { led_colour = LED_PACK(r, g, b); }
 
-uint8_t hal_led_level(void)
+int hal_led_state(uint8_t *phase, uint32_t *flash_ms)
 {
-    uint32_t irq = save_and_disable_interrupts();
-    uint8_t p = led_peak;
-    led_peak = led_lvl;
-    restore_interrupts(irq);
-    return p;
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    *phase = 0; *flash_ms = led_flash_ms;
+    if (led_effect == LED_STEADY) {
+        if (led_st != ST_IDLE) return HAL_LED_MIDI;
+        *phase = (uint8_t)((now - led_t0) % BREATHE_MS * 128 / BREATHE_MS);
+        return HAL_LED_BREATHE;
+    }
+    if (led_effect != LED_PATTERN_MIDI) return HAL_LED_ALARM;
+    if (led_pat_midi && now - led_last_midi_ms < IDLE_AFTER_MS) return HAL_LED_MIDI;
+    uint32_t cycle = led_unit * led_nbits;
+    *phase = (uint8_t)(now % cycle * 128 / cycle);
+    return HAL_LED_BLINK;
 }
 
 void hal_led_blink(int r, int g, int b, int hz)

@@ -143,9 +143,10 @@ void     hal_led_pattern(int r, int g, int b, uint64_t bits, int nbits, int unit
 void     hal_led_pattern_midi(int r, int g, int b, uint64_t bits, int nbits, int unit_ms);
 // The same effect in another colour, without starting it again.
 void     hal_led_recolour(int r, int g, int b);
-// Brightness now, 0..255 as the eye sees it, and at least the brightest since
-// the last call, so a short MIDI flash is not missed.
-uint8_t  hal_led_level(void);
+// What the LED does: breathing or double blink and where in its cycle (0..127),
+// flashing with MIDI and the time of the last flash, or an alarm's blinking.
+enum { HAL_LED_BREATHE, HAL_LED_BLINK, HAL_LED_MIDI, HAL_LED_ALARM };
+int      hal_led_state(uint8_t *phase, uint32_t *flash_ms);
 uint32_t hal_millis(void);
 int      hal_persona_sw(void);           // GP26 switch level (card only)
 

@@ -642,23 +642,41 @@ function updateLed() {
   if (!personaKnown) { ledSeen = false; ledNow = null; }
   drawLed();
 }
+// The board says what the LED does, once; the movement runs here, as an
+// opacity animation, which costs the page nothing to draw.
+const LED_ANIM = [
+  { frames: [{ opacity: 1 }, { opacity: .32 }, { opacity: 1 }], duration: 3000, iterations: Infinity },             // breathe
+  { frames: [[0, .65], [.2, .65], [.2, 0], [.3, 0], [.3, .65], [.5, .65], [.5, 0], [1, 0]]
+      .map(([offset, opacity]) => ({ offset, opacity })), duration: 1000, iterations: Infinity },                   // double blink
+  { frames: [{ opacity: 1 }, { opacity: 0 }], duration: 140, iterations: 1 },                                       // a MIDI flash
+  { frames: [{ opacity: 1, offset: 0 }, { opacity: 1, offset: .5 }, { opacity: 0, offset: .5 }, { opacity: 0, offset: 1 }], duration: 500, iterations: Infinity },
+];
+let ledAnim = null;
+function ledMove(what, phase) {
+  ledAnim?.cancel();
+  const a = LED_ANIM[what];
+  ledAnim = $('led').firstElementChild.animate(a.frames, { duration: a.duration, iterations: a.iterations });
+  ledAnim.currentTime = what < 2 ? a.duration * phase / 128 : 0;
+}
 function drawLed() {
   $('led-wrap').classList.toggle('hidden', !ledSeen);
   const busy = personaKnown && persona.state === PSTATE_STARTING;
+  if (busy && !$('led').classList.contains('busy')) { ledAnim?.cancel(); ledAnim = null; }
   $('led').classList.toggle('busy', busy);
   if (!ledNow) return;
-  const [src, level, r, g, b] = ledNow;
+  const [src, , r, g, b] = ledNow;
   const s = SYNTHS.find(x => x.id.toLowerCase() === buttonId(persona.id).toLowerCase());
-  const c = busy || !src ? '#ff2a20' : src === 2 ? hex7(r, g, b) : isBeep(persona.id) ? LED_BEEP
+  const c = busy || !(src & 3) ? '#ff2a20' : (src & 3) === 2 ? hex7(r, g, b) : isBeep(persona.id) ? LED_BEEP
     : bankOf(persona.id) > 0 ? LED_BANK : s ? s.params.find(p => p.color).color : '#ffffff';
-  $('led').style.setProperty('--led', c);
-  $('led').style.setProperty('--level', busy ? 1 : level / 127);
+  if ($('led').style.getPropertyValue('--led') !== c) $('led').style.setProperty('--led', c);
 }
 function feedLed(d) {
   if (d.length !== 11 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C || d[4] !== 0x10) return false;
   ledSeen = true;
+  const was = ledNow;
   ledNow = [...d.slice(5, 10)];
-  drawLed();
+  if (!was || was[0] !== ledNow[0] || was.slice(2).join() !== ledNow.slice(2).join()) drawLed();   // not for every flash
+  if (persona.state !== PSTATE_STARTING && (!was || was[0] !== ledNow[0] || d[5] >> 2 === 2 || !ledAnim)) ledMove(d[5] >> 2 & 3, d[6]);
   return true;
 }
 document.addEventListener('visibilitychange', updateLed);

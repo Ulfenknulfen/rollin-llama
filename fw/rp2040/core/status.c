@@ -155,6 +155,7 @@ void status_led_refresh(void)
 static int led_stream, led_sent_ok;
 static uint32_t led_lease, led_tick_ms;
 static uint8_t led_sent[5];
+static uint32_t led_sent_flash, led_sent_ms;
 
 void status_led_cmd(uint8_t n, uint32_t now)
 {
@@ -171,11 +172,17 @@ void status_led_tick(uint32_t now)
     if (now - led_tick_ms < STATUS_LED_TICK_MS) return;
     led_tick_ms = now;
     int src = state != STATUS_RUNNING ? 0 : is_own ? 2 : 1;
-    uint8_t m[11] = { 0xF0, 0x7D, 'R', 'L', 0x10, (uint8_t)src, (uint8_t)(hal_led_level() >> 1), 0, 0, 0, 0xF7 };
+    uint8_t phase; uint32_t flash;
+    int what = hal_led_state(&phase, &flash);
+    uint8_t m[11] = { 0xF0, 0x7D, 'R', 'L', 0x10, (uint8_t)(src | what << 2), 0, 0, 0, 0, 0xF7 };
     if (src == 2) memcpy(m + 7, own, 3);
-    if (led_sent_ok && !memcmp(led_sent, m + 5, 5)) return;
-    if (!hal_midi_reply_try(m, sizeof m)) return;        // no room: the next tick
+    // only what is new: the host runs the breath and the blink itself
+    int same = led_sent_ok && !memcmp(led_sent, m + 5, 5);
+    if (same && (what != HAL_LED_MIDI || flash == led_sent_flash || now - led_sent_ms < STATUS_LED_FLASH_MS)) return;
     memcpy(led_sent, m + 5, 5);
+    m[6] = phase;
+    if (!hal_midi_reply_try(m, sizeof m)) { led_sent_ok = 0; return; }        // no room: the next tick
+    led_sent_flash = flash; led_sent_ms = now;
     led_sent_ok = 1;
 }
 

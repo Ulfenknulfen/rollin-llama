@@ -91,7 +91,7 @@ void hal_bulk_sync(void) { }
 void hal_mute(int m)            { request(REQ_MUTE, m); }
 uint32_t hal_millis(void)       { return (uint32_t)request(REQ_MILLIS, 0); }
 void hal_led_recolour(int r, int g, int b) { hal_led(r, g, b); }
-uint8_t hal_led_level(void) { return 0; }
+int hal_led_state(uint8_t *p, uint32_t *f) { *p = 0; *f = 0; return 0; }
 void hal_led(int r, int g, int b) { request(REQ_LED, ((int64_t)(r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)); }
 
 // sim flash: a test-registered buffer (flash is MCU-local; zero sim time)

@@ -31,13 +31,16 @@ status_state_t status_state(void);
 void status_set_led_cfg(int (*cfg)(int kind, int *blink, uint8_t rgb[3]));
 void status_led_refresh(void);
 // What the LED does, for a host (the web flasher draws it), USB-MIDI only:
-//   F0 7D 52 4C 10 <n> F7   host -> card: 2 = send now and on every change,
+//   F0 7D 52 4C 10 <n> F7   host -> card: 2 = send now and when it changes,
 //        1 = go on, 0 = stop; stops by itself after STATUS_LED_LEASE_MS
-//   F0 7D 52 4C 10 <src> <level> <r> <g> <b> F7   card -> host: 0 = red, a
-//        start or an error, 1 = the persona's own colour, 2 = the user's,
-//        r g b 0..127; level 0..127 as the eye sees it
+//   F0 7D 52 4C 10 <what> <phase> <r> <g> <b> F7   card -> host: bits 0-1:
+//        0 = red, a start or an error, 1 = the persona's own colour, 2 = the
+//        user's, r g b 0..127; bits 2-3: HAL_LED_*. Breath and blink are sent
+//        once, with the phase 0..127, MIDI flashes at most every
+//        STATUS_LED_FLASH_MS
 #define STATUS_LED_LEASE_MS 5000
 #define STATUS_LED_TICK_MS  20
+#define STATUS_LED_FLASH_MS 100
 void status_led_cmd(uint8_t n, uint32_t now_ms);
 void status_led_tick(uint32_t now_ms);
 #endif
