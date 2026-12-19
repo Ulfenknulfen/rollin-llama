@@ -173,6 +173,7 @@ T sim-audio_stream quick "$VL" "" "make -C sim/audio_stream run" "the audio capt
 T sim-bulk quick "$VL" "" "make -C sim/bulk run" "the bulk link from the RP2040"
 T sim-dac_gain quick "$VL" "" "make -C sim/dac_gain run" "the DAC gain stage"
 T sim-disp_stream quick "$VL" "" "make -C sim/disp_stream run" "the display stream"
+T sim-mt32_outbuf quick "$VL" "" "make -C sim/mt32_outbuf run" "the buffer behind the LA32 chip: late samples"
 T sim-midi_ovf quick "$VL" "" "make -C sim/midi_ovf run" "MIDI overflow in the CPU, the UART FIFO and the MIDI queue"
 T sim-psram quick "$VL" "" "make -C sim/psram run" "the PSRAM controller against a PSRAM model"
 T sim-sm_romfill quick "$VL" "" "make -C sim/sm_romfill run" "the sub-MCU ROM fill"

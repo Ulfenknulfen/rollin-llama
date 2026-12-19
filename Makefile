@@ -42,7 +42,7 @@
 
 CLEAN_DIRS := sim/analog_stage sim/audio_stream sim/bulk sim/cm32ltop \
               sim/dac_gain sim/disp_stream sim/funcsim sim/gs2ktop sim/live \
-              sim/mcs96/pacer sim/mcs96/sfr sim/midi_ovf sim/mt32top \
+              sim/mcs96/pacer sim/mcs96/sfr sim/midi_ovf sim/mt32_outbuf sim/mt32top \
               sim/psram sim/rp2040 sim/sc55mk1 sim/sc55mk1top sim/sc55mk2 \
               sim/sm_romfill sim/uart sim/wav sim/wcache
 

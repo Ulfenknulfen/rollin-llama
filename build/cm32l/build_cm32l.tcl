@@ -57,6 +57,7 @@ read_verilog -sv $REPO/hdl/mt32/mt32_xing.sv
 read_verilog -sv $REPO/hdl/mt32/mt32_fetch.sv
 read_verilog -sv $MT32_RTL/rtl/breverb_chip.sv
 read_verilog -sv $MT32_RTL/rtl/la32_chip.sv
+read_verilog -sv $REPO/hdl/mt32/mt32_outbuf.sv
 read_verilog -sv $REPO/hdl/mt32/mt32_la32.sv
 read_verilog -sv $REPO/hdl/card/midi_replayer.sv
 read_verilog -sv $REPO/hdl/card/audio_hash.sv

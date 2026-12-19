@@ -286,6 +286,11 @@ module tb_rl_top_cm32l;
         end
         final if (cg_ovl != 0)
             $display("CONTRACT-VIOLATION TOTAL: %0d mid-tick access cycles", cg_ovl);
+        final $display("CR_TICK_DROP %0d  CR_FRAME_REP %0d  CR_REP_MAX %0d  CR_TICK_DEFER %0d",
+                       dut.u_la32.dbg_tick_drop,
+                       dut.u_la32.dbg_frame_rep,
+                       dut.u_la32.dbg_rep_max,
+                       dut.u_la32.dbg_tick_defer);
 
     // stuck-catcher progress: print whenever the wrapper's max
     // unserviced-live duration advances — the frame tag locates the episode
