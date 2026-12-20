@@ -19,7 +19,7 @@ module gs_engine_p #(parameter NS = 128, parameter SW = 7,
     input  wire        wr_v, input wire [SW-1:0] wr_slot, input wire [5:0] wr_off, input wire [15:0] wr_data,
     input  wire        frame,
     output reg         frame_v,
-    output reg  signed [23:0] bus_l, bus_r, bus_rl, bus_rr, bus_cl, bus_cr,      // dry, reverb send L/R, chorus send L/R
+    output reg  signed [29:0] bus_l, bus_r, bus_rl, bus_rr, bus_cl, bus_cr,      // dry, reverb send L/R, chorus send L/R: 24.6
     output wire        busy,
     output reg         slot_v, output reg [SW-1:0] slot_id, output reg signed [15:0] slot_out, output reg [31:0] slot_step, output reg slot_starved,
     output wire        gsb_rd_req, output wire [22:0] gsb_rd_addr, output wire [3:0] gsb_rd_blen,
@@ -180,13 +180,15 @@ module gs_engine_p #(parameter NS = 128, parameter SW = 7,
         step_c[8] <= step_mod; for (kk = 9; kk <= 13; kk = kk + 1) step_c[kk] <= step_c[kk - 1];
     end
     // c6: SVF pipe in (isamp and gain6 valid), out at c12
-    wire [63:0] svf_o; wire signed [15:0] fy12;
+    wire [63:0] svf_o; wire signed [21:0] fy12;
     gs_svf_pipe u_svf(.clk, .st_in(svf6), .x(isamp), .f(f6), .q(q6), .byp(byp6), .st_out(svf_o), .y(fy12));
     wire [CW-1:0] c12 = ctx[12]; wire v12 = c12[CW-1], tick12 = c12[CW-2]; wire [SW-1:0] s12 = c12[CW-3 -: SW];
     // c12: svf writeback, VCA
-    wire signed [32:0] vca12 = fy12 * $signed({1'b0, gain_c[12]}); wire signed [17:0] vs12 = vca12[32:15];
-    wire signed [15:0] vout12 = !tick12 ? 16'sd0 : (vs12 > 18'sd32767) ? 16'sd32767 : (vs12 < -18'sd32768) ? -16'sd32768 : vs12[15:0];
-    reg signed [15:0] out13;
+    // 16.6 from here to the effects' inputs: cut to 16 bits per voice, the truncation noise of many
+    // voices added up in the reverb to an audible hiss
+    wire signed [38:0] vca12 = fy12 * $signed({1'b0, gain_c[12]}); wire signed [23:0] vs12 = vca12[38:15];
+    wire signed [21:0] vout12 = !tick12 ? 22'sd0 : (vs12 > 24'sd2097151) ? 22'sh1FFFFF : (vs12 < -24'sd2097152) ? 22'sh200000 : vs12[21:0];
+    reg signed [21:0] out13;
     always_ff @(posedge clk) begin
         out13 <= vout12;
         if (v12 && tick12) svf_st[s12] <= svf_o;
@@ -200,8 +202,8 @@ module gs_engine_p #(parameter NS = 128, parameter SW = 7,
     wire [15:0] grl13 = c13[CW-3-SW-123 -: 16], grr13 = c13[CW-3-SW-139 -: 16], gcl13 = c13[CW-3-SW-155 -: 16], gcr13 = c13[CW-3-SW-171 -: 16];
     wire [23:0] pre13 = c13[CW-3-SW-187 -: 24], loop13 = c13[CW-3-SW-211 -: 24]; wire [5:0] adj13 = c13[CW-3-SW-235 -: 6]; wire os13 = c13[2], bk13 = c13[1], delta13 = c13[0];
     wire [31:0] step13 = step_c[13];
-    wire signed [32:0] m_l = out13 * $signed({1'b0, pan13[31:16]}), m_r = out13 * $signed({1'b0, pan13[15:0]});
-    wire signed [32:0] m_rl = out13 * $signed({1'b0, grl13}), m_rr = out13 * $signed({1'b0, grr13}), m_cl = out13 * $signed({1'b0, gcl13}), m_cr = out13 * $signed({1'b0, gcr13});
+    wire signed [38:0] m_l = out13 * $signed({1'b0, pan13[31:16]}), m_r = out13 * $signed({1'b0, pan13[15:0]});
+    wire signed [38:0] m_rl = out13 * $signed({1'b0, grl13}), m_rr = out13 * $signed({1'b0, grr13}), m_cl = out13 * $signed({1'b0, gcl13}), m_cr = out13 * $signed({1'b0, gcr13});
     wire [77:0] pos_a; gs_pos_f u_pos_a(.st_in(pos13), .ld(1'b0), .adv(tick13), .pre(pre13), .loop(loop13), .oneshot(os13), .backwards(bk13), .delta(delta13), .adj(adj13), .step(step13), .st_out(pos_a), .phase(), .k0(), .k1(), .k2(), .k3(), .zmask(), .done());
     wire [25:0] rk0, rk1, rk2, rk3;
     gs_pos_f u_pos_r(.st_in(pos_a), .ld(1'b0), .adv(1'b0), .pre(pre13), .loop(loop13), .oneshot(os13), .backwards(bk13), .delta(delta13), .adj(adj13), .step(32'd0), .st_out(), .phase(), .k0(rk0), .k1(rk1), .k2(rk2), .k3(rk3), .zmask(), .done());
@@ -218,10 +220,10 @@ module gs_engine_p #(parameter NS = 128, parameter SW = 7,
             if ((on13 || start13) && !on_n13) begin f_off <= 1'b1; f_off_slot <= s13; end
             if (on_n13 || (armed13 && !start13)) begin rq_v <= 1'b1; rq_slot <= s13; rq_o0 <= rk0; rq_o1 <= rk1; rq_o2 <= rk2; rq_o3 <= rk3; rq_par <= ~par; end
             if (tick13) begin
-                bus_l <= bus_l + {{6{m_l[32]}}, m_l[32:15]}; bus_r <= bus_r + {{6{m_r[32]}}, m_r[32:15]};
-                bus_rl <= bus_rl + {{6{m_rl[32]}}, m_rl[32:15]}; bus_rr <= bus_rr + {{6{m_rr[32]}}, m_rr[32:15]};
-                bus_cl <= bus_cl + {{6{m_cl[32]}}, m_cl[32:15]}; bus_cr <= bus_cr + {{6{m_cr[32]}}, m_cr[32:15]};
-                slot_v <= 1'b1; slot_id <= s13; slot_out <= out13; slot_step <= step13; slot_starved <= starved13;
+                bus_l <= bus_l + {{6{m_l[38]}}, m_l[38:15]}; bus_r <= bus_r + {{6{m_r[38]}}, m_r[38:15]};
+                bus_rl <= bus_rl + {{6{m_rl[38]}}, m_rl[38:15]}; bus_rr <= bus_rr + {{6{m_rr[38]}}, m_rr[38:15]};
+                bus_cl <= bus_cl + {{6{m_cl[38]}}, m_cl[38:15]}; bus_cr <= bus_cr + {{6{m_cr[38]}}, m_cr[38:15]};
+                slot_v <= 1'b1; slot_id <= s13; slot_out <= out13[21:6]; slot_step <= step13; slot_starved <= starved13;
                 if (starved13) starve_cnt <= starve_cnt + 16'd1;
             end
         end
