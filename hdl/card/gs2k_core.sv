@@ -95,7 +95,7 @@ module gs2k_core #(
     end
 
     // ---- engine + effects -----------------------------------------------------------------
-    wire signed [23:0] bus_l, bus_r, bus_rl, bus_rr, bus_cl, bus_cr;
+    wire signed [29:0] bus_l, bus_r, bus_rl, bus_rr, bus_cl, bus_cr;
     gs_engine_p #(.NS(128), .SW(7)) u_engine (
         .clk(clk), .rst(rst),
         .wr_v(eng_wr), .wr_slot(eng_slot), .wr_off(eng_off), .wr_data(wr_d),

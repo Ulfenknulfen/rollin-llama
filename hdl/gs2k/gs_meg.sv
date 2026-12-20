@@ -6,8 +6,8 @@
 // coefficients, delay offsets and LFO registers are all written by the CPU over the bulk link (the window below), so nothing
 // program- or ROM-specific lives here; the firmware loads the MU2000-shaped reverb + chorus from the GS pack.
 //
-// Per frame: the six engine buses in; R0..R3 <- sat24(reverb send L/R, chorus send L/R << 6), R6 <- 0, the rings' frame counters
-// advance, microwords 0..ULEN-1 issue one per clock, then out = sat16(dry + (R4/R5 >>> 6)) and the LFO counters advance.
+// Per frame: the six engine buses in; R0..R3 <- sat24(reverb send L/R, chorus send L/R: 24.6), R6 <- 0, the rings' frame counters
+// advance, microwords 0..ULEN-1 issue one per clock, then out = sat16(dry + R4/R5, rounded from 24.6) and the LFO counters advance.
 // Pipeline (instruction issued at S0 = cycle t): S0 microword fetch (BRAM, uq at t+1), S1 decode, register / coefficient / offset
 // reads, address, memory and sine read addresses; S2 multiply (BRAM data at t+3); S3 accumulate + finish, memory decode, LFO value;
 // S4 register-file and memory write at the end of t+4. A result of slot i is readable by slot i + 4.
@@ -22,7 +22,7 @@ module gs_meg #(parameter SINE_HEX = "meg_sine.hex", parameter integer MEM_NR = 
     input  wire        clk, rst,
     input  wire        wr_v, input wire [11:0] wr_off, input wire [15:0] wr_data,
     input  wire        in_v,
-    input  wire signed [23:0] bus_l, bus_r, bus_rl, bus_rr, bus_cl, bus_cr,
+    input  wire signed [29:0] bus_l, bus_r, bus_rl, bus_rr, bus_cl, bus_cr,
     output reg         out_v,
     output reg  signed [15:0] out_l, out_r,
     output wire        busy
@@ -35,6 +35,9 @@ module gs_meg #(parameter SINE_HEX = "meg_sine.hex", parameter integer MEM_NR = 
     endfunction
     function automatic signed [15:0] sat16(input signed [24:0] v);
         sat16 = (v > 25'sd32767) ? 16'sd32767 : (v < -25'sd32768) ? -16'sd32768 : v[15:0];
+    endfunction
+    function automatic signed [15:0] rnd16(input signed [29:0] d, input signed [23:0] r);   // 24.6 + 24.6, to the nearest
+        logic signed [30:0] t; t = 31'(d) + 31'(r) + 31'sd32; rnd16 = sat16(t[30:6]);
     endfunction
     function automatic [15:0] mem_enc(input signed [23:0] x);    // sign, e, m: |x| = m (e = 0) or (m | 0x800) << (e - 1), truncated
         reg [23:0] a; reg [3:0] e; integer k;
@@ -95,7 +98,7 @@ module gs_meg #(parameter SINE_HEX = "meg_sine.hex", parameter integer MEM_NR = 
     typedef enum logic [2:0] {ST_IDLE, ST_IN, ST_RUN, ST_DRAIN, ST_OUT1, ST_OUT2} st_t;
     st_t st; assign busy = (st != ST_IDLE);
     reg [2:0] in_i; reg [9:0] pc; reg [3:0] drain; reg issue0;
-    reg signed [23:0] xl, xr, xrl, xrr, xcl, xcr, ret_l;
+    reg signed [29:0] xl, xr, xrl, xrr, xcl, xcr, ret_l;
     reg [15:0] n_r; reg [11:0] n_c;
     reg in_we; reg [6:0] in_wa; reg signed [23:0] in_wd;
 
@@ -249,10 +252,10 @@ module gs_meg #(parameter SINE_HEX = "meg_sine.hex", parameter integer MEM_NR = 
                 ST_IN: begin                                             // R0..R3 inputs, R6 = 0
                     in_we <= 1'b1;
                     case (in_i)
-                        3'd0: begin in_wa <= 7'd0; in_wd <= sat24(50'(xrl) <<< 6); end
-                        3'd1: begin in_wa <= 7'd1; in_wd <= sat24(50'(xrr) <<< 6); end
-                        3'd2: begin in_wa <= 7'd2; in_wd <= sat24(50'(xcl) <<< 6); end
-                        3'd3: begin in_wa <= 7'd3; in_wd <= sat24(50'(xcr) <<< 6); end
+                        3'd0: begin in_wa <= 7'd0; in_wd <= sat24(50'(xrl)); end
+                        3'd1: begin in_wa <= 7'd1; in_wd <= sat24(50'(xrr)); end
+                        3'd2: begin in_wa <= 7'd2; in_wd <= sat24(50'(xcl)); end
+                        3'd3: begin in_wa <= 7'd3; in_wd <= sat24(50'(xcr)); end
                         default: begin in_wa <= 7'd6; in_wd <= 24'sd0; end
                     endcase
                     in_i <= in_i + 3'd1;
@@ -265,7 +268,7 @@ module gs_meg #(parameter SINE_HEX = "meg_sine.hex", parameter integer MEM_NR = 
                 ST_DRAIN: begin drain <= drain + 4'd1; if (drain == 4'd6) st <= ST_OUT1; end
                 ST_OUT1: begin ret_l <= RA[7'd4]; st <= ST_OUT2; end
                 ST_OUT2: begin
-                    out_l <= sat16(25'(xl) + 25'(ret_l >>> 6)); out_r <= sat16(25'(xr) + 25'(RA[7'd5] >>> 6)); out_v <= 1'b1; st <= ST_IDLE;
+                    out_l <= rnd16(xl, ret_l); out_r <= rnd16(xr, RA[7'd5]); out_v <= 1'b1; st <= ST_IDLE;
                     for (ii = 0; ii < 4; ii = ii + 1) lctr[ii] <= lctr[ii] + linc[ii];
                 end
                 default: st <= ST_IDLE;

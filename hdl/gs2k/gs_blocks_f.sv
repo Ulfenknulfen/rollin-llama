@@ -127,7 +127,7 @@ module gs_svf_pipe (
     input  wire signed [15:0] f, q,       // Q2.14, Q3.13
     input  wire        byp,
     output wire [63:0] st_out,
-    output wire signed [15:0] y
+    output wire signed [21:0] y           // 16.6, the chip's width here
 );
     function automatic signed [31:0] sat32(input signed [34:0] v);
         sat32 = (v > 35'sd2147483647) ? 32'sd2147483647 : (v < -35'sd2147483648) ? -32'sd2147483648 : v[31:0];
@@ -156,7 +156,7 @@ module gs_svf_pipe (
     wire signed [31:0] low_o = bp[6] ? xi[6] : lo[6], band_o = bp[6] ? 32'sd0 : ba[6];
     assign st_out = {low_o, band_o};
     wire signed [19:0] lo20 = low_o[31:12];
-    assign y = bp[6] ? xx[6] : (lo20 > 20'sd32767) ? 16'sd32767 : (lo20 < -20'sd32768) ? -16'sd32768 : low_o[27:12];
+    assign y = bp[6] ? {xx[6], 6'b0} : (lo20 > 20'sd32767) ? 22'sh1FFFFF : (lo20 < -20'sd32768) ? 22'sh200000 : low_o[27:6];
 endmodule
 
 `default_nettype wire
