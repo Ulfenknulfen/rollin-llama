@@ -30,6 +30,12 @@ int main(void)
       CHECK(msgs == 3 + 8, "three effect bytes, then the channels (%d)", msgs); }
     // the checksum of every effect message
     for (int i = 0; i < 3; i++) { int s = 0; for (int k = 5; k < 10; k++) s += log_[11 * i + k]; CHECK((s & 127) == 0, "checksum %d", i); }
+    // a macro after single values: the synth takes the macro's, so do we
+    FEED(0xF0,0x41,0x10,0x42,0x12,0x40,0x01,0x38,0x02,0x05,0xF7);   // chorus macro after nothing of the chorus
+    FEED(0xF0,0x41,0x10,0x42,0x12,0x40,0x01,0x30,0x05,0x0A,0xF7);   // reverb macro again
+    replay();
+    { int has33 = 0, has38 = 0; for (int i = 0; i + 8 < log_n; i++) if (log_[i] == 0xF0 && log_[i + 6] == 0x01) { if (log_[i + 7] == 0x33) has33 = 1; if (log_[i + 7] == 0x38) has38 = 1; }
+      CHECK(!has33 && has38 && log_[8] == 0x05, "a reverb macro drops the reverb values kept before it, keeps the chorus"); }
     FEED(0xB2, 121, 0); FEED(0xB2, 11, 50); FEED(0xB2, 121, 0); replay();
     { int e = 0; for (int i = 0; i + 2 < log_n; i++) if (log_[i] == 0xB2 && log_[i + 1] == 11) e = 1; CHECK(!e, "reset all controllers: expression full again"); }
     FEED(0xF0,0x41,0x10,0x42,0x12,0x40,0x00,0x7F,0x00,0x41,0xF7); replay(); CHECK(msgs == 0, "GS Reset forgets it all");
