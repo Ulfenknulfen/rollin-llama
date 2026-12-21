@@ -4,6 +4,22 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — Firmware: no printf, no serial output
+
+- Commit: `Firmware: printf and the serial output are out, 5.5 KB of the slot free again`
+- Files: `fw/rp2040/tierb/main.c`, `fw/rp2040/tierb/CMakeLists.txt`.
+- Out: the two messages in `main.c` (firmware CRC wrong, board too old for the
+  image), the SDK's printf and stdio, and the text of the SDK's panic(), which
+  now stops at a breakpoint. No port ever carried any of it: stdio was never
+  started, and both UARTs are in use (MIDI in, FPGA link). Those stay as they are.
+- The LED shows both errors as before (SOS, red at 2 Hz); `fw_check_diag` over
+  SWD still has the CRC result. `BOOT_TRACE` in `persona.c` stays: it exists
+  only in the `sim/rp2040` tests, never in the firmware.
+- Size: 122,920 → 117,244 of 131,072 bytes (xPack 14.2.1), 13,828 free
+  instead of 8,152.
+- The build stops if printf, puts or putchar get into the firmware again.
+- Why: room for the display module. Not for upstream: Eivind's firmware keeps them.
+
 ## 2026-12-21 — USB audio: 48-tap resampler, steep edge at 16 kHz
 
 - Commit: `USB audio: 48-tap resampler that ends at 16 kHz like the original, no crackle on MT-32 attacks`
