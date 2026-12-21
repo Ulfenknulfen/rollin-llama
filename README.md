@@ -31,7 +31,8 @@
 > instrument sets of your own. The release candidate 1.2.0_RC1 is in `main`. Use the flasher that
 > comes with the firmware ([`WebLlamero.exe`](#windows-offline-flasher) or this
 > repo's `docs/`): the online flasher of the original project does not know
-> this firmware's flash layout and settings.
+> this firmware's flash layout and settings. Changes kept in this fork only, not
+> meant for the original project, are logged in [`FORK-CHANGES.md`](FORK-CHANGES.md).
 
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
