@@ -380,13 +380,18 @@ int main(void)
     fw_check_diag[1] = crc_got;
     fw_check_diag[2] = (uint32_t)(hal_time_us() - t_crc);
     int manifest_ok = 0;
-    if (fw_rc != RL_FW_OK)
+    if (fw_rc != RL_FW_OK) {
+        printf("fw: image CRC check failed (rc %d: trailer len %lu crc %08lx, image %lu computed %08lx) -- refusing to boot personas\n",
+               fw_rc, (unsigned long)rl_fw_trailer.len, (unsigned long)rl_fw_trailer.crc,
+               (unsigned long)fw_len, (unsigned long)crc_got);
         status_fw_corrupt();
-    else
+    } else
         manifest_ok = (rl_manifest_load() == 0);
     if (manifest_ok) {
         hw_min = rl_manifest_min_hw();
         if (hw_min && hw_rev && hw_rev < hw_min) {
+            printf("fw: image needs board rev %u.%u, this is rev %u.%u -- refusing to boot personas\n",
+                   hw_min >> 8, hw_min & 0xFF, hw_rev >> 8, hw_rev & 0xFF);
             status_hw_mismatch();
             manifest_ok = 0;
         }
