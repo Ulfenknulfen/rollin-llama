@@ -30,6 +30,7 @@
 #include "../core/link_rx.h"
 #include "../core/settings.h"
 #include "../core/volume.h"
+#include "../core/midi_state.h"
 #include "usb_audio.h"
 #include "usb_core1.h"
 
@@ -176,6 +177,8 @@ static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
     return fwtab_state[idx] == 1;
 }
 
+static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
+
 // bring up the cycle's current persona; on failure the LED goes red and the
 // next button press / SysEx select retries from there
 static void boot_current(void)
@@ -221,6 +224,8 @@ static void boot_current(void)
             usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61) ? 48000 : 32000);
             usb_audio_pause(0);            // new ratio in place, ring flushed
         }
+        if (synth_ok)                      // the music's instruments and effects, as before the switch
+            midi_state_replay(replay_out);
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
     } else {
         status_error();
@@ -316,6 +321,7 @@ int main(void)
     // With no manifest the select
     // op finds no name and the volume ops have nothing to push: harmless.
     midi_merge_set_sysex_filter(psel_sysex_filter);
+    midi_merge_set_tap(midi_state_tap);   // what the music set up, for a persona switch
     if (manifest_ok && psel_init() > 0) {
         have_card = 1;
         persona_set_confirmed_hook(save_persona_confirmed);

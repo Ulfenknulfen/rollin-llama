@@ -58,6 +58,7 @@ typedef struct {
 static midi_src_t srcs[MIDI_MERGE_SOURCES];
 static int rr;
 static midi_syx_filter_t syx_filter;
+static midi_tap_t tap;
 static int discarding;          // persona booting: parse (framing + SysEx
                                 // filter stay live) but deliver NOTHING
 static uint32_t bytes_in;       // activity counter (midi_merge_bytes_in)
@@ -94,12 +95,15 @@ void midi_merge_init(void)
     }
     rr = 0;
     syx_filter = 0;
+    tap = 0;
 }
 
 void midi_merge_set_sysex_filter(midi_syx_filter_t fn)
 {
     syx_filter = fn;
 }
+
+void midi_merge_set_tap(midi_tap_t fn) { tap = fn; }
 
 static void q_push_unit(midi_src_t *s, const uint8_t *b, uint16_t n)
 {
@@ -118,6 +122,7 @@ static void q_push_unit(midi_src_t *s, const uint8_t *b, uint16_t n)
     // Hooked at the push, not the paced drain, so the pulse timing is the
     // wire's, and one hook covers all three sources and both drain modes.
     hal_midi_activity();
+    if (tap) tap(b, n);
     uint8_t hdr[2] = { (uint8_t)(n & 0xFF), (uint8_t)(n >> 8) };
     for (int i = 0; i < 2; i++) {
         s->q[s->tail] = hdr[i];
@@ -314,6 +319,12 @@ int midi_merge_poll(void)
         return 1;
     }
     return 0;
+}
+
+void midi_merge_inject(int src, const uint8_t *b, uint16_t n)
+{
+    if (src >= 0 && src < MIDI_MERGE_SOURCES && n)
+        q_push_unit(&srcs[src], b, n);
 }
 
 uint32_t midi_merge_dropped(int src)

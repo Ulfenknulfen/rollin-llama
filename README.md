@@ -124,6 +124,15 @@ Switch persona with the button (cycles mt32 → cm32l → sc55mk1 → sc55mk2 �
 or from DOS with ROLLIN.COM. The board remembers the last persona and the
 volume and starts there on the next power-up.
 
+A switch in the middle of a song keeps the music going as it was set up: the
+board remembers each MIDI channel's bank and program, volume, pan,
+expression and reverb and chorus send, and the GS reverb and chorus
+settings, and sends them to the new persona once it runs. Notes held at the
+switch stop. A reset from the music (GS Reset, GM System On, an MT-32 reset)
+clears what the board remembers, as it does on the synth. The MT-32 and the
+GM synths number their instruments differently, so a program carried from
+one to the other plays the new synth's instrument of that number.
+
 ## DOS utility: ROLLIN.COM
 
 `dos/ROLLIN.COM` switches the card's mode and sets its volume from the DOS

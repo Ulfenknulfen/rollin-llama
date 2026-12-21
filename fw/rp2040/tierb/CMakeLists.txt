@@ -13,7 +13,7 @@ add_executable(rl_tierb
     usb_audio.c
     usb_core1.c
     ../core/midi_pump.c
-    ../core/midi_merge.c
+    ../core/midi_merge.c ../core/midi_state.c
     ../core/bulk_push.c
     ../core/fpga_config.c
     ../core/persona.c

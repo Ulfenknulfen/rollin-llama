@@ -35,8 +35,8 @@ C_SRCS := $(abspath hal_sim.c fw_tests.c \
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
-run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitmidistate boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitmidistate boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
 	cc -Wall -o obj_unit_vol unit_vol.c $(FW)/volume.c && ./obj_unit_vol
@@ -55,6 +55,9 @@ unitsettingsjs:
 
 unitresample:
 	cc -O2 -Wall -o obj_unit_rs unit_resample.c $(FW)/resample.c -lm && ./obj_unit_rs
+
+unitmidistate:
+	cc -Wall -fsanitize=address,undefined -o obj_unit_ms unit_midistate.c $(FW)/midi_state.c && ./obj_unit_ms
 
 unitfwcrc:
 	cc -Wall -o obj_unit_fw unit_fw_check.c $(FW)/fw_check.c -lz && ./obj_unit_fw
