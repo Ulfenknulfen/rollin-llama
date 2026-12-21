@@ -4,6 +4,21 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — Web Llamero: the page's LED has a menu of its own
+
+- Commit: `Web Llamero: the page's LED no longer follows the board's LED settings, a click sets its brightness or turns it off`
+- Files: `docs/app.js`, `docs/index.html`, `docs/i18n.js`, `README.md`. No
+  firmware change.
+- The LED in the Display card no longer takes the colour, idle effect, idle time
+  and brightness set for the board's LED. It shows the persona's own colour and
+  idle effect, 3 s after the last MIDI message. MIDI flashes and the red of a
+  start or an error still come live from the board.
+- A click on it opens a menu: brightness (10–100 %) and off. Kept in the browser
+  (`page-led`), for all personas alike. The red shows even when it is off.
+- Why: turning the board's LED down or off should not take the one on the
+  screen with it.
+- Not for upstream: part of the fork's LED settings.
+
 ## 2026-12-21 — LED: off, idle time, brightness, OPL3 set by blinks, colour picker
 
 - Commit: `LED: off, idle time and brightness per persona, the OPL3's set by its blinks; Web Llamero sends the picked colour whole`

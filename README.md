@@ -106,7 +106,9 @@ brightness (10 to 100 %) can be set per persona in the web flasher, under
 colour then holds in all their modes. Blinking, the OPL3 shows its instrument
 set: once for SB16, twice for DMXOPL, three to six times for own sets 1 to 4.
 None of this changes the red of a start or an error. The *MIDI LED* in the
-*Display* section shows live what the LED on the board does.
+*Display* section flashes live with the board's, in the persona's own colour and
+idle effect; it does not follow these settings. Click it to set its brightness or
+turn it off, for this browser only.
 
 ## Getting started
 
