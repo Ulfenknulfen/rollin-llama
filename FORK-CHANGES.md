@@ -26,6 +26,10 @@ Newest first. Each entry names the commit, what changed and why.
   newest after it. Before, a 60 ms limit dropped the last pick while dragging,
   and two sends at once mixed red/green of one colour with blue of another.
   The page's LED shows brightness, off and the OPL3's blink count.
+- Web Llamero's persona colours (LED picker default and the Display card's
+  LED) are now the board's colours as they look: the palette in status.c
+  through the LED calibration (white 60/16/40). The old screen colours were
+  10–22° of hue off (CM-32L, mk2, BeepBlaster, OPL3, GS2K worst).
 - GS2K reverb after a reset: the synth defaults show its values (hall,
   character 0, pre-LPF 8, time 64) instead of "MU2000".
 - Not for upstream: our own LED features on top of the fork's LED settings.
