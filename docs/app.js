@@ -912,11 +912,11 @@ const FB_INST = (h, i, fromSetup, hint) => [
 ];
 const FB_PARAMS = [
   { h: 'System', i: 0 },
-  { i: 0, label: 'Setup', options: ['Single: 8 notes', 'Mono 8: 8 channels, 1 note each', 'Dual: 2 voices layered, 4 notes', 'Split: 2 voices, split at C'], start: 1, defText: 'Mono 8',
-    hint: 'The FB-01\'s own configurations 17 to 20. Mono 8 by default: eight instruments on channels 1 to 8, so a General MIDI file plays (without drums). Software with FB-01 support sends its own setup.' },
+  { i: 0, label: 'Setup', options: ['Single: 8 notes', 'Mono 8: 8 channels, 1 note each', 'Dual: 2 voices layered, 4 notes', 'Split: 2 voices, split at C'], start: 0, defText: 'Single',
+    hint: 'The FB-01\'s own configurations 17 to 20.' },
   { i: 1, label: 'Master tune', min: 0, max: 127, start: 64, fmt: fbCent },
   { i: 2, label: 'Master volume', min: 0, max: 127, start: 127 },
-  ...FB_INST('Instrument 1', 3, true),
+  ...FB_INST('Instrument 1', 3, false),
   { i: 10, label: 'Portamento', min: 0, max: 127, start: -1, defText: 'from the voice' },
   { i: 11, label: 'Pitch bend range', min: 0, max: 12, start: -1, defText: 'from the voice', fmt: v => v + ' st' },
   { i: 12, label: 'Playing mode', options: ['Poly', 'Mono'], start: -1, defText: 'from the voice' },

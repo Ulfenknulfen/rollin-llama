@@ -615,14 +615,11 @@ checks before it uses them.
 
 Because it is not a General MIDI synth: it came out in 1986, has eight voices in
 all and its own sound banks, no drum channel, and how its eight instruments
-share the voices and MIDI channels is set by SysEx. Without its battery it
-would start with all eight voices on channel 1 and one sound; the board
-instead sends its setup *Mono 8* after the start: instruments 1 to 8 on
-channels 1 to 8, one note each. A General MIDI file then plays, but without
-drums and with one note per channel. Software with FB-01 support sends its own
-setup, which replaces it. In Web Llamero's synth defaults you can pick
-another setup. The persona has no panel keys and no battery. Like the
-original it takes 3.4 s before it plays.
+share the voices and MIDI channels is set by SysEx. After its start all eight
+voices listen to channel 1 with one sound. Software with FB-01 support
+sends that setup itself. The persona has no panel keys and no battery: every
+start of it begins with the state after a dead battery. Like the original it
+takes 3.4 s before it plays.
 
 **What is the GS2K persona?**
 

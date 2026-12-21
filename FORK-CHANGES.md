@@ -4,18 +4,6 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
-## 2026-12-21 — FB01: Mono 8 is the board's original setup
-
-- Commit: `FB01: Mono 8 is the board's original setup, a General MIDI file plays`
-- Files: `fw/rp2040/core/synthdef.c` (FB_SETUP_DEFAULT, fb_emit sends
-  configuration 18 when the setup is unset; back to original as well),
-  `docs/app.js`, `docs/i18n.js`, README, `sim/rp2040/unit_synthdef.c`.
-- Why: without its battery the FB-01 starts with all eight voices on channel
-  1 and one sound; a General MIDI file was silent but for channel 1. Mono 8
-  (configuration 18) puts instruments 1 to 8 on channels 1 to 8, one note
-  each. Software with FB-01 support still sends its own setup over it. In Web
-  Llamero instrument 1's channel, voice and detune now show "from the setup".
-
 ## 2026-12-21 — LED: a picked colour looks on the board as in Web Llamero
 
 - Files: `fw/rp2040/core/status.c` (`led_mix`), `fw/rp2040/core/rl_hal.h`,

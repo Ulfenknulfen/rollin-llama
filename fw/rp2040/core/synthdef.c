@@ -26,9 +26,7 @@
 // voice bank or a voice the instrument's bend range (it belongs to the
 // voice), so they go out in the table's order and take what is behind them
 // along. The FB-01 has no reset message; back to original is the
-// configuration again and then the user's values. The board's original
-// setup is Mono 8 (configuration 18), not the dead battery's single
-// instrument on channel 1.
+// configuration again and then the user's values.
 // =============================================================================
 #include "synthdef.h"
 #include "persona_select.h"
@@ -65,7 +63,6 @@ static const struct { uint8_t grp, par, hi; } fb_par[SYNTHDEF_FB_N] = {
     { 0x19, 0x09, 2 },                                               // [19] pan
 };
 #define FB_I2 13
-#define FB_SETUP_DEFAULT 1   // the board's original setup: Mono 8 (configuration 18)
 
 static int block(int kind, int *n)
 {
@@ -221,10 +218,6 @@ static void fb_send(int src, int i, uint8_t val)
 static void fb_emit(int src, int only)
 {
     const uint8_t *p = v + SYNTHDEF_FB_OFS;
-    // the setup unset: Mono 8 (configuration 18, instruments 1-8 on channels
-    // 1-8). After its start without a battery the FB-01 plays only channel 1
-    // with one sound; a General MIDI file then is silent but for channel 1.
-    if (only < 0 && p[0] == SYNTHDEF_UNSET) fb_send(src, 0, FB_SETUP_DEFAULT);
     int a = only < 0 ? 0 : only, b = only;
     if (only <= 0) b = SYNTHDEF_FB_N - 1;
     else if (fb_par[only].par == 0x04 || fb_par[only].par == 0x05) b = only < FB_I2 ? FB_I2 - 1 : SYNTHDEF_FB_N - 1;
@@ -236,10 +229,12 @@ static void fb_emit(int src, int only)
 // rest comes from the setup and the voice.
 static void fb_original(int src, int par)
 {
+    const uint8_t *p = v + SYNTHDEF_FB_OFS;
     if (par == 1 || par < 0) fb_send(src, 1, 64);
     if (par == 2 || par < 0) fb_send(src, 2, 127);
     if (par == 1 || par == 2) return;
-    fb_emit(src, -1);                    // the setup first (Mono 8 if unset), then the rest
+    if (p[0] == SYNTHDEF_UNSET) fb_send(src, 0, 0);
+    fb_emit(src, -1);
 }
 
 static void emit(int src, int kind, int only)   // only >= 0: that parameter alone
