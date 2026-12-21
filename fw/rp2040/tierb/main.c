@@ -248,18 +248,19 @@ static void opl3_start(void)
 // The running OPL3 to the other bank, live: its notes end, the other driver
 // takes the chip from a clean init. Reported either way, so the host sees
 // the bank it got (the default one if the block is missing).
+// every message the persona gets: the display copy and the music's state
+static void midi_tap(const uint8_t *b, uint16_t n) { midi_state_tap(b, n); display_midi(b, n); }
+static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
+
 static void opl3_switch(int b)
 {
     if (psel_bank()) opl3_dmx_all_off(); else opl3_ctl_all_off();
     psel_set_bank(bank_ok(b) ? b : 0);
     opl3_start();
+    midi_state_replay(replay_out);         // the new set: the music's programs and controllers again
     status_persona_running(led_kind(running));
     psel_report(running, PSEL_STATE_RUNNING);
 }
-
-// every message the persona gets: the display copy and the music's state
-static void midi_tap(const uint8_t *b, uint16_t n) { midi_state_tap(b, n); display_midi(b, n); }
-static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
 
 // bring up the cycle's current persona; on failure the LED goes red and the
 // next button press / SysEx select retries from there

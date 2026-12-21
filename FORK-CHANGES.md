@@ -16,9 +16,11 @@ Newest first. Each entry names the commit, what changed and why.
   injects them on the USB queue: effects first (one DT1 per byte), then per
   channel bank, program, controllers. GS Reset, GM / GM2 System On and an
   MT-32 reset (DT1 to 7F) clear it; CC 121 brings expression back to full.
+  The OPL3 sends them again after a change of its instrument set too (its
+  driver starts over).
 - Why: after a switch mid-song every channel played piano with the
   persona's own effects until the music sent its setup again.
-- Size: +632 bytes (124,580 → 125,212 of 131,072).
+- Size: +640 bytes (124,580 → 125,220 of 131,072).
 - Not for upstream: our own persona-switch behaviour.
 
 ## 2026-12-21 — GS2K: the original reverb is "Hall", in the list and back at once
