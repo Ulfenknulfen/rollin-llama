@@ -18,7 +18,10 @@
 // board's own output network.
 //
 // Memory map (bulk-link halfword addresses): below 0x800000 PSRAM (the cold
-// fill), but 0x700000..0x703FFF the FB-01's program ROM (32 KB, block RAM);
+// fill), but 0x700000..0x703FFF the FB-01's program ROM (32 KB, block RAM),
+// 0x704000..0x705FFF its battery RAM (16 KB, pushed before the start when the
+// RP2040 has one stored), 0x706000 a write: send the RAM out (fb_ram_dump.sv,
+// 0xAA packets on the aux port);
 // 0x800000..0x8001FF the OPL3's registers ([8] bank, [7:0] register,
 // data [7:0], written by the RP2040's GM driver, fw/rp2040/core/opl3_ctl.c);
 // everything else acknowledged and dropped. The BeepBlaster's firmware is in
@@ -154,6 +157,8 @@ module rl_top_bb #(
     // is taken at once; anything else is acked and dropped
     wire opl_wr = bl_hi_req && !bl_hi_ack && mstate == MI && bl_hi_addr[23:9] == 15'h4000;
     wire fb_rom_wr = bl_hi_req && !bl_hi_ack && mstate == MI && bl_hi_addr[23:14] == 10'h1C0;
+    wire fb_ram_wr = bl_hi_req && !bl_hi_ack && mstate == MI && bl_hi_addr[23:13] == 11'h382;
+    wire fb_dump_req = bl_hi_req && !bl_hi_ack && mstate == MI && bl_hi_addr == 24'h706000;
     localparam [1:0] MI = 2'd0, MBW = 2'd1, MFL = 2'd2;
     reg [1:0] mstate;
     always @(posedge clk_sys) begin
@@ -328,6 +333,8 @@ module rl_top_bb #(
     rl_fb01 #(.FIR_MEM(FB_FIR_MEM)) u_fb01 (
         .clk(clk_sys), .rst(sys_rst), .run(boot_done && fb_mode),
         .rom_we(fb_rom_wr), .rom_wa(bl_hi_addr[13:0]), .rom_wd(bl_hi_wdata),
+        .ram_we(fb_ram_wr), .ram_wa(bl_hi_addr[12:0]), .ram_wd(bl_hi_wdata),
+        .dump_a(dump_a), .dump_q(dump_q),
         .midi_valid(rx_valid && fb_mode), .midi_byte(rx_byte),
         .aud_tick(fb_tick), .aud_l(fb_l), .aud_r(fb_r),
         .disp_v(disp_v), .disp_rs(disp_rs), .disp_data(disp_data),
@@ -337,9 +344,20 @@ module rl_top_bb #(
     assign aud_l    = fb_mode ? fb_l : opl_mode ? opl_l : bb_l;
     assign aud_r    = fb_mode ? fb_r : opl_mode ? opl_r : bb_r;
 
-    // the display packets share rl_uart's auxiliary port with the capture packets
-    wire [7:0] dsp_byte, aux_byte;
+    // the RAM out for the RP2040's battery: 0xAA packets
+    wire [13:0] dump_a;
+    wire [7:0]  dump_q, dmp_byte;
+    wire        dmp_valid, dmp_boundary, dmp_ready;
+    fb_ram_dump u_dump (
+        .clk(clk_sys), .rst(sys_rst), .req(fb_dump_req && fb_mode && boot_done),
+        .rd_a(dump_a), .rd_q(dump_q),
+        .s_byte(dmp_byte), .s_valid(dmp_valid), .s_ready(dmp_ready), .s_boundary(dmp_boundary), .busy()
+    );
+
+    // the display and RAM packets share rl_uart's auxiliary port with the capture packets
+    wire [7:0] dsp_byte, aux_byte, ax1_byte;
     wire       dsp_valid, dsp_boundary, dsp_ready, aux_valid, aux_boundary, aux_ready;
+    wire       ax1_valid, ax1_boundary, ax1_ready;
     rl_disp_stream #(.CLK_HZ(40_960_000)) u_disp (
         .clk(clk_sys), .rst(sys_rst),
         .dv(disp_v), .drs(disp_rs), .ddata(disp_data),
@@ -350,6 +368,12 @@ module rl_top_bb #(
         .clk(clk_sys), .rst(sys_rst),
         .a_byte(cap_byte), .a_valid(cap_valid), .a_boundary(cap_boundary), .a_ready(cap_ready),
         .b_byte(dsp_byte), .b_valid(dsp_valid), .b_boundary(dsp_boundary), .b_ready(dsp_ready),
+        .m_byte(ax1_byte), .m_valid(ax1_valid), .m_boundary(ax1_boundary), .m_ready(ax1_ready)
+    );
+    rl_aux_mux u_aux2 (
+        .clk(clk_sys), .rst(sys_rst),
+        .a_byte(ax1_byte), .a_valid(ax1_valid), .a_boundary(ax1_boundary), .a_ready(ax1_ready),
+        .b_byte(dmp_byte), .b_valid(dmp_valid), .b_boundary(dmp_boundary), .b_ready(dmp_ready),
         .m_byte(aux_byte), .m_valid(aux_valid), .m_boundary(aux_boundary), .m_ready(aux_ready)
     );
     // the BeepBlaster comes up in every mode; the FB-01 has to on its own

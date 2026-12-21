@@ -99,6 +99,18 @@ export const DE = {
   'Seconds after the last MIDI message until the LED breathes or blinks again.':
     'Sekunden nach der letzten MIDI-Nachricht, bis die LED wieder atmet oder blinkt.',
   'Brightness': 'Helligkeit',
+  'Battery': 'Batterie',
+  'The board keeps the FB-01\'s memory (its setups, voices and settings) like the original\'s battery: it stores it when you switch to another persona, and 10 seconds after SysEx went to the FB-01 once no MIDI comes. The next start begins with it.':
+    'Das Board behält den Speicher des FB-01 (seine Setups, Voices und Einstellungen) wie die Batterie des Originals: Es speichert ihn, wenn du auf eine andere Persona wechselst, und 10 Sekunden nachdem SysEx an den FB-01 ging, sobald kein MIDI mehr kommt. Der nächste Start beginnt damit.',
+  'A memory is stored.': 'Ein Speicherstand ist gesichert.',
+  'Nothing stored: it starts as with a dead battery.': 'Nichts gesichert: Er startet wie mit leerer Batterie.',
+  'Store now': 'Jetzt speichern',
+  'Remove battery': 'Batterie entfernen',
+  'Forget the FB-01\'s stored memory? Its next start is as after a dead battery.': 'Den gesicherten Speicher des FB-01 vergessen? Der nächste Start ist dann wie mit leerer Batterie.',
+  'The FB-01 does not run.': 'Der FB-01 läuft gerade nicht.',
+  'That failed.': 'Das hat nicht geklappt.',
+  'Stored.': 'Gespeichert.',
+  'Removed.': 'Entfernt.',
   'Blinking, it shows the instrument set it plays: once for SB16, twice for DMXOPL, three to six times for own sets 1 to 4.':
     'Beim Blinken zeigt sie das Instrumentenset: einmal für SB16, zweimal für DMXOPL, drei- bis sechsmal für eigene Sets 1 bis 4.',
   'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible. Analog output and USB audio alike.':

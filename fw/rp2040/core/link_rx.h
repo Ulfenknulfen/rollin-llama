@@ -26,6 +26,7 @@
 #define LINK_AUDIO_LEN   137
 #define LINK_CKPT_LEN    31
 #define LINK_DISP_LEN    72
+#define LINK_RAM_LEN     69   /* 0xAA: the FB-01's RAM, 64 bytes a packet (fb01_bat.h) */
 
 typedef void (*link_rx_sink_t)(const uint8_t *pkt, unsigned len);
 
@@ -39,6 +40,7 @@ typedef struct {
 
 void link_rx_init(void);
 void link_rx_set_sink(link_rx_sink_t sink);   // audio/checkpoint/display packets
+void link_rx_set_ram_sink(link_rx_sink_t sink);   // 0xAA, the FB-01's RAM: to it alone
 void link_rx_feed(uint8_t b);                 // one raw link byte
 int  link_rx_get(void);                       // next telemetry byte, or -1
 const link_rx_stats_t *link_rx_stats(void);

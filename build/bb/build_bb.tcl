@@ -38,6 +38,7 @@ foreach f [lsort [glob $REPO/hdl/fb01/tv80/*.v $REPO/hdl/fb01/ikaopm/*.v]] { rea
 read_verilog -sv $REPO/hdl/fb01/fb_cpu.sv
 read_verilog -sv $REPO/hdl/fb01/rl_fb01_src.sv
 read_verilog -sv $REPO/hdl/fb01/rl_fb01.sv
+read_verilog -sv $REPO/hdl/fb01/fb_ram_dump.sv
 
 read_verilog -sv $REPO/hdl/card/rl_psram_ctrl.sv
 read_verilog -sv $REPO/hdl/card/rl_psram_bridge.sv

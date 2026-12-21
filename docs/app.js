@@ -1151,6 +1151,31 @@ function renderSynth() {
     box.append(row);
     if (p.hint) { const t = document.createElement('span'); t.className = 'tag hint'; t.textContent = tr(p.hint); box.append(t); }
   }
+  if (synthTab.id === 'FB01') renderBattery(box);
+}
+
+// The FB-01's battery (fb01_bat.h): the board keeps its RAM in flash. SysEx
+// 13 <op>: 0 ask, 1 save now, 2 take it out; the board answers 13 <op>
+// <result> <stored>, result 0 done, 2 failed, 3 the FB-01 does not run.
+const BAT_SYX = op => [0xF0, 0x7D, 0x52, 0x4C, 0x13, op, 0xF7];
+let batStored = null, batMsg = '';
+function renderBattery(box) {
+  const h = document.createElement('h3'); h.textContent = tr('Battery'); box.append(h);
+  const t = document.createElement('span'); t.className = 'tag hint';
+  t.textContent = tr('The board keeps the FB-01\'s memory (its setups, voices and settings) like the original\'s battery: it stores it when you switch to another persona, and 10 seconds after SysEx went to the FB-01 once no MIDI comes. The next start begins with it.');
+  box.append(t);
+  const row = document.createElement('div'); row.className = 'prow';
+  const st = document.createElement('span'); st.id = 'bat-state';
+  st.textContent = batStored === null ? '' : (batStored ? tr('A memory is stored.') : tr('Nothing stored: it starts as with a dead battery.')) + (batMsg ? ' ' + batMsg : '');
+  const save = document.createElement('button'); save.textContent = tr('Store now');
+  const out = document.createElement('button'); out.textContent = tr('Remove battery');
+  save.addEventListener('click', () => synthSend(BAT_SYX(1)).catch(() => {}));
+  out.addEventListener('click', () => {
+    if (!confirm(tr('Forget the FB-01\'s stored memory? Its next start is as after a dead battery.'))) return;
+    synthSend(BAT_SYX(2)).catch(() => {});
+  });
+  row.append(st, save, out); box.append(row);
+  if (batStored === null) midiOut('synth-status').then(o => o?.send(BAT_SYX(0))).catch(() => {});
 }
 
 $('btn-synth-restore').addEventListener('click', async () => {
@@ -1355,6 +1380,12 @@ function onMidiMessage(e) {
       if (s) { synthTab = s; synthVals = null; renderSynth(); }
       querySynth();
     }
+  }
+  if (d.length === 9 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
+      d[3] === 0x4C && d[4] === 0x13 && d[8] === 0xF7) {
+    batStored = !!d[7];
+    batMsg = d[5] === 0 ? '' : d[6] === 3 ? tr('The FB-01 does not run.') : d[6] ? tr('That failed.') : d[5] === 1 ? tr('Stored.') : tr('Removed.');
+    if (synthTab.id === 'FB01') renderSynth();
   }
   if (d.length >= 8 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x0E && d[d.length - 1] === 0xF7) {

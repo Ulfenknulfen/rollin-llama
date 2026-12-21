@@ -4,6 +4,32 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — FB01: a battery
+
+- Commit: `FB01: a battery, its RAM kept in the board's flash`
+- FPGA (bb bitstream): `rl_fb01.sv` gets a second port on its 16 KB RAM:
+  halfword writes before the start (bulk 0x704000..0x705FFF) and reads while
+  it runs. `fb_ram_dump.sv` (new) sends the RAM on a bulk write to 0x706000
+  as 256 packets 0xAA (sync, seq, page, 64 bytes, CRC-16), through a second
+  `rl_aux_mux` next to the capture and display packets.
+- Firmware: `fb01_bat.c/.h` (new). Stores the RAM at 0xF40000 (16 KB, then a
+  header sector "RLFB" with CRC-32, written last); only sectors that differ.
+  Saves when the board switches away from the FB01, and 10 s after the last
+  SysEx to it once 10 s passed without MIDI; only if SysEx went to it since
+  the last save (the board's own SysEx at the start does not count).
+  `persona.c` pushes the image after the ROM and hashes it with it
+  (`persona_set_extra_image`). `link_rx` routes 0xAA to its own sink. SysEx
+  13 <op> (0 ask, 1 save now, 2 take it out), answer 13 <op> <result>
+  <stored>.
+- Web Llamero: FB-01 synth defaults get a "Battery" block (state, "Store
+  now", "Remove battery").
+- Tests: `sim/bbtop` mode 4 pushes a pattern into the RAM before the start
+  and checks a full dump (256 good packets, equal to the RAM); the audio hash
+  is unchanged. `unitfb01bat` (new), `unitlink` (0xAA).
+- Why: the FB-01 kept its setups and voices in battery RAM; without it every
+  start was a dead battery, and software that sets up the FB-01 only once
+  (or files like canyon_fb-01.mid, whose setup assumes free notes) failed.
+
 ## 2026-12-21 — LED: a picked colour looks on the board as in Web Llamero
 
 - Files: `fw/rp2040/core/status.c` (`led_mix`), `fw/rp2040/core/rl_hal.h`,

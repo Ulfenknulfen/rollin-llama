@@ -302,13 +302,18 @@ static int own_hash(const rl_persona_t *p)
 {
     return p->n_images && !p->push_hash && p->ps_base_valid && !has_psram(p);
 }
-static uint64_t flash_hash(const rl_persona_t *p)
+// An image of the board's own after the persona's (the FB-01's battery RAM,
+// fb01_bat.h): pushed behind them and in the hash.
+static int (*extra_image)(const rl_persona_t *p, rl_image_t *im);
+void persona_set_extra_image(int (*fn)(const rl_persona_t *p, rl_image_t *im)) { extra_image = fn; }
+
+static uint64_t flash_hash(const rl_persona_t *p, const rl_image_t *extra)
 {
     static uint8_t b[256] __attribute__((aligned(4)));
     uint64_t h = 0;
     uint16_t seq = 0;
-    for (int i = 0; i < p->n_images; i++) {
-        const rl_image_t *im = &p->images[i];
+    for (int i = 0; i < p->n_images + (extra != 0); i++) {
+        const rl_image_t *im = i < p->n_images ? &p->images[i] : extra;
         for (uint32_t off = 0; off < im->bytes; off += sizeof b) {
             hal_flash_read(im->flash_off + off, b, sizeof b);
             for (unsigned j = 0; j < sizeof b; j += 2) {
@@ -363,7 +368,10 @@ persona_status_t persona_boot(const rl_persona_t *p)
             if (image_blank(&p->images[i])) { midi_merge_set_discard(0); return PERSONA_ERR_PUSH_HASH; }
             push_image(&p->images[i]);
         }
-        expect = flash_hash(p);
+        rl_image_t ex;
+        int have_ex = extra_image && extra_image(p, &ex);
+        if (have_ex) push_image(&ex);
+        expect = flash_hash(p, have_ex ? &ex : 0);
     } else if (p->ps_base_valid) {
         // Resident map: the 16 MB holds every persona's PSRAM data, each at
         // its own base (rl_bulk_rx's base register, applied by the bridge to

@@ -49,6 +49,9 @@ int  psel_toggle_beep(void);          // BB_BTS selected: flip it, return the
 int  psel_bank(void);                  // 0 also when the OPL3 is not selected
 int  psel_set_bank(int b);             // OPL3 selected: set it, return it; else -1
 void psel_set_bank_info(int (*fn)(int bank, char name[17]));   // for SysEx 0E: 1 = the bank is there, its name
+// SysEx 13 <op>: the FB-01's battery (fb01_bat.h), op 0 ask, 1 save now,
+// 2 take it out; fn runs later from the main loop and replies 13 <op> <result>
+void psel_set_bat_cmd(void (*fn)(int op));
 
 // Debounced button. Feed the raw level every loop iteration (pressed = 1).
 // Returns PSEL_BTN_LONG once while a press is held PSEL_LONG_MS, else

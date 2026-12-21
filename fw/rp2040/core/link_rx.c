@@ -60,7 +60,7 @@ static struct {
     int      st;
     uint8_t  buf[LINK_AUDIO_LEN];      // the largest unit
     unsigned n, len;
-    link_rx_sink_t sink;
+    link_rx_sink_t sink, ram_sink;
     // validated telemetry bytes waiting for the consumer
     uint8_t  tq[256];
     uint8_t  tq_w, tq_r;
@@ -83,6 +83,7 @@ void link_rx_init(void)
 }
 
 void link_rx_set_sink(link_rx_sink_t sink) { L.sink = sink; }
+void link_rx_set_ram_sink(link_rx_sink_t sink) { L.ram_sink = sink; }
 const link_rx_stats_t *link_rx_stats(void) { return &L.stats; }
 
 static void tq_push(uint8_t b)
@@ -105,6 +106,7 @@ static unsigned unit_len(uint8_t sync)
     case 0xA6: return LINK_AUDIO_LEN;
     case 0xA7: return LINK_CKPT_LEN;
     case 0xA9: return LINK_DISP_LEN;
+    case 0xAA: return LINK_RAM_LEN;
     default:   return 0;
     }
 }
@@ -136,7 +138,8 @@ static int RL_RAMFUNC(unit_done)(void)
         for (unsigned i = 7; i < 7 + 128; i++)
             if (L.buf[i]) { L.audio_nz_pkts++; break; }
     }
-    if (L.sink && (!L.disp_only || L.buf[0] == 0xA9)) L.sink(L.buf, L.len);
+    if (L.buf[0] == 0xAA) { if (L.ram_sink) L.ram_sink(L.buf, L.len); }
+    else if (L.sink && (!L.disp_only || L.buf[0] == 0xA9)) L.sink(L.buf, L.len);
     L.stats.packets++;
     return 1;
 }

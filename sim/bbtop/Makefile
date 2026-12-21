@@ -20,14 +20,14 @@ CARD := $(HDL)/card
 
 BB_HASH_1 := 3b60b9baf835697f
 BB_HASH_0 := 5d79dc2eed3652c1
-BB_HASH_2 := b578ab1918804bb9
+BB_HASH_2 := bbe48114008859d9
 OPL3 := $(HDL)/opl3/vendor
 BB_HASH_4 := 7f3913eff2370259
 FB   := $(HDL)/fb01
 
 SRCS := $(OPL3)/opl3_pkg.sv $(filter-out $(OPL3)/opl3_pkg.sv,$(wildcard $(OPL3)/*.sv)) $(HDL)/opl3/rl_opl3_lpf.sv $(HDL)/opl3/rl_opl3.sv \
         $(HDL)/bb/bb_mcu.sv $(HDL)/bb/bb_core.sv \
-        $(wildcard $(FB)/tv80/*.v) $(wildcard $(FB)/ikaopm/*.v) $(FB)/fb_cpu.sv $(FB)/rl_fb01_src.sv $(FB)/rl_fb01.sv \
+        $(wildcard $(FB)/tv80/*.v) $(wildcard $(FB)/ikaopm/*.v) $(FB)/fb_cpu.sv $(FB)/rl_fb01_src.sv $(FB)/rl_fb01.sv $(FB)/fb_ram_dump.sv \
         $(CARD)/rl_disp_stream.sv $(CARD)/rl_aux_mux.sv \
         $(CARD)/rl_afifo.sv $(CARD)/rl_bulk_rx.sv $(CARD)/rl_uart.sv $(CARD)/rl_audio_stream.sv \
         $(CARD)/rl_i2s_tx.sv $(CARD)/rl_dac_gain.sv $(CARD)/rl_vol_rom.sv $(CARD)/rl_psram_ctrl.sv $(CARD)/rl_psram_bridge.sv \

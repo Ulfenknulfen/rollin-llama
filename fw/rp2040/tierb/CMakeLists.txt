@@ -33,6 +33,7 @@ add_executable(rl_tierb
     ../core/synthdef.c
     ../core/display.c
     ../core/midi_state.c
+    ../core/fb01_bat.c
     fw_trailer.c
 )
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/bulk_link.pio)

@@ -96,6 +96,25 @@ module tb_rl_top_bb #(
     endtask
     logic [15:0] fb_rom [0:16383]; int fb_bad = 0;
     int disp_pk = 0; always @(posedge dut.clk_sys) if (dut.dsp_ready && dut.dsp_byte == 8'hA9 && dut.u_disp.idx == 0) disp_pk++;
+    // the battery: RAM dump packets as they leave for rl_uart (0xAA, 69 bytes)
+    byte unsigned dmp_pk [$]; byte unsigned dmp_mem [0:16383]; int dmp_ok = 0, dmp_bad = 0;
+    function automatic logic [15:0] crc16(input logic [15:0] c, input logic [7:0] d);
+        logic [15:0] x; x = c ^ {d, 8'h00};
+        for (int i = 0; i < 8; i++) x = x[15] ? ((x << 1) ^ 16'h1021) : (x << 1);
+        return x;
+    endfunction
+    always @(posedge dut.clk_sys) if (dut.dmp_ready) begin
+        dmp_pk.push_back(dut.dmp_byte);
+        if (dmp_pk.size() == 69) begin
+            logic [15:0] c; c = 16'hFFFF;
+            for (int i = 0; i < 67; i++) c = crc16(c, dmp_pk[i]);
+            if (dmp_pk[0] == 8'hAA && c == {dmp_pk[68], dmp_pk[67]}) begin
+                for (int i = 0; i < 64; i++) dmp_mem[dmp_pk[2] * 64 + i] = dmp_pk[3 + i];
+                dmp_ok++;
+            end else dmp_bad++;
+            dmp_pk.delete();
+        end
+    end
     // ---- the core's output -----------------------------------------------------------
     wire clk_sys = dut.clk_sys;
     int nfr = NFR, nout = 0, nz = 0, peak = 0, raw_fd = 0;
@@ -201,6 +220,14 @@ module tb_rl_top_bb #(
             for (i = 0; i < 16384; i++) if (dut.u_fb01.rom[i] !== fb_rom[i]) fb_bad++;
             $display("FB-01 ROM over the bulk link: %0d of 16384 halfwords wrong", fb_bad);
             if (fb_bad != 0) errors++;
+            // the battery: a pattern into 1 KB of the RAM below the test program's stack
+            frame_start(8'hA5, 24'h705800);
+            for (int k = 0; k < 512; k++) begin send_byte(8'(k * 7 + 1)); send_byte(8'(k * 13 + 5)); end
+            frame_end(); #2000.0;
+            fb_bad = 0;
+            for (int k = 0; k < 512; k++) if (dut.u_fb01.ram[16'h3000 + 2 * k] !== 8'(k * 7 + 1) || dut.u_fb01.ram[16'h3000 + 2 * k + 1] !== 8'(k * 13 + 5)) fb_bad++;
+            $display("FB-01 battery RAM over the bulk link: %0d of 512 halfwords wrong", fb_bad);
+            if (fb_bad != 0) errors++;
         end
         push_hw(24'hFFFF06, mode[15:0]);                    // select register: the mode jumper
         frame_start(8'h5A, 24'h0); frame_end();
@@ -255,6 +282,15 @@ module tb_rl_top_bb #(
         if (mode == 4) begin
             $display("FB01: %0d display packets, DAC underruns after the first pop: %0d", disp_pk, underruns);
             if (underruns != 0) begin $display("FAIL: the DAC found the FIFO empty"); errors++; end
+            // the battery: the RAM out, as fb01_bat.c asks for it
+            push_hw(24'h706000, 16'h0000);
+            wait (dut.u_dump.busy); wait (!dut.u_dump.busy); #20_000.0;
+            fb_bad = 0;
+            for (int k = 0; k < 16384; k++) if (dmp_mem[k] !== dut.u_fb01.ram[k]) fb_bad++;
+            $display("FB01 RAM dump: %0d packets good, %0d bad, %0d of 16384 bytes differ from the RAM now", dmp_ok, dmp_bad, fb_bad);
+            if (dmp_ok != 256 || dmp_bad != 0) begin $display("FAIL: RAM dump packets"); errors++; end
+            for (int k = 0; k < 1024; k++) if (dmp_mem[16'h3000 + k] !== (k[0] ? 8'((k / 2) * 13 + 5) : 8'((k / 2) * 7 + 1))) begin errors++; $display("FAIL: dump byte %0d", 16'h3000 + k); break; end
+            if (fb_bad > 64) begin $display("FAIL: the dump is not the RAM"); errors++; end
         end
         if (have_expect && h != expect_h) begin $display("FAIL: hash %016x, recorded %016x", h, expect_h); errors++; end
         if (errors == 0) $display("*** BB-CARDTOP-PASS ***");

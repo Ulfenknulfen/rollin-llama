@@ -17,8 +17,11 @@
 // 6 MHz = 75/512, 4 MHz = 25/256, and the chip's 62.5 kHz frames become the
 // card's 48 kHz by 96/125 (rl_fb01_src.sv), so nothing drifts against the DAC.
 //
-// The RAM has no battery: it is zero after every start of the persona, and
-// the firmware sets itself up as after a dead battery.
+// The RAM's battery is the RP2040's flash: before the start it pushes the RAM
+// back that it read out the last time (ram_we, through the second port), or
+// nothing, and then the RAM is zero and the firmware sets itself up as after
+// a dead battery. While it runs, the same port reads it out (dump_a / dump_q,
+// fb_ram_dump.sv in the card top).
 //
 // The USART is modelled at its registers. A byte from the card's MIDI queue
 // goes to the receiver when the last one has been read, so there is no
@@ -42,6 +45,13 @@ module rl_fb01 #(
     input  wire        rom_we,
     input  wire [13:0] rom_wa,
     input  wire [15:0] rom_wd,
+    // the battery RAM, before run: 8 K halfwords, low byte first
+    input  wire        ram_we,
+    input  wire [12:0] ram_wa,
+    input  wire [15:0] ram_wd,
+    // the RAM read out while it runs: dump_q is RAM[dump_a] two cycles later
+    input  wire [13:0] dump_a,
+    output reg  [7:0]  dump_q,
     // MIDI in
     input  wire        midi_valid,
     input  wire [7:0]  midi_byte,
@@ -104,6 +114,25 @@ module rl_fb01 #(
     always_ff @(posedge clk) begin
         if (wr && !mreq_n && a[15]) ram[a[13:0]] <= cpu_do;
         ram_q <= ram[a[13:0]];
+    end
+    // port B: a pushed halfword as two bytes, else the dump's reads
+    reg  [13:0] pb_a = '0;
+    reg  [7:0]  pb_d = '0, pb_hi = '0;
+    reg         pb_we = 1'b0, pb_hi_pend = 1'b0;
+    reg  [12:0] pb_hi_wa = '0;
+    always_ff @(posedge clk) begin
+        pb_we <= 1'b0;
+        if (ram_we) begin
+            pb_a <= {ram_wa, 1'b0}; pb_d <= ram_wd[7:0]; pb_we <= 1'b1;
+            pb_hi <= ram_wd[15:8]; pb_hi_wa <= ram_wa; pb_hi_pend <= 1'b1;
+        end else if (pb_hi_pend) begin
+            pb_a <= {pb_hi_wa, 1'b1}; pb_d <= pb_hi; pb_we <= 1'b1; pb_hi_pend <= 1'b0;
+        end else
+            pb_a <= dump_a;
+    end
+    always_ff @(posedge clk) begin
+        if (pb_we) ram[pb_a] <= pb_d;
+        dump_q <= ram[pb_a];
     end
 
     // ---- I/O -----------------------------------------------------------------------------

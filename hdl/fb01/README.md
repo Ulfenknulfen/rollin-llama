@@ -16,7 +16,9 @@ from MAME's `src/mame/yamaha/fb01.cpp`.
 | `rl_fb01_src.sv`, `fb_fir.mem` | 62.5 kHz to 48 kHz (`tools/fb01_mkfir.py`) |
 
 Different from the original: the panel keys are never pressed, the RAM has no
-battery (zero at every start), MIDI OUT goes nowhere, the LCD is never busy.
+battery: the RP2040 reads it out (`fb_ram_dump.sv`) and keeps it in flash, and
+pushes it back before the next start (zero if it has none); MIDI OUT goes
+nowhere, the LCD is never busy.
 
 With both Yamaha ROMs it boots, shows its name, plays in tune and follows program
 changes, volume and voice stealing (simulated, `make -C sim/fb01 core ROM=...`).

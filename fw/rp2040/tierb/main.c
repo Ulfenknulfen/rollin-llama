@@ -30,6 +30,7 @@
 #include "../core/synthdef.h"
 #include "../core/display.h"
 #include "../core/midi_state.h"
+#include "../core/fb01_bat.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -249,7 +250,28 @@ static void opl3_start(void)
 // takes the chip from a clean init. Reported either way, so the host sees
 // the bank it got (the default one if the block is missing).
 // every message the persona gets: the display copy and the music's state
-static void midi_tap(const uint8_t *b, uint16_t n) { midi_state_tap(b, n); display_midi(b, n); }
+static void midi_tap(const uint8_t *b, uint16_t n) { midi_state_tap(b, n); display_midi(b, n); fb01_bat_tap(b, n); }
+
+// the FB-01's battery (fb01_bat.h): its RAM behind its ROM at the start,
+// SysEx 13 from the host, run from the main loop
+static int bat_image(const rl_persona_t *p, rl_image_t *im)
+{
+    for (int i = 0; i < rl_manifest_count(); i++)
+        if (rl_manifest_persona(i) == p) return psel_kind(i) == PSEL_KIND_FB01 && fb01_bat_image(im);
+    return 0;
+}
+static volatile int bat_op = -1;
+static void bat_cmd(int op) { bat_op = op; }
+static void bat_run(void)
+{
+    int op = bat_op;
+    if (op < 0) return;
+    bat_op = -1;
+    int fb = running >= 0 && psel_kind(running) == PSEL_KIND_FB01;
+    int r = op == 1 ? (!fb ? 3 : fb01_bat_save(1) ? 2 : 0) : op == 2 ? (fb01_bat_clear() ? 2 : 0) : 0;
+    uint8_t m[] = { 0xF0, 0x7D, 'R', 'L', 0x13, (uint8_t)op, (uint8_t)r, (uint8_t)fb01_bat_stored(), 0xF7 };
+    hal_midi_reply(m, sizeof m);
+}
 static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
 
 static void opl3_switch(int b)
@@ -267,6 +289,9 @@ static void opl3_switch(int b)
 static void boot_current(void)
 {
     int idx = psel_current();
+    if (running >= 0 && psel_kind(running) == PSEL_KIND_FB01)
+        fb01_bat_save(0);                  // away from the FB-01: its RAM to the battery, if SysEx changed it
+    fb01_bat_running(0);
     midi_merge_set_pace_us(MIDI_PACE_US);
     midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
     synthdef_running(-1);
@@ -327,6 +352,7 @@ static void boot_current(void)
             synthdef_apply(MIDI_SRC_USB);
             midi_state_replay(replay_out);   // the music's instruments and effects, behind them
         }
+        fb01_bat_running(psel_kind(idx) == PSEL_KIND_FB01);   // after the board's own SysEx: that changes nothing to keep
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
     } else {
         status_error();
@@ -356,6 +382,9 @@ int main(void)
     hal_link_rx_init();                     // DMA ring on UART1 RX
     link_rx_init();
     link_rx_set_sink(capture_sink);
+    link_rx_set_ram_sink(fb01_bat_packet);
+    fb01_bat_init();
+    persona_set_extra_image(bat_image);
 
     void hal_bulk_init(void);
     hal_bulk_init();
@@ -420,6 +449,7 @@ int main(void)
     // op finds no name and the volume ops have nothing to push: harmless.
     midi_merge_set_sysex_filter(psel_sysex_filter);
     psel_set_bank_info(bank_info);
+    psel_set_bat_cmd(bat_cmd);
     midi_merge_set_tap(midi_tap);
     midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
     if (manifest_ok && psel_init() > 0) {
@@ -468,6 +498,8 @@ int main(void)
             synth_ctl_tick(hal_millis());
             display_tick(hal_millis());
             if (synthdef_take_led()) status_led_refresh();
+            bat_run();
+            fb01_bat_poll(hal_millis());
             status_led_tick(hal_millis());
             {   // DAC volume idle auto-save (volume.h: never on the change itself)
                 static uint32_t midi_seen, last_midi_ms;

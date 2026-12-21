@@ -41,6 +41,8 @@
 //                                                release UF2
 //   0xF32000  OPL3 user banks         4 x 8 KB  the same block; the web flasher writes
 //                                                them from the user's files, no release does
+//   0xF40000  FB-01 battery RAM     16 + 4 KB  its RAM and a header (fb01_bat.h), written
+//                                                by the board itself, no release does
 //   upper 16 MB (4-byte-address commands only, hal_pico.c)
 //   0x1000000 sc55mk2 wave ROMs + rom2    3.5 MB
 //   0x1380000 gs2k    samples               8 MB
@@ -63,6 +65,7 @@
 #define RL_FLASH_OPL3_DMX_OFF   0xF30000u   /* the OPL3's DMXOPL bank (opl3_dmx.h) */
 #define RL_FLASH_OPL3_DMX_SLOT  0x002000u
 #define RL_FLASH_OPL3_USER_N    4           /* the user's own banks, in the slots right behind it */
+#define RL_FLASH_FB01_BAT_OFF   0xF40000u   /* the FB-01's RAM, then its header sector (fb01_bat.h) */
 
 /* Expected bulk-push hashes: 'RLPH', u32 count, then one u64 per persona in
  * manifest order. Past the 80-byte records but inside the same 4 KB manifest

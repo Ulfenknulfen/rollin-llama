@@ -43,7 +43,7 @@ static uint16_t crc_bitwise(uint16_t c, uint8_t b)
 
 static void put_pkt(uint8_t sync, uint8_t seq, int corrupt)
 {
-    unsigned len = (sync == 0xA6) ? LINK_AUDIO_LEN : (sync == 0xA9) ? LINK_DISP_LEN : LINK_CKPT_LEN;
+    unsigned len = (sync == 0xA6) ? LINK_AUDIO_LEN : (sync == 0xA9) ? LINK_DISP_LEN : (sync == 0xAA) ? LINK_RAM_LEN : LINK_CKPT_LEN;
     uint8_t p[LINK_AUDIO_LEN];
     p[0] = sync; p[1] = seq; p[2] = 0;
     for (unsigned i = 3; i < len - 2; i++) p[i] = (uint8_t)(0xA5 + i * 3 + seq); // sprinkle sync-looking bytes
@@ -63,6 +63,9 @@ static void sink(const uint8_t *p, unsigned n)
     else                   { got_ckpt++;  CHECK(n == LINK_CKPT_LEN,  "ckpt len %u", n); }
     if (last_n < 256) last_seq[last_n++] = p[1];
 }
+
+static unsigned got_ram; static uint8_t ram_pages[8];
+static void ram_sink(const uint8_t *p, unsigned n) { got_ram++; CHECK(n == LINK_RAM_LEN && p[0] == 0xAA, "ram packet len %u", n); if (got_ram <= 8) ram_pages[got_ram - 1] = p[1]; }
 
 static unsigned drain_telem(uint8_t *out, unsigned max)
 {
@@ -220,6 +223,15 @@ int main(void)
     sn = 0; put_pkt(0xA6, 64, 0);
     for (unsigned i = 0; i < sn; i++) link_rx_feed(stream[i]);
     CHECK(got_audio == 1, "after flush_audio: audio flows again");
+
+    // ---- 9. the FB-01's RAM packets (0xAA): to the ram sink alone, a corrupt one dropped --
+    link_rx_init(); sn = 0; got_pkts = got_audio = got_ckpt = got_disp = 0; last_n = 0; got_ram = 0;
+    link_rx_set_ram_sink(ram_sink);
+    put_pkt(0xAA, 70, 0); put_pkt(0xA6, 71, 0); put_telem(10, 0x70); put_pkt(0xAA, 72, 1); put_pkt(0xA9, 73, 0); put_pkt(0xAA, 74, 0);
+    for (unsigned i = 0; i < sn; i++) link_rx_feed(stream[i]);
+    tn = drain_telem(tb, sizeof tb);
+    CHECK(got_ram == 2 && ram_pages[0] == 70 && ram_pages[1] == 74, "ram packets %u", got_ram);
+    CHECK(got_audio == 1 && got_disp == 1 && got_pkts == 2 && tn == LINK_TELEM_LEN, "the others as before, none of the ram ones in the capture sink");
 
     printf("unit_link_rx: %s (%u packets, %u telem, junk %u, bad_crc %u, bad_sum %u)\n",
            fails ? "FAIL" : "ALL PASS", st->packets, st->telem_frames, st->junk, st->bad_crc, st->bad_sum);

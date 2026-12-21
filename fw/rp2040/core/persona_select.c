@@ -56,6 +56,7 @@ static int pending_mode;               // SysEx-latched switch: -1 none, 0 off, 
 static const char beep_name[] = "BB_Beep";   // a mode's name, not a manifest record
 static const char *const bank_names[1 + PSEL_BANK_MAX] = { 0, "OPL3_DMX", "OPL3_U1", "OPL3_U2", "OPL3_U3", "OPL3_U4" };
 static int (*bank_info)(int bank, char name[17]);
+static void (*bat_cmd)(int op);
 
 static uint8_t  btn_stable, btn_raw_last, btn_long_sent;
 static uint32_t btn_raw_since, btn_press_ms;
@@ -142,6 +143,7 @@ int psel_bank(void)
 }
 
 void psel_set_bank_info(int (*fn)(int bank, char name[17])) { bank_info = fn; }
+void psel_set_bat_cmd(void (*fn)(int op)) { bat_cmd = fn; }
 
 int psel_set_bank(int b)
 {
@@ -288,6 +290,11 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
         for (int i = 0; i < 16 && name[i]; i++) r[k++] = (uint8_t)name[i] & 0x7F;
         r[k++] = 0xF7;
         hal_midi_reply(r, k);
+        return 1;
+    }
+    // 0x13 <op>: the FB-01's battery (psel_set_bat_cmd)
+    if (syx[4] == 0x13 && len == 7 && syx[6] == 0xF7) {
+        if (bat_cmd && syx[5] <= 2) bat_cmd(syx[5]);
         return 1;
     }
     // 0x08..0x0B: the synths' defaults (synthdef.h)

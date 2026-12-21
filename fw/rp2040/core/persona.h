@@ -34,4 +34,9 @@ void persona_invalidate(void);        /* force the next boot to fill (full first
  * can fix: a WARM hash miss (the map was dropped), or a FULL cold fill that
  * missed while the image has solo hashes (the retry fills this persona alone). */
 int  persona_take_retry(void);
+// an image of the board's own, pushed after the persona's own and hashed
+// with them; only for a persona whose push hash the board makes itself (the
+// FB01). fn: 1 = *im is there.
+void persona_set_extra_image(int (*fn)(const rl_persona_t *p, rl_image_t *im));
+
 #endif
