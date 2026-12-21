@@ -33,9 +33,13 @@
 //   20  u8   volume  DAC volume 0..127 (127 = 0 dB)  [v2]
 //   21  u8   pad (0)                                                          [v2]
 //   22  u16  crc16 (CCITT-FALSE over bytes 0..21)                             [v2]
-//   22  u8   synth[RL_SYNTH_BYTES]  the synths' defaults (synthdef.h),
+//   22  u8   synth[0..118]  the synths' defaults (synthdef.h),
 //            0xFF = the ROM's value                                     [v3 on]
 //   141 u16  crc16 (CCITT-FALSE over bytes 0..140)                            [v7]
+//   143 the FB01's values, only if any is set (else 0xFF as the rest):
+//       "FB" | u8 n (26) | u8 synth[119..144] | u16 crc16 over "FB", n and
+//       the n bytes. Not a version 8: firmware and flashers that do not know
+//       it still read the record in front of it.
 // A version-1 record (22 bytes: crc over 0..19 at offset 20, no volume) is
 // still accepted and reads as volume 127, a version-2 record reads with
 // every synth parameter original, a version-3 record (72 synth bytes, crc
@@ -59,7 +63,9 @@
 
 #define RL_SETTINGS_MAGIC    0x54534C52u   /* "RLST" */
 #define RL_SETTINGS_VERSION  7u
-#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v7 record bytes incl. crc: 143 */
+#define RL_SETTINGS_V7_LEN   (24 + SYNTHDEF_FB_OFS)  /* v7 record bytes incl. crc: 143 */
+#define RL_SETTINGS_FB_N     (RL_SYNTH_BYTES - SYNTHDEF_FB_OFS)                 /* 26 */
+#define RL_SETTINGS_REC_LEN  (RL_SETTINGS_V7_LEN + 3 + RL_SETTINGS_FB_N + 2)    /* with the FB01's block: 174 */
 #define RL_SETTINGS_V2_LEN   24
 #define RL_SETTINGS_V1_LEN   22
 #define RL_SETTINGS_SLOT_LEN 256         /* one flash page */

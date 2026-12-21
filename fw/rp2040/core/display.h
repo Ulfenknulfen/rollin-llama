@@ -13,6 +13,7 @@
 // Two controllers:
 //   SC-55 mk1 / mk2  HD44780 type: 80 characters of display RAM (two lines of
 //                    40), 64 bytes of character generator RAM
+//   FB-01            the same; its 16 characters are the first 8 of each line
 //   MT-32, CM-32L    SED1200: 20 characters, 4 user characters. The gate array
 //                    queues data bytes until a control write sends that command
 //                    and then the queued data. The CM-32L has no panel, but

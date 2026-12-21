@@ -43,8 +43,8 @@ CODEC_NAME = {0: 'stored', 1: 'deflate', 2: 'lz4'}
 SLOTS = [('mt32 bit',   0x030000, 0x1C0000), ('cm32l bit',  0x1F0000, 0x1C0000),
          ('sc55mk1 bit',  0x3B0000, 0x1C0000), ('mk2 bit',    0x570000, 0x1C0000),
          ('mt32 data',  0x730000, 0x090000), ('cm32l data', 0x7C0000, 0x090000),
-         ('sc55mk1 data',  0x850000, 0x350000), ('gs2k bit',   0xBA0000, 0x1C0000),
-         ('gs2k ctl',   0xD60000, 0x040000), ('bb bit',     0xDA0000, 0x180000),
+         ('sc55mk1 data',  0x850000, 0x348000), ('fb01 rom',   0xB98000, 0x008000), ('gs2k bit',   0xBA0000, 0x1C0000),
+         ('gs2k ctl',   0xD60000, 0x038000), ('bb bit',     0xD98000, 0x188000),
          ('mk2 roms',   0xF20000, 0x010000), ('opl3 dmx',   0xF30000, 0x002000),
          ('mk2 upper',  0x1000000, 0x380000), ('gs2k samples', 0x1380000, 0x800000)]
 FW_TABLE_HW = 0xFF0000      # an image the firmware reads itself (gs2k control tables): never pushed
@@ -172,8 +172,8 @@ def main():
         if codec == 0 and raw_bytes not in (0, bit_bytes):
             bad(f"persona {p}: stored codec but raw_bytes={raw_bytes}")
         got = stored
-        # BB_BTS and OPL3 are one bitstream: --bit bb=... checks both
-        if name in ('BB_BTS', 'OPL3') and 'bb' in originals and name not in originals:
+        # BB_BTS, OPL3 and FB01 are one bitstream: --bit bb=... checks them all
+        if name in ('BB_BTS', 'OPL3', 'FB01') and 'bb' in originals and name not in originals:
             originals[name] = originals['bb']
         if name in originals:
             if got == originals[name]:

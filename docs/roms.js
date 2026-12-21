@@ -5,12 +5,17 @@
 // list the converter checks and the list the page shows are the same one.
 import { GS2K_ROMS } from './gs2kpack.js';
 
+// A ROM that exists in more than one version we take: sha1 is the one shown,
+// alt the others.
+export const isReference = (r, sha) => r.sha1 === sha || !!r.alt?.includes(sha);
+
 export const PERSONAS = [
   { id: 'mt32',    label: 'MT-32',     version: 'v1.07',  set: 'mt32' },
   { id: 'cm32l',   label: 'CM-32L',    version: 'v1.02',  set: 'cm32l' },
   { id: 'sc55mk1', label: 'SC-55 mk1', version: 'v1.21',     set: 'sc55-mk1' },
   { id: 'sc55mk2', label: 'SC-55 mk2', version: 'v1.01',     set: 'sc55-mk2' },
   { id: 'gs2k',    label: 'GS2K',      version: 'MU2000 v2.01',     set: 'gs2k' },
+  { id: 'FB01',    label: 'FB-01',     version: 'v2.09, v2.06', set: 'fb01' },
 ];
 
 // Personas with nothing to upload: the BeepBlaster 2.0 runs its own firmware,
@@ -44,6 +49,8 @@ export const REFERENCE_ROMS = [
   { set: 'sc55-mk2', name: 'sc55mk2_rom2.bin', label: 'ROM 2',     size: 524288,  sha1: '078cb5feea05e80bb9a1bb857a2163ee434fd053' },
   { set: 'sc55-mk2', name: 'sc55mk2_waverom1.bin', label: 'Wave ROM 1', size: 2097152, sha1: '96708cb21381c2fd03de4babbf7aea301c7594a6' },
   { set: 'sc55-mk2', name: 'sc55mk2_waverom2.bin', label: 'Wave ROM 2', size: 1048576, sha1: '4d91cdeaed048d653dbf846a221003c3a3f08279' },
+  { set: 'fb01',     name: 'fb01_rom.bin', label: 'Program ROM',     size: 32768,   sha1: '049c482d6c91b7e2846757dd0f5138e0d8b687f0',
+    alt: ['4916469e1d40692c0a1de09fed0b95e2ceccc01e'] },                              // v2.09; v2.06
   ...GS2K_ROMS,                                      // set 'gs2k'
 ];
 

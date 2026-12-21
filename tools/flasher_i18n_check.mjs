@@ -29,15 +29,17 @@ for (const m of app.matchAll(/<(\w+)\b[^>\n]*\sdata-i18n>([^<$]+)<\/\1>/g)) keys
 // texts that reach tr() or translate() through a table
 const part = (from, to) => app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
 const params = part('const LED_PARAMS', '// firmware persona kinds') + part('const SYNTHS =', 'let synthSupported');
-for (const m of params.matchAll(new RegExp(`\\b(?:h|label|hint): (${STR})`, 'g'))) keys.add(literal(m[1]));
+for (const m of params.matchAll(new RegExp(`\\b(?:h|label|hint|defText): (?:fromSetup && )?(${STR})`, 'g'))) keys.add(literal(m[1]));
 for (const m of params.matchAll(/options: \[([^\]]*)\]/g))
   for (const s of m[1].matchAll(new RegExp(STR, 'g'))) keys.add(literal(s[0]));
 for (const m of part('const ROW_NOTES', '};').matchAll(new RegExp(`:\\s+(${STR})`, 'g'))) keys.add(literal(m[1]));
 for (const m of read('picoboot.js').matchAll(/progress\([^\n]*, ('\w+')\)/g)) keys.add(literal(m[1]));
 for (const m of read('boardrev.js').matchAll(/desc: ('[^']*')/g)) keys.add(literal(m[1]));
+for (const m of params.matchAll(new RegExp(`FB_INST\\((${STR})`, 'g'))) keys.add(literal(m[1]));
+keys.add('Plays in every setup but Single.');
 keys.add('centre');
 // product names: the same in every language
-for (const n of ['MT-32', 'CM-32L', 'SC-55 mk1', 'SC-55 mk2', 'GS2K', 'BeepBlaster', 'OPL3', 'DMXOPL',
+for (const n of ['MT-32', 'CM-32L', 'SC-55 mk1', 'SC-55 mk2', 'GS2K', 'BeepBlaster', 'OPL3', 'DMXOPL', 'FB-01', 'SB16',
                  'SB16 Windows Instruments']) keys.delete(n);
 
 if (process.argv.includes('--keys')) { console.log([...keys].map(k => JSON.stringify(k)).join('\n')); process.exit(); }

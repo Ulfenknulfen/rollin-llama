@@ -12,6 +12,7 @@
 //   RUNNING BB_BTS  yellow, double blink
 //   RUNNING BB_Beep rose (light pink), double blink (BB_BTS in Beep mode)
 //   RUNNING OPL3    sky blue, double blink
+//   RUNNING FB01    white, double blink
 //   (these and breathing / double blink: the user's, if set, synthdef.h)
 //   RUNNING other white          persona with an unrecognized manifest name
 //   ERROR         red, steady    config failure, telemetry loss, link errors
@@ -94,6 +95,7 @@ static int led_now(uint8_t rgb[3])
         { STATUS_PERSONA_BB_BTS,   1, { LED_YELLOW } },
         { STATUS_PERSONA_OPL3,     1, { LED_SKY } },
         { STATUS_PERSONA_OPL3_DMX, 1, { LED_VIOLET } },
+        { STATUS_PERSONA_FB01,     1, { LED_WHITE } },
     };
     static const uint8_t white[3] = { LED_WHITE };
     int blink = 0;

@@ -350,6 +350,18 @@ int main(void)
         eq("bb-rlph-mt32", (int)rl_manifest_persona(0)->push_hash, 0x1000);
     }
 
+    // ---- the FB01's record is the last, its place on the button before the OPL3
+    {
+        const char *fb[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "BB_BTS", "OPL3", "FB01" };
+        make_manifest(fb, 8);
+        eq("fb-count", psel_init(), 8);
+        for (int k = 0; k < 5; k++) psel_advance();
+        eq("fb-cycle-BB_BTS", psel_current(), 5);
+        eq("fb-cycle-FB01", psel_advance(), 7);
+        eq("fb-cycle-OPL3", psel_advance(), 6);
+        eq("fb-cycle-wraps", psel_advance(), 0);
+    }
+
     // ---- an older eight-record image: its BB_Beep record is no persona
     {
         const char *eight[] = { "mt32", "cm32l", "sc55mk1", "sc55mk2", "gs2k", "BB_BTS", "BB_Beep", "OPL3" };

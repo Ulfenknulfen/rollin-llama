@@ -3,9 +3,11 @@
 // =============================================================================
 // rl_top_bb.sv: Rollin' Llama card top for the BB_BTS and BB_Beep personas,
 // the BeepBlaster 2.0 (hdl/bb/bb_core.sv), and the OPL3 persona, a Yamaha
-// YMF262 (hdl/opl3/rl_opl3.sv). All three personas are this bitstream: the
-// select register picks sel[1] = 1 OPL3, else the BeepBlaster with sel[0] its
-// mode jumper, 1 BeepBlaster mode (BB_Beep), 0 Beeptable mode (BB_BTS).
+// YMF262 (hdl/opl3/rl_opl3.sv), and the FB01 persona, a Yamaha FB-01 with its
+// own firmware (hdl/fb01/rl_fb01.sv). All are this bitstream: the select
+// register picks sel[2] = 1 FB01, else sel[1] = 1 OPL3, else the BeepBlaster
+// with sel[0] its mode jumper, 1 BeepBlaster mode (BB_Beep), 0 Beeptable mode
+// (BB_BTS).
 // =============================================================================
 // The shell is rl_top_gs2k's: rl_clkgen (40.96 system / 24.576 audio),
 // rl_bulk_rx, the rl_psram_bridge (write side only: the BeepBlaster keeps
@@ -16,10 +18,12 @@
 // board's own output network.
 //
 // Memory map (bulk-link halfword addresses): below 0x800000 PSRAM (the cold
-// fill); 0x800000..0x8001FF the OPL3's registers ([8] bank, [7:0] register,
+// fill), but 0x700000..0x703FFF the FB-01's program ROM (32 KB, block RAM);
+// 0x800000..0x8001FF the OPL3's registers ([8] bank, [7:0] register,
 // data [7:0], written by the RP2040's GM driver, fw/rp2040/core/opl3_ctl.c);
 // everything else acknowledged and dropped. The BeepBlaster's firmware is in
-// the bitstream (hdl/bb/bb_fw.mem), so no persona pushes anything of its own.
+// the bitstream (hdl/bb/bb_fw.mem); only FB01 pushes something of its own.
+// No persona has PSRAM data at raw addresses from 0x700000 up (psram-design.md).
 //
 // Live MIDI: rl_uart's RX byte stream (the card's merged MIDI, paced by the
 // RP2040 at 325 us per byte) into bb_core, which timestamps each byte as a
@@ -31,15 +35,19 @@
 // the next frame, so the MIDI-to-sound latency is about 40 us plus the
 // RP2040's 325 us per MIDI byte.
 //
+// In FB01 mode the MIDI bytes go to the FB-01's USART as they come and its LCD
+// writes go out as display packets (rl_disp_stream), as on the SC-55s.
+//
 // Telemetry payload (40 bytes, low byte first on the wire; fmt 0x70):
-//   [0] 0x70   [1] mode (sel[1:0]: 0 BB_BTS, 1 BB_Beep, 2 OPL3)
+//   [0] 0x70   [1] mode (sel[2:0]: 0 BB_BTS, 1 BB_Beep, 2 OPL3, 4 FB01)
 //   [2] bit0 ready   [3] MIDI drops (sat; OPL3: register writes dropped)
 //   [4] spare   [5:8] frames LE32
 //   [9:16] hash LE64 (push hash before DONE, the audio hash after; both of
 //   the active core)   [17:18] MIDI bytes LE16 (OPL3: register writes LE16)
 //   [19:22] board time (16 MHz cycles) LE32   [23:29] spare   [30:32] dac pops LE24
 //   [33] bulk err_cnt   [34:35] bulk wr_cnt LE16   [36] uart ferr
-//   [37] bit0 boot_done, bit1 ready (both MCUs up, 100 ms after U2's start)
+//   [37] bit0 boot_done, bit1 ready (both MCUs up, 100 ms after U2's start;
+//   FB01: its firmware has switched the MIDI receiver on)
 //   [38:39] bulk drops LE16
 // =============================================================================
 `default_nettype none
@@ -50,7 +58,8 @@ module rl_top_bb #(
     parameter integer PS_INIT_WAIT = 20000,           // PSRAM tPU in clk_ps cycles; sims shorten it
     parameter integer READY_CYC = 1600000,            // bb_core: ready 100 ms after U2's start; sims shorten it
     parameter         FW_MEM = "bb_fw.mem",
-    parameter         FIR_MEM = "bb_fir.mem"
+    parameter         FIR_MEM = "bb_fir.mem",
+    parameter         FB_FIR_MEM = "fb_fir.mem"
 ) (
     input  wire        clk24m,
 
@@ -144,6 +153,7 @@ module rl_top_bb #(
     // bl_hi -> PSRAM writes (gs2k_core's handshake); the OPL3 register window
     // is taken at once; anything else is acked and dropped
     wire opl_wr = bl_hi_req && !bl_hi_ack && mstate == MI && bl_hi_addr[23:9] == 15'h4000;
+    wire fb_rom_wr = bl_hi_req && !bl_hi_ack && mstate == MI && bl_hi_addr[23:14] == 10'h1C0;
     localparam [1:0] MI = 2'd0, MBW = 2'd1, MFL = 2'd2;
     reg [1:0] mstate;
     always @(posedge clk_sys) begin
@@ -151,9 +161,9 @@ module rl_top_bb #(
         if (sys_rst) begin mstate <= MI; br_wreq <= 1'b0; end
         else case (mstate)
             MI:  if (bl_hi_req && !bl_hi_ack) begin
-                     if (!bl_hi_addr[23]) begin
+                     if (!bl_hi_addr[23] && bl_hi_addr[23:20] != 4'h7) begin
                          br_addr <= {1'b0, bl_hi_addr}; br_wdata <= bl_hi_wdata; br_wreq <= 1'b1; mstate <= MBW;
-                     end else bl_hi_ack <= 1'b1;   // OPL3 registers (opl_wr below) and everything else
+                     end else bl_hi_ack <= 1'b1;   // OPL3 registers (opl_wr), the FB-01's ROM (fb_rom_wr) and everything else
                  end
             MBW: if (br_wflag) begin br_wreq <= 1'b0; bl_hi_ack <= 1'b1; mstate <= MFL; end
             MFL: if (!br_wflag) mstate <= MI;
@@ -175,12 +185,13 @@ module rl_top_bb #(
     wire [7:0]  bb_drop;
     wire        fifo_room;
     wire        play_tick;              // a frame popped on the DAC side (pops_sys moved)
-    wire        opl_mode = sel_sys[1];
+    wire        fb_mode  = sel_sys[2];
+    wire        opl_mode = sel_sys[1] && !fb_mode;
     wire        bb_tick;
     wire signed [15:0] bb_l, bb_r;
     bb_core #(.FW_MEM(FW_MEM), .FIR_MEM(FIR_MEM), .READY_CYC(READY_CYC)) u_core (
         .clk(clk_sys), .rst(sys_rst), .run(boot_done), .mode(sel_sys[0]),
-        .midi_valid(rx_valid && !opl_mode), .midi_byte(rx_byte),
+        .midi_valid(rx_valid && !opl_mode && !fb_mode), .midi_byte(rx_byte),
         .fifo_room(fifo_room), .play_tick(play_tick), .aud_tick(bb_tick), .aud_l(bb_l), .aud_r(bb_r),
         .fw_ready(bb_ready), .frames(bb_frames), .hash(bb_hash),
         .midi_cnt(bb_midi), .midi_drop(bb_drop), .t_now(bb_t)
@@ -300,21 +311,61 @@ module rl_top_bb #(
         .aud_tick(opl_tick), .aud_l(opl_l), .aud_r(opl_r),
         .frames(opl_frames), .hash(opl_hash), .wr_cnt(opl_wr_cnt), .wr_drops(opl_wr_drops)
     );
-    assign aud_tick = opl_mode ? opl_tick : bb_tick;
-    assign aud_l    = opl_mode ? opl_l : bb_l;
-    assign aud_r    = opl_mode ? opl_r : bb_r;
+
+    // =========================================================================
+    // The FB-01: on the system clock, whose 48 kHz is the DAC's (both from one
+    // MMCM), a few frames ahead (rl_fb01_src.sv).
+    // =========================================================================
+    wire        fb_tick;
+    wire signed [15:0] fb_l, fb_r;
+    wire        fb_ready;
+    wire [31:0] fb_frames;
+    wire [63:0] fb_hash;
+    wire [15:0] fb_midi;
+    wire [7:0]  fb_drop;
+    wire        disp_v, disp_rs;
+    wire [7:0]  disp_data;
+    rl_fb01 #(.FIR_MEM(FB_FIR_MEM)) u_fb01 (
+        .clk(clk_sys), .rst(sys_rst), .run(boot_done && fb_mode),
+        .rom_we(fb_rom_wr), .rom_wa(bl_hi_addr[13:0]), .rom_wd(bl_hi_wdata),
+        .midi_valid(rx_valid && fb_mode), .midi_byte(rx_byte),
+        .aud_tick(fb_tick), .aud_l(fb_l), .aud_r(fb_r),
+        .disp_v(disp_v), .disp_rs(disp_rs), .disp_data(disp_data),
+        .ready(fb_ready), .frames(fb_frames), .hash(fb_hash), .midi_cnt(fb_midi), .midi_drop(fb_drop)
+    );
+    assign aud_tick = fb_mode ? fb_tick : opl_mode ? opl_tick : bb_tick;
+    assign aud_l    = fb_mode ? fb_l : opl_mode ? opl_l : bb_l;
+    assign aud_r    = fb_mode ? fb_r : opl_mode ? opl_r : bb_r;
+
+    // the display packets share rl_uart's auxiliary port with the capture packets
+    wire [7:0] dsp_byte, aux_byte;
+    wire       dsp_valid, dsp_boundary, dsp_ready, aux_valid, aux_boundary, aux_ready;
+    rl_disp_stream #(.CLK_HZ(40_960_000)) u_disp (
+        .clk(clk_sys), .rst(sys_rst),
+        .dv(disp_v), .drs(disp_rs), .ddata(disp_data),
+        .s_byte(dsp_byte), .s_valid(dsp_valid), .s_ready(dsp_ready), .s_boundary(dsp_boundary),
+        .overrun_cnt()
+    );
+    rl_aux_mux u_aux (
+        .clk(clk_sys), .rst(sys_rst),
+        .a_byte(cap_byte), .a_valid(cap_valid), .a_boundary(cap_boundary), .a_ready(cap_ready),
+        .b_byte(dsp_byte), .b_valid(dsp_valid), .b_boundary(dsp_boundary), .b_ready(dsp_ready),
+        .m_byte(aux_byte), .m_valid(aux_valid), .m_boundary(aux_boundary), .m_ready(aux_ready)
+    );
+    // the BeepBlaster comes up in every mode; the FB-01 has to on its own
+    wire        ready = fb_mode ? fb_ready : bb_ready;
 
     // =========================================================================
     // Telemetry, fmt 0x70 (layout in the header)
     // =========================================================================
     wire        tx_busy;
     wire [7:0]  rx_ferr_cnt;
-    wire [63:0] rep_hash = !boot_done ? blk_push_hash : opl_mode ? opl_hash : bb_hash;
-    wire [31:0] rep_frames = opl_mode ? opl_frames : bb_frames;
-    wire [15:0] rep_midi = opl_mode ? opl_wr_cnt : bb_midi;
+    wire [63:0] rep_hash = !boot_done ? blk_push_hash : fb_mode ? fb_hash : opl_mode ? opl_hash : bb_hash;
+    wire [31:0] rep_frames = fb_mode ? fb_frames : opl_mode ? opl_frames : bb_frames;
+    wire [15:0] rep_midi = fb_mode ? fb_midi : opl_mode ? opl_wr_cnt : bb_midi;
     wire [8*40-1:0] telem_payload = {
         blk_drop_cnt[15:8], blk_drop_cnt[7:0],                          // [39:38]
-        {6'b0, bb_ready, boot_done},                                    // [37]
+        {6'b0, ready, boot_done},                                    // [37]
         rx_ferr_cnt,                                                    // [36]
         blk_wr_cnt[15:8], blk_wr_cnt[7:0],                              // [35:34]
         blk_err_cnt,                                                    // [33]
@@ -326,9 +377,9 @@ module rl_top_bb #(
         rep_hash[31:24], rep_hash[23:16], rep_hash[15:8],  rep_hash[7:0],   // [16:9]
         rep_frames[31:24], rep_frames[23:16], rep_frames[15:8], rep_frames[7:0], // [8:5]
         8'd0,                                                           // [4]
-        opl_mode ? opl_wr_drops : bb_drop,                              // [3]
-        {7'd0, bb_ready},                                               // [2]
-        {6'd0, sel_sys[1:0]},                                           // [1]
+        fb_mode ? fb_drop : opl_mode ? opl_wr_drops : bb_drop,          // [3]
+        {7'd0, ready},                                               // [2]
+        {5'd0, sel_sys[2:0]},                                           // [1]
         8'h70                                                           // [0]
     };
 
@@ -338,13 +389,13 @@ module rl_top_bb #(
     reg [$clog2(TELEM_FAST_CLKS)-1:0]   telem_fast_cnt = '0;
     reg [$clog2(TELEM_TAIL_CLKS+1)-1:0] telem_tail_cnt = '0;
     reg                                 telem_fast_tick = 1'b0;
-    wire telem_fast = !(bb_ready && telem_tail_cnt == TELEM_TAIL_CLKS);
+    wire telem_fast = !(ready && telem_tail_cnt == TELEM_TAIL_CLKS);
     always @(posedge clk_sys) begin
         telem_fast_tick <= 1'b0;
         if (sys_rst) begin
             telem_fast_cnt <= '0; telem_tail_cnt <= '0;
         end else begin
-            if (bb_ready && telem_tail_cnt != TELEM_TAIL_CLKS) telem_tail_cnt <= telem_tail_cnt + 1'b1;
+            if (ready && telem_tail_cnt != TELEM_TAIL_CLKS) telem_tail_cnt <= telem_tail_cnt + 1'b1;
             if (telem_fast) begin
                 if (telem_fast_cnt == TELEM_FAST_CLKS - 1) begin
                     telem_fast_cnt <= '0; telem_fast_tick <= 1'b1;
@@ -363,12 +414,12 @@ module rl_top_bb #(
         .uart_rx(uart_rx_i), .uart_tx(uart_tx_o),
         .rx_byte(rx_byte), .rx_valid(rx_valid), .rx_ferr_cnt(rx_ferr_cnt),
         .tx_payload(telem_payload), .tx_trig(telem_fast_tick), .tx_busy(tx_busy),
-        .aux_byte(cap_byte), .aux_valid(cap_valid), .aux_boundary(cap_boundary),
-        .aux_ready(cap_ready)
+        .aux_byte(aux_byte), .aux_valid(aux_valid), .aux_boundary(aux_boundary),
+        .aux_ready(aux_ready)
     );
 
     wire _unused = pll_locked & br_refresh_mode & (|wvb_wdog_cnt) & (|br_rdata) & br_rflag
-                 & (|an_mode_sys) & an_tgl_sys & tx_busy & (|sel_sys[7:2]);
+                 & (|an_mode_sys) & an_tgl_sys & tx_busy & (|sel_sys[7:3]);
 
 endmodule
 

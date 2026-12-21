@@ -29,9 +29,20 @@ int settings_encode(const rl_settings_t *s, uint8_t *r)
     strncpy((char *)(r + 12), s->last_persona, 8);
     r[20] = s->volume > RL_VOL_MAX ? RL_VOL_MAX : s->volume;
     r[21] = 0;
-    memcpy(r + 22, s->synth, RL_SYNTH_BYTES);
-    uint16_t c = rec_crc(r, 22 + RL_SYNTH_BYTES);
-    r[22 + RL_SYNTH_BYTES] = (uint8_t)c; r[23 + RL_SYNTH_BYTES] = (uint8_t)(c >> 8);
+    memcpy(r + 22, s->synth, SYNTHDEF_FB_OFS);
+    uint16_t c = rec_crc(r, 22 + SYNTHDEF_FB_OFS);
+    r[22 + SYNTHDEF_FB_OFS] = (uint8_t)c; r[23 + SYNTHDEF_FB_OFS] = (uint8_t)(c >> 8);
+    // the FB01's block behind it, only with something in it
+    uint8_t *x = r + RL_SETTINGS_V7_LEN;
+    memset(x, 0xFF, REC_LEN - RL_SETTINGS_V7_LEN);
+    memcpy(x + 3, s->synth + SYNTHDEF_FB_OFS, RL_SETTINGS_FB_N);
+    for (int i = 0; i < RL_SETTINGS_FB_N; i++) {
+        if (x[3 + i] == SYNTHDEF_UNSET) continue;
+        x[0] = 'F'; x[1] = 'B'; x[2] = RL_SETTINGS_FB_N;
+        c = rec_crc(x, 3 + RL_SETTINGS_FB_N);
+        x[3 + RL_SETTINGS_FB_N] = (uint8_t)c; x[4 + RL_SETTINGS_FB_N] = (uint8_t)(c >> 8);
+        break;
+    }
     return REC_LEN;
 }
 
@@ -48,10 +59,14 @@ int settings_decode(const uint8_t *r, rl_settings_t *s)
         if ((uint16_t)(r[22] | (r[23] << 8)) != rec_crc(r, 22)) return -1;
         s->volume = r[20] > RL_VOL_MAX ? RL_VOL_MAX : r[20];
     } else if (v >= 3 && v <= RL_SETTINGS_VERSION) {   // v3: 72 synth bytes, v4: 73 (the OPL3 filter), v5: 77 (the output stages), v6: 105 (the LED), v7: 119 (its idle times and brightness)
-        int sn = v == 3 ? 72 : v == 4 ? SYNTHDEF_STAGE_OFS : v == 5 ? SYNTHDEF_LED_OFS : v == 6 ? SYNTHDEF_IDLE_OFS : RL_SYNTH_BYTES, k = 22 + sn;
+        int sn = v == 3 ? 72 : v == 4 ? SYNTHDEF_STAGE_OFS : v == 5 ? SYNTHDEF_LED_OFS : v == 6 ? SYNTHDEF_IDLE_OFS : SYNTHDEF_FB_OFS, k = 22 + sn;
         if ((uint16_t)(r[k] | (r[k + 1] << 8)) != rec_crc(r, k)) return -1;
         s->volume = r[20] > RL_VOL_MAX ? RL_VOL_MAX : r[20];
         memcpy(s->synth, r + 22, sn);
+        const uint8_t *x = r + RL_SETTINGS_V7_LEN;      // the FB01's block
+        if (v == 7 && x[0] == 'F' && x[1] == 'B' && x[2] == RL_SETTINGS_FB_N
+            && (uint16_t)(x[3 + RL_SETTINGS_FB_N] | (x[4 + RL_SETTINGS_FB_N] << 8)) == rec_crc(x, 3 + RL_SETTINGS_FB_N))
+            memcpy(s->synth + SYNTHDEF_FB_OFS, x + 3, RL_SETTINGS_FB_N);
     } else
         return -1;
     if (v < 5) {                                    // the output stage was two flags, one per family

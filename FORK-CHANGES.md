@@ -4,6 +4,38 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — FB01: a Yamaha FB-01 as the eighth persona
+
+- Simulated with both Yamaha ROMs. Vivado 2025.2: WNS
+  0.994 ns, 15,339 LUTs, 31 block RAMs in all. Runs on a board; no systematic test there yet.
+- Known: pan left and right come out swapped. The ROM's display calls value 0 "L", it
+  sets bit 7 of the chip's channel register for it, and that is the chip's right output
+  here. The fix is in the bitstream (swap `opp_l` / `opp_r` in `rl_fb01.sv`).
+- Files: `hdl/fb01/` (new), `sim/fb01/` (new), `tools/fb01_mkfir.py` (new),
+  `hdl/card/rl_top_bb.sv`, `build/bb/build_bb.tcl`, `build/v8-data-sector.hex`,
+  `tools/rl_mkflash.py` and the checks, `fw/rp2040/core` (persona, selection,
+  LED, display), `docs/` (ROM slot, display), `dos/`, `Midi-Modes/`.
+- The original firmware on a Z80 and a YM2164 in the BeepBlaster / OPL3
+  bitstream (select bit 2), so no other persona had to go. BeepBlaster and OPL3 make the same samples as
+  before (`sim/bbtop`).
+- Flash: the bitstream is 1,603,024 bytes now, so its slot grew to the front: it
+  starts at 0xD98000 instead of 0xDA0000, in the unused end of the GS2K tables' slot
+  (1,605,632 bytes, 2,608 spare). The 32 KB ROM sits at 0xB98000, the unused end
+  of the SC-55 mk1 data. No uploaded ROM moved. The free 4.5 MB of the upper
+  half are no place for a bitstream: no UF2 reaches it.
+- The ROM exists in two versions, so the image holds no push hash for it: Web
+  Llamero checks the SHA-1, the firmware makes the hash of the link check from the
+  flash (`persona.c`).
+- The FB-01 drops all MIDI of its first 3.4 s (its power-up display), so a switch
+  to it takes that long.
+- Synth defaults and LED settings for it (`synthdef.c` `fb_par`, 20 parameters and
+  the LED's six). They sit in a block of their own behind the version 7 settings
+  record, which stays as it was: older firmware and flashers read the record and
+  skip the block (and drop it with their next save).
+- Its place is between the BeepBlaster and the OPL3 on the button, in Web
+  Llamero and in `ROLLIN.COM`; its manifest record is still the last.
+- Not for upstream so far: fork only, branch `display`.
+
 ## 2026-12-21 — A persona switch keeps the music's instruments and effects
 
 - Commit: `Persona switch: the music's instruments and effects go to the new persona`

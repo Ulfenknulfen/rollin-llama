@@ -15,6 +15,7 @@ typedef enum { STATUS_INIT, STATUS_CONFIG, STATUS_RUNNING, STATUS_ERROR,
 #define STATUS_PERSONA_GS2K  4
 #define STATUS_PERSONA_BB_BTS  5
 #define STATUS_PERSONA_OPL3    7
+#define STATUS_PERSONA_FB01    8
 #define STATUS_PERSONA_OPL3_DMX 16          // the OPL3 with the DMXOPL bank: no manifest kind of its own
 #define STATUS_PERSONA_BB_BEEP  17          // BB_BTS with Beep mode on: the same
 

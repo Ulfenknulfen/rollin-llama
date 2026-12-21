@@ -8,7 +8,7 @@
 ;   ROLLIN /B1 | /B0 [port]
 ;   ROLLIN /D1 | /D0 [port]
 ;   ROLLIN /F1 | /F0 <synth> [port]
-;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | OPL3
+;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | FB01 | OPL3
 ;           (as named in the manifest, any case: the name is sent
 ;           lowercased, the card matches it either way)
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
@@ -481,6 +481,7 @@ names:      db 4, 'mt32'
             db 4, 'opl3'            ; (the card matches names in any case)
             db 7, 'bb_beep'         ; BB_BTS with Beep mode on
             db 8, 'opl3_dmx'        ; OPL3 with the DMXOPL bank
+            db 4, 'fb01'
             db 0
 ; /F: name, persona kind (persona_select.h PSEL_KIND_*), the filter's parameter
 ; (synthdef.h), its default
@@ -503,7 +504,7 @@ msg_usage:  db "ROLLIN 1.2.1B2 - Rollin' Llama mode select", 0x0D, 0x0A
             db '       ROLLIN /D1|/D0 [port]', 0x0D, 0x0A
             db '       ROLLIN /F1|/F0 <synth> [port]', 0x0D, 0x0A
             db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '             BB_BTS, OPL3', 0x0D, 0x0A
+            db '             BB_BTS, FB01, OPL3', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       /B1, /B0: BB_BTS with Beep mode on / off', 0x0D, 0x0A
             db '       /D1, /D0: OPL3 with DMXOPL instruments on / off', 0x0D, 0x0A
@@ -516,7 +517,7 @@ msg_usage:  db "ROLLIN 1.2.1B2 - Rollin' Llama mode select", 0x0D, 0x0A
             db '         ROLLIN /F1 mt32', 0x0D, 0x0A
             db '         ROLLIN /V100', 0x0D, 0x0A, '$'
 msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '              BB_BTS, OPL3)', 0x0D, 0x0A, '$'
+            db '              BB_BTS, FB01, OPL3)', 0x0D, 0x0A, '$'
 msg_badfilt: db '/F1 and /F0 need a synth: mt32, cm32l, sc55mk1, sc55mk2 or', 0x0D, 0x0A
             db 'opl3, e.g. ROLLIN /F1 mt32', 0x0D, 0x0A, '$'
 msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'

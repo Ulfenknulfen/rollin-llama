@@ -25,14 +25,15 @@
 //   0x7C0000  cm32l   data                576 KB  PCM upper 512 KB + control ROM;
 //                                                the PCM lower half is an image
 //                                                record pointing at mt32's copy
-//   0x850000  sc55mk1 data             3.3125 MB  3 wave ROMs + rom2, rom1 at
+//   0x850000  sc55mk1 data             3.2813 MB  3 wave ROMs + rom2, rom1 at
 //                                                +0x340000
+//   0xB98000  fb01    program ROM          32 KB  pushed into block RAM
 //   0xBA0000  gs2k    bitstream          1.75 MB
-//   0xD60000  gs2k    control tables      256 KB  read in place (RL_FW_TABLE_HW)
-//   0xDA0000  bb      bitstream           1.5 MB  BB_BTS AND OPL3: one
-//                                                bitstream, two records (the select
-//                                                value picks the OPL3 or the
-//                                                BeepBlaster and its mode)
+//   0xD60000  gs2k    control tables      224 KB  read in place (RL_FW_TABLE_HW)
+//   0xD98000  bb      bitstream          1.53 MB  BB_BTS, OPL3 AND FB01: one
+//                                                bitstream, three records (the select
+//                                                value picks the FB-01, the OPL3 or
+//                                                the BeepBlaster and its mode)
 //   0xF20000  sc55mk2 rom1                 32 KB
 //   0xF28000  sc55mk2 rom_sm                4 KB
 //   0xF30000  OPL3 DMXOPL bank              8 KB  read in place by core/opl3_dmx.c

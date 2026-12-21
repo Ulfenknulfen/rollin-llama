@@ -18,6 +18,15 @@
 // set too). A macro resets its block's other parameters, so the macros
 // go first: the table is in address order and runs of set parameters in
 // 40 01 3x go out as one DT1.
+//
+// FB01 (Yamaha, F0 43 75 00 10 <param> <data> F7 for the system, 18 / 19 in
+// the 10's place for instruments 1 and 2): the setup (one of the ROM's four
+// configurations), master detune and level, and of the first two instruments
+// what fb_par lists. Setting a configuration resets every instrument, a
+// voice bank or a voice the instrument's bend range (it belongs to the
+// voice), so they go out in the table's order and take what is behind them
+// along. The FB-01 has no reset message; back to original is the
+// configuration again and then the user's values.
 // =============================================================================
 #include "synthdef.h"
 #include "persona_select.h"
@@ -42,6 +51,19 @@ static const uint8_t gs_lo[SYNTHDEF_GS_N] = { 0, 0, 0x28, 1, 0,0,0,0,0,0, 0,0,0,
 static const uint8_t gs_hi[SYNTHDEF_GS_N] = { 127, 127, 0x58, 127, 7,7,7,127,127,127, 7,7,127,127,127,127,127,127, 127, 127 };
 static uint8_t gs_addr(int i) { return (uint8_t)(i < 10 ? 0x30 + (i - 4) : 0x38 + (i - 10)); }   // 40 01 xx, i in 4..17
 
+// FB01: the message's group byte, its parameter, the highest value here
+static const struct { uint8_t grp, par, hi; } fb_par[SYNTHDEF_FB_N] = {
+    { 0x10, 0x22, 3 },   { 0x10, 0x23, 127 }, { 0x10, 0x24, 127 },   // [0] setup, [1] master detune, [2] master level
+    { 0x18, 0x01, 15 },  { 0x18, 0x04, 6 },   { 0x18, 0x05, 47 },    // instrument 1: [3] channel, [4] voice bank, [5] voice,
+    { 0x18, 0x07, 4 },   { 0x18, 0x06, 127 }, { 0x18, 0x08, 127 },   // [6] octave, [7] detune, [8] level,
+    { 0x18, 0x09, 2 },   { 0x18, 0x0B, 127 }, { 0x18, 0x0C, 12 },    // [9] pan, [10] portamento, [11] bend range,
+    { 0x18, 0x0D, 1 },                                               // [12] mono
+    { 0x19, 0x01, 15 },  { 0x19, 0x04, 6 },   { 0x19, 0x05, 47 },    // instrument 2: [13] channel, [14] voice bank, [15] voice,
+    { 0x19, 0x07, 4 },   { 0x19, 0x06, 127 }, { 0x19, 0x08, 127 },   // [16] octave, [17] detune, [18] level,
+    { 0x19, 0x09, 2 },                                               // [19] pan
+};
+#define FB_I2 13
+
 static int block(int kind, int *n)
 {
     switch (kind) {
@@ -52,6 +74,7 @@ static int block(int kind, int *n)
     case PSEL_KIND_GS2K:    *n = SYNTHDEF_GS_N; return 2 * SYNTHDEF_MT_N + 2 * SYNTHDEF_GS_N;
     case PSEL_KIND_BB_BTS:  *n = 1; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N;
     case PSEL_KIND_OPL3:    *n = 2; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 1;
+    case PSEL_KIND_FB01:    *n = SYNTHDEF_FB_N; return SYNTHDEF_FB_OFS;
     default:                *n = 0; return -1;
     }
 }
@@ -61,18 +84,21 @@ static int has_stage(int kind) { return kind >= 0 && kind < SYNTHDEF_STAGE_N; }
 // then the LED's five: four stored behind the stages (records before v6 end
 // there), the fifth and sixth, idle time and brightness, one per kind each
 // behind those (records before v7 end there)
-static int has_led(int kind) { return (kind >= 0 && kind <= PSEL_KIND_BB_BTS) || kind == PSEL_KIND_OPL3; }
+static int has_led(int kind) { return (kind >= 0 && kind <= PSEL_KIND_BB_BTS) || kind == PSEL_KIND_OPL3 || kind == PSEL_KIND_FB01; }
 static int led_idx(int kind) { return kind == PSEL_KIND_OPL3 ? 6 : kind; }
-static int led_ofs(int kind) { return SYNTHDEF_LED_OFS + SYNTHDEF_LED_ST * led_idx(kind); }
+static int led_at(int kind, int k)           // index into v of the LED's parameter k, 0..5
+{
+    if (kind == PSEL_KIND_FB01) return SYNTHDEF_FB_OFS + SYNTHDEF_FB_N + k;   // all six behind its own
+    return k < SYNTHDEF_LED_ST ? SYNTHDEF_LED_OFS + SYNTHDEF_LED_ST * led_idx(kind) + k
+         : (k == SYNTHDEF_LED_ST ? SYNTHDEF_IDLE_OFS : SYNTHDEF_BRIGHT_OFS) + led_idx(kind);
+}
 static int led_par(int kind) { int n; block(kind, &n); return n + has_stage(kind); }   // the first of them
 static int count(int kind) { return led_par(kind) + (has_led(kind) ? SYNTHDEF_LED_N : 0); }
 static int slot(int kind, int par)           // index into v, -1 = no such parameter
 {
     int n, o = block(kind, &n);
     if (!v || par < 0 || par >= count(kind)) return -1;
-    if (par == led_par(kind) + SYNTHDEF_LED_ST) return SYNTHDEF_IDLE_OFS + led_idx(kind);
-    if (par == led_par(kind) + SYNTHDEF_LED_ST + 1) return SYNTHDEF_BRIGHT_OFS + led_idx(kind);
-    if (par >= led_par(kind)) return led_ofs(kind) + par - led_par(kind);
+    if (par >= led_par(kind)) return led_at(kind, par - led_par(kind));
     return par == n ? SYNTHDEF_STAGE_OFS + kind : o + par;
 }
 static int is_mt(int kind) { return kind == PSEL_KIND_MT32 || kind == PSEL_KIND_CM32L; }
@@ -102,10 +128,11 @@ int synthdef_set(int kind, int par, int value)
     if (s < 0) return 0;
     uint8_t w = SYNTHDEF_UNSET;
     if (value >= 0) {
-        int led = s >= SYNTHDEF_LED_OFS, st = s >= SYNTHDEF_STAGE_OFS && !led;
-        int idle = s >= SYNTHDEF_IDLE_OFS;
+        int led = par >= led_par(kind), st = !led && has_stage(kind) && par == led_par(kind) - 1;
+        int idle = par >= led_par(kind) + SYNTHDEF_LED_ST;
         int lo = idle ? 1 : st || led ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
         int hi = idle ? 10 : led ? (par == led_par(kind) ? 2 : 127) : st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par]
+           : kind == PSEL_KIND_FB01 ? fb_par[par].hi
            : kind == PSEL_KIND_OPL3 && par == 0 ? PSEL_BANK_MAX : 1;   // the OPL3's start bank; the switches: 0 / 1
         w = (uint8_t)(value < lo ? lo : value > hi ? hi : value);
     }
@@ -120,10 +147,10 @@ void synthdef_running(int kind) { running = kind; }
 int synthdef_led(int kind, int *blink, uint8_t rgb[3], int *idle_ms, int *tenths)
 {
     if (!v || !has_led(kind)) return 0;
-    const uint8_t *p = v + led_ofs(kind), t = v[SYNTHDEF_IDLE_OFS + led_idx(kind)];
+    const uint8_t *p = v + led_at(kind, 0), t = v[led_at(kind, SYNTHDEF_LED_ST)], b = v[led_at(kind, SYNTHDEF_LED_ST + 1)];
     if (p[0] != SYNTHDEF_UNSET) *blink = p[0];
     if (t != SYNTHDEF_UNSET) *idle_ms = t * 1000;
-    if (v[SYNTHDEF_BRIGHT_OFS + led_idx(kind)] != SYNTHDEF_UNSET) *tenths = v[SYNTHDEF_BRIGHT_OFS + led_idx(kind)];
+    if (b != SYNTHDEF_UNSET) *tenths = b;
     if (p[1] > 127 || p[2] > 127 || p[3] > 127) return 0;
     memcpy(rgb, p + 1, 3);
     return 1;
@@ -176,9 +203,44 @@ static void dt1(int src, uint8_t model, uint8_t a2, uint8_t a1, uint8_t a0, cons
     midi_merge_inject(src, m, (uint16_t)k);
 }
 
+// FB01: one parameter as its message
+static void fb_send(int src, int i, uint8_t val)
+{
+    if (i == 0) val = (uint8_t)(0x10 + val);                          // configurations 17..20 of the ROM
+    else if (fb_par[i].par == 0x06 || fb_par[i].par == 0x23) val = (val - 64) & 0x7F;   // the detunes: stored as 0..127, centre 64
+    else if (fb_par[i].par == 0x09) val = val == 2 ? 0x7F : (uint8_t)(val * 0x40);      // pan: left, centre, right
+    uint8_t m[8] = { 0xF0, 0x43, 0x75, 0x00, fb_par[i].grp, fb_par[i].par, val, 0xF7 };
+    midi_merge_inject(src, m, sizeof m);
+}
+
+// The set ones of a stretch of parameters. A single one takes along what it
+// resets: the setup everything, a voice bank or voice its instrument's rest.
+static void fb_emit(int src, int only)
+{
+    const uint8_t *p = v + SYNTHDEF_FB_OFS;
+    int a = only < 0 ? 0 : only, b = only;
+    if (only <= 0) b = SYNTHDEF_FB_N - 1;
+    else if (fb_par[only].par == 0x04 || fb_par[only].par == 0x05) b = only < FB_I2 ? FB_I2 - 1 : SYNTHDEF_FB_N - 1;
+    for (int i = a; i <= b; i++)
+        if (p[i] != SYNTHDEF_UNSET) fb_send(src, i, p[i]);
+}
+
+// Back to original, par < 0 = everything: the two masters have a value, the
+// rest comes from the setup and the voice.
+static void fb_original(int src, int par)
+{
+    const uint8_t *p = v + SYNTHDEF_FB_OFS;
+    if (par == 1 || par < 0) fb_send(src, 1, 64);
+    if (par == 2 || par < 0) fb_send(src, 2, 127);
+    if (par == 1 || par == 2) return;
+    if (p[0] == SYNTHDEF_UNSET) fb_send(src, 0, 0);
+    fb_emit(src, -1);
+}
+
 static void emit(int src, int kind, int only)   // only >= 0: that parameter alone
 {
     int n, o = block(kind, &n);
+    if (v && kind == PSEL_KIND_FB01) { fb_emit(src, only); return; }
     if (kind == PSEL_KIND_OPL3 && v && (only < 0 || only == 1)) {   // the SB16 filter: bank 1 register 0xFF
         bulk_write_halfword(0x800000u + 0x1FF, v[o + 1] != 0);   // original = on
         return;
@@ -256,7 +318,8 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         // the LED: every change shows at once. A colour comes as red, green,
         // blue, but only the parts that changed count as changed: waiting
         // for the blue missed every pick between red and yellow
-        if (slot(kind, par) >= SYNTHDEF_LED_OFS) { led_req = 1; return; }
+        if (par >= led_par(kind)) { led_req = 1; return; }
+        if (kind == PSEL_KIND_FB01) { if (set) emit(MIDI_SRC_USB, kind, par); else fb_original(MIDI_SRC_USB, par); return; }
         if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way
         if (slot(kind, par) >= SYNTHDEF_STAGE_OFS) { synthdef_stage_push(kind); return; }   // so is the output stage
         if (!(is_mt(kind) || is_gs(kind))) return;
@@ -277,6 +340,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
     } else if (s[4] == 0x0A && len == 7) {
         for (int i = 0, n = synthdef_count(kind); i < n; i++) v[slot(kind, i)] = SYNTHDEF_UNSET;
         if (kind == running) led_req = 1;
+        if (kind == running && kind == PSEL_KIND_FB01) fb_original(MIDI_SRC_USB, -1);
         gs2k_hall(kind);
         if (kind == running && has_stage(kind)) synthdef_stage_push(kind);   // the output stage off now (original)
         if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter on now (original)

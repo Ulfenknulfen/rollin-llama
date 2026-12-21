@@ -64,6 +64,10 @@ export function extractOriginals(personaId, images) {
   const slice = (u8, a, b) => u8.subarray(a, b);
   const out = {};
   switch (personaId) {
+    case 'FB01': {
+      if (byHw(0x700000)) out['fb01_rom.bin'] = byHw(0x700000);
+      break;
+    }
     case 'mt32': {
       const sdram = byHw(0x000000), ctl = byHw(0x700000);
       if (sdram) out['MT32_PCM.ROM'] = unshufflePcm(sdram);
@@ -119,6 +123,9 @@ export function extractOriginals(personaId, images) {
 // (same flash bytes either way).
 export function filePlan(personaId, rec = null) {
   switch (personaId) {
+    case 'FB01': return {
+      'fb01_rom.bin': { parts: [{ hw: 0x700000, off: 0, len: 32768 }], xform: 'raw' },
+    };
     case 'mt32': return {
       'MT32_CONTROL.ROM': { parts: [{ hw: 0x700000, off: 0, len: 65536 }], xform: 'raw' },
       'MT32_PCM.ROM':     { parts: [{ hw: 0x000000, off: 0, len: 524288 }], xform: 'unshuffle' },

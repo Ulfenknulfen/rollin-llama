@@ -6,7 +6,8 @@
 //
 // rl_top_bb at the pins. The bulk BFM pushes a few halfwords through the
 // PSRAM write path (the cold-fill path every top must carry), writes the
-// select register (+mode=1 BB_Beep, 0 BB_BTS, 2 OPL3) and sends DONE. After
+// select register (+mode=1 BB_Beep, 0 BB_BTS, 2 OPL3, 4 FB01 with the test
+// program of sim/fb01/mktestrom.py in its ROM) and sends DONE. After
 // boot_done a short MIDI phrase goes in over the service UART pins at the
 // RP2040's pacing (325 us per byte, 4.096 Mbaud), as the firmware's MIDI
 // drain sends it. In OPL3 mode the RP2040 sends register writes over the
@@ -93,6 +94,8 @@ module tb_rl_top_bb #(
         for (k = 1; k < PAYB + 3; k++) begin recv_byte(b); fr.push_back(b); sum += b; end
         if (fr[0] !== 8'hA5 || sum !== 8'd0) ok = 0;
     endtask
+    logic [15:0] fb_rom [0:16383]; int fb_bad = 0;
+    int disp_pk = 0; always @(posedge dut.clk_sys) if (dut.dsp_ready && dut.dsp_byte == 8'hA9 && dut.u_disp.idx == 0) disp_pk++;
     // ---- the core's output -----------------------------------------------------------
     wire clk_sys = dut.clk_sys;
     int nfr = NFR, nout = 0, nz = 0, peak = 0, raw_fd = 0;
@@ -117,7 +120,7 @@ module tb_rl_top_bb #(
     // the chip must finish each frame well inside the 512 audio clocks.
     int underruns = 0, opl_cyc = 0, opl_cyc_max = 0; bit popped = 0;
     always @(posedge dut.clk_mclk) begin
-        if (dut.frame_tick && dut.opl_mode) begin
+        if (dut.frame_tick && (dut.opl_mode || dut.fb_mode)) begin
             if (popped && dut.fifo_empty) underruns++;
             if (!dut.fifo_empty) popped = 1;
         end
@@ -188,11 +191,22 @@ module tb_rl_top_bb #(
         frame_start(8'hA5, 24'h000100);                      // the PSRAM write path (a cold fill's)
         for (i = 0; i < 16; i++) begin send_byte(i[7:0]); send_byte(8'hA0); #600.0; end
         frame_end();
+        if (mode == 4) begin                                // the FB-01's ROM, in 1 KB frames as persona.c sends it
+            $readmemh("testrom.mem", fb_rom);
+            for (i = 0; i < 16384; i += 512) begin
+                frame_start(8'hA5, 24'h700000 + i);
+                for (int k = 0; k < 512; k++) begin send_byte(fb_rom[i + k][7:0]); send_byte(fb_rom[i + k][15:8]); end
+                frame_end(); #2000.0;
+            end
+            for (i = 0; i < 16384; i++) if (dut.u_fb01.rom[i] !== fb_rom[i]) fb_bad++;
+            $display("FB-01 ROM over the bulk link: %0d of 16384 halfwords wrong", fb_bad);
+            if (fb_bad != 0) errors++;
+        end
         push_hw(24'hFFFF06, mode[15:0]);                    // select register: the mode jumper
         frame_start(8'h5A, 24'h0); frame_end();
         wait (dut.boot_done);
-        $display("[%0t] boot_done, mode %0d (%s)", $time, mode, mode == 2 ? "OPL3" : mode ? "BB_Beep" : "BB_BTS");
-        wait (dut.bb_ready);
+        $display("[%0t] boot_done, mode %0d (%s)", $time, mode, mode == 4 ? "FB01" : mode == 2 ? "OPL3" : mode ? "BB_Beep" : "BB_BTS");
+        wait (dut.ready);
         $display("[%0t] ready", $time);
         if (mode == 2) begin
             opl_w(1, 8'h05, 8'h01); opl_w(1, 8'h04, 8'h00);
@@ -200,6 +214,10 @@ module tb_rl_top_bb #(
             opl_note(0, 1, 450, 4);                          // E4 (329.6 Hz)
             opl_note(1, 0, 535, 4);                          // G4 (391.9 Hz), bank 1
             foreach (opl_phrase[k]) push_hw(24'h800000 | {15'd0, opl_phrase[k].bank, opl_phrase[k].a}, {8'h00, opl_phrase[k].d});
+        end
+        if (mode == 4) begin                                // two notes; the count starts with them
+            #1_000_000; phrase = '{8'h90, 8'd60, 8'd100, 8'h90, 8'd67, 8'd100, 8'hF8, 8'hB0, 8'd7, 8'd90};
+            nout = 0; nz = 0; h = 64'hcbf29ce484222325;
         end
         foreach (phrase[k]) begin uart_send(phrase[k]); #(325_000.0 - 10 * UBIT_NS); end
         wait (nout >= nfr);
@@ -217,6 +235,8 @@ module tb_rl_top_bb #(
             if (mode != 2 && {fr[20], fr[19]} != 16'(phrase.size())) begin $display("FAIL: %0d MIDI bytes taken of %0d", {fr[20], fr[19]}, phrase.size()); errors++; end
             if (mode == 2 && {fr[20], fr[19]} != 16'(opl_phrase.size())) begin $display("FAIL: %0d OPL3 writes taken of %0d", {fr[20], fr[19]}, opl_phrase.size()); errors++; end
             if (mode == 2 && dut.bb_midi != 16'd0) begin $display("FAIL: bb_core took %0d MIDI bytes in OPL3 mode", dut.bb_midi); errors++; end
+            if (mode == 4 && dut.bb_midi != 16'd0) begin $display("FAIL: bb_core took MIDI in FB01 mode"); errors++; end
+            if (mode == 4 && disp_pk == 0) begin $display("FAIL: no display packet"); errors++; end
             if (fr[5] !== 8'd0) begin $display("FAIL: %0d MIDI bytes dropped", fr[5]); errors++; end
         end
         #2_000_000;
@@ -232,10 +252,14 @@ module tb_rl_top_bb #(
             if (underruns != 0) begin $display("FAIL: the DAC found the FIFO empty %0d times", underruns); errors++; end
             if (opl_cyc_max == 0 || opl_cyc_max > 400) begin $display("FAIL: OPL3 frame time %0d", opl_cyc_max); errors++; end
         end
+        if (mode == 4) begin
+            $display("FB01: %0d display packets, DAC underruns after the first pop: %0d", disp_pk, underruns);
+            if (underruns != 0) begin $display("FAIL: the DAC found the FIFO empty"); errors++; end
+        end
         if (have_expect && h != expect_h) begin $display("FAIL: hash %016x, recorded %016x", h, expect_h); errors++; end
         if (errors == 0) $display("*** BB-CARDTOP-PASS ***");
         else $display("*** BB-CARDTOP-FAIL: %0d error(s) ***", errors);
         $finish;
     end
-    initial begin #600_000_000; $display("*** BB-CARDTOP-TIMEOUT *** nout=%0d boot_done=%0d", nout, dut.boot_done); $finish; end
+    initial begin #900_000_000; $display("*** BB-CARDTOP-TIMEOUT *** nout=%0d boot_done=%0d", nout, dut.boot_done); $finish; end
 endmodule

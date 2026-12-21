@@ -167,7 +167,7 @@
   #synth .acts { display: flex; flex-wrap: wrap; gap: .5rem; }
   #lcd { display: block; margin-top: .8rem; width: 100%; height: auto; border-radius: 6px;
          border: 1px solid var(--line); }
-  #lcd.mt32 { max-width: 560px; margin-left: auto; margin-right: auto; }
+  #lcd.mt32, #lcd.fb01 { max-width: 560px; margin-left: auto; margin-right: auto; }
   /* the cards are numbered as shown: a hidden one does not count */
   main { counter-reset: card; }
   main > section > h2::before { counter-increment: card; content: counter(card) ' · '; }

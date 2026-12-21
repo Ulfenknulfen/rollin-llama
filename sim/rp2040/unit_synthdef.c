@@ -206,10 +206,10 @@ int main(void)
 
     // the LED: the last six parameters of every kind, each its own bytes, no MIDI
     {
-        static const int kinds[7] = { 0, 1, 2, 3, 4, 5, 7 };
+        static const int kinds[8] = { 0, 1, 2, 3, 4, 5, 7, 8 };
         memset(store, SYNTHDEF_UNSET, sizeof store);
         synthdef_init(store); clear(); hw_writes = 0;
-        for (int a = 0; a < 7; a++) {
+        for (int a = 0; a < 8; a++) {
             int k = kinds[a], p = synthdef_count(k) - 6, bl = 7, id = 7, tn = 7; uint8_t rgb[3] = { 0 };
             synthdef_running(k);
             CHECK(synthdef_led(k, &bl, rgb, &id, &tn) == 0 && bl == 7 && id == 7 && tn == 7, "LED %d: original", k);
@@ -230,7 +230,7 @@ int main(void)
             CHECK(synthdef_set(k, p, 3) && synthdef_get(k, p) == 2 && !synthdef_set(k, p, 2), "LED %d: off is 2, the top", k);
             synthdef_set(k, p, 9);
         }
-        for (int a = 0; a < 7; a++) {
+        for (int a = 0; a < 8; a++) {
             int bl = 7, id = 0, tn = 0; uint8_t rgb[3];
             CHECK(synthdef_led(kinds[a], &bl, rgb, &id, &tn) == 1 && bl == 2 && rgb[0] == 10 * a + 1 && rgb[2] == 10 * a + 3
                   && id == 1000 * (a + 2) && tn == a + 1, "LED %d: kept apart", kinds[a]);
@@ -240,8 +240,39 @@ int main(void)
         CHECK(units == 0 && synthdef_led(6, 0, 0, 0, 0) == 0, "LED: no MIDI, none for kind 6");
         synthdef_take_led();
         { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_MT32, 6, 1, 0, 0xF7 }; synthdef_cmd(c, sizeof c); CHECK(!synthdef_take_led(), "LED of a persona not running"); }
+        synthdef_running(PSEL_KIND_OPL3);
         { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_OPL3, 0xF7 }; int bl = 7, id = 7, tn = 7; uint8_t rgb[3]; synthdef_cmd(c, sizeof c);
           CHECK(synthdef_take_led() && !synthdef_led(PSEL_KIND_OPL3, &bl, rgb, &id, &tn) && bl == 7 && id == 7 && tn == 7, "0A: the LED original"); }
+    }
+
+    // the FB01: Yamaha messages in an order that keeps every value, back to
+    // original by its configuration and then the user's values again
+    {
+        #define CMD(...) do { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', __VA_ARGS__, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); } while (0)
+        #define SENT(...) do { static const uint8_t w0[] = { __VA_ARGS__ }, *volatile wp = w0; const uint8_t *w = wp; int ok = units * 3 == sizeof w0; \
+            for (int i = 0; ok && i < units; i++) { const uint8_t *m = out + 8 * i; ok = m[0] == 0xF0 && m[1] == 0x43 && m[2] == 0x75 && m[3] == 0 && m[7] == 0xF7 && !memcmp(m + 4, w + 3 * i, 3); } \
+            CHECK(ok, "FB01: %d messages, wrong ones", units); } while (0)
+        const int F = PSEL_KIND_FB01;
+        memset(store, SYNTHDEF_UNSET, sizeof store);
+        synthdef_init(store); synthdef_running(F);
+        CHECK(synthdef_count(F) == 26, "FB01: 20 and the LED's 6");
+        clear(); synthdef_apply(0); CHECK(units == 0, "FB01: nothing set, nothing sent");
+        CMD(0x08, F, 11, 1, 99);  SENT(0x18, 0x0C, 12);
+        CMD(0x08, F, 1, 1, 0);    SENT(0x10, 0x23, 0x40);
+        CMD(0x08, F, 7, 1, 63);   SENT(0x18, 0x06, 0x7F);
+        CMD(0x08, F, 9, 1, 2);    SENT(0x18, 0x09, 0x7F);
+        CMD(0x08, F, 19, 1, 0);   SENT(0x19, 0x09, 0x00);
+        CMD(0x08, F, 5, 1, 7);    SENT(0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x18, 0x0C, 12);
+        CMD(0x08, F, 14, 1, 9);   SENT(0x19, 0x04, 6,  0x19, 0x09, 0);
+        CMD(0x08, F, 0, 1, 2);    SENT(0x10, 0x22, 0x12,  0x10, 0x23, 0x40,  0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x18, 0x0C, 12,  0x19, 0x04, 6,  0x19, 0x09, 0);
+        CMD(0x08, F, 1, 0, 0);    SENT(0x10, 0x23, 0x00);
+        CMD(0x08, F, 11, 0, 0);   SENT(0x10, 0x22, 0x12,  0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x19, 0x04, 6,  0x19, 0x09, 0);
+        CMD(0x08, F, 0, 0, 0);    SENT(0x10, 0x22, 0x10,  0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x19, 0x04, 6,  0x19, 0x09, 0);
+        CMD(0x08, F, 20, 1, 2);   CHECK(units == 0 && synthdef_take_led(), "FB01: the LED is no MIDI");
+        CMD(0x0A, F);             SENT(0x10, 0x23, 0,  0x10, 0x24, 0x7F,  0x10, 0x22, 0x10);
+        synthdef_running(PSEL_KIND_MT32);
+        CMD(0x08, F, 5, 1, 7);    CHECK(units == 0 && synthdef_get(F, 5) == 7, "FB01 not running: stored only");
+        CMD(0x0A, F);             CHECK(units == 0, "FB01 not running: nothing sent");
     }
 
     printf("unit_synthdef: %s\n", fails ? "FAIL" : "ALL PASS");

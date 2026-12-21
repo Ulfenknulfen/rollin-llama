@@ -46,8 +46,8 @@ CLEAN_DIRS := sim/analog_stage sim/audio_stream sim/bulk sim/cm32ltop \
               sim/psram sim/rp2040 sim/sc55mk1 sim/sc55mk1top sim/sc55mk2 \
               sim/sm_romfill sim/uart sim/wav sim/wcache
 
-PERSONAS    := mt32 cm32l sc55mk1 sc55mk2 gs2k BB_BTS OPL3
-# one bitstream per name; BB_BTS and OPL3 share bb_card.bit
+PERSONAS    := mt32 cm32l sc55mk1 sc55mk2 gs2k BB_BTS OPL3 FB01
+# one bitstream per name; BB_BTS, OPL3 and FB01 share bb_card.bit
 BITSTREAMS  := mt32 cm32l sc55mk1 sc55mk2 gs2k bb
 FW_BIN      := fw/rp2040/tierb/build/rl_tierb.bin
 DATA_SECTOR := build/v8-data-sector.hex

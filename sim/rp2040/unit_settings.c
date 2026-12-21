@@ -279,7 +279,7 @@ int main(int argc, char **argv)
         rl_settings_t u; memset(u.synth, 0, RL_SYNTH_BYTES);
         CHECK(settings_decode(slot, &u) == 0 && u.volume == 66 && u.synth[0] == 9 && u.synth[76] == 1, "v5 record decodes");
         int all = 1; for (int i = 77; i < RL_SYNTH_BYTES; i++) all &= u.synth[i] == 0xFF;
-        CHECK(all && RL_SYNTH_BYTES == 119, "v5 record: the LED original");
+        CHECK(all && SYNTHDEF_FB_OFS == 119, "v5 record: the LED original");
         erase_sector(); memcpy(SEC, slot, 101); dump("v5");
     }
     // a version-6 record (105 synth bytes, crc at 127) reads with the LED's idle times and brightness original
@@ -294,6 +294,23 @@ int main(int argc, char **argv)
         CHECK(settings_decode(slot, &u) == 0 && u.volume == 66 && u.synth[0] == 9 && u.synth[104] == 100, "v6 record decodes");
         int all = 1; for (int i = 105; i < RL_SYNTH_BYTES; i++) all &= u.synth[i] == 0xFF;
         CHECK(all, "v6 record: idle times and brightness original");
+    }
+    // the FB01's block behind the v7 record: written only if something is
+    // set, a broken one leaves the record in front of it valid
+    {
+        rl_settings_t u, w; uint8_t out[RL_SETTINGS_REC_LEN], old[RL_SETTINGS_REC_LEN];
+        memset(&u, 0, sizeof u); strcpy(u.last_persona, "FB01"); u.volume = 90; memset(u.synth, 0xFF, RL_SYNTH_BYTES); u.synth[118] = 4;
+        settings_encode(&u, old);
+        int all = 1; for (int i = RL_SETTINGS_V7_LEN; i < RL_SETTINGS_REC_LEN; i++) all &= old[i] == 0xFF;
+        CHECK(all, "FB01 block: none while nothing is set");
+        u.synth[119] = 2; u.synth[144] = 7;
+        settings_encode(&u, out);
+        CHECK(memcmp(old, out, RL_SETTINGS_V7_LEN) == 0 && out[143] == 'F' && out[144] == 'B' && out[145] == 26, "FB01 block: the v7 record in front unchanged");
+        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "FB01 block round trip");
+        erase_sector(); memcpy(SEC, out, sizeof out); dump("fb01");
+        out[150] ^= 1;
+        CHECK(settings_decode(out, &w) == 0 && w.synth[118] == 4 && w.volume == 90 && w.synth[119] == 0xFF && w.synth[144] == 0xFF, "FB01 block broken: the rest stays");
+        erase_sector(); memcpy(SEC, out, sizeof out); dump("fb01_broken");
     }
     // a version-2 record (24 bytes, crc over 0..21) reads with every synth parameter original
     {

@@ -103,3 +103,11 @@ sim/bb/bb_fw.mem
 sim/bb/bb_fw.hex
 sim/bbtop/bb_fw.mem
 sim/bbtop/bb_fir.mem
+
+# sim/fb01 and the bb card top's test program
+sim/fb01/refs/
+sim/fb01/fb_fir.mem
+sim/fb01/testrom.bin
+sim/fb01/out.s16
+sim/bbtop/fb_fir.mem
+sim/bbtop/testrom.mem

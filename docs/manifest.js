@@ -3,11 +3,13 @@
 // Manifest + push-hash-table parsing, the push-hash model itself, and where
 // the board keeps each persona's data. The firmware accepts manifest
 // versions 4 to 7 with the same 80-byte record; rl_mkflash.py writes
-// version 7 with seven records (mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-// BB_BTS, OPL3). From version 6 on the records run past 0x020200,
+// version 7 with eight records (mt32, cm32l, sc55mk1, sc55mk2, gs2k,
+// BB_BTS, OPL3, FB01). From version 6 on the records run past 0x020200,
 // so the RLPH table sits at 0x020700 (pushTableOff). BB_BTS and
 // OPL3 have no data images: the BeepBlaster's firmware is in their shared
-// bitstream, the OPL3's instruments in the RP2040 firmware. Flash offsets
+// bitstream, the OPL3's instruments in the RP2040 firmware. FB01, on the same bitstream,
+// has one image, its program ROM, and no push hash (0): it exists in two
+// versions, and the page checks it by SHA-1. Flash offsets
 // are 32-bit and may lie in the W25Q256's upper 16 MB.
 export const MANIFEST_OFF = 0x020000;
 export const PUSH_TBL_OFF = 0x020200;      // manifest versions 4 and 5

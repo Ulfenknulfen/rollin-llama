@@ -129,6 +129,7 @@ Put the dumps under `roms/`, which git ignores, with these names:
 | `roms/sc55-mk2/sc55mk2_rom_sm.bin` | 4 KiB | `4d48578d811a762a8e7bfaf18989bcac70ae1ba4` |
 | `roms/sc55-mk2/sc55mk2_waverom1.bin` | 2 MiB | `96708cb21381c2fd03de4babbf7aea301c7594a6` |
 | `roms/sc55-mk2/sc55mk2_waverom2.bin` | 1 MiB | `4d91cdeaed048d653dbf846a221003c3a3f08279` |
+| `roms/fb01/fb01_rom.bin` (v2.09; v2.06 is `4916469e1d40692c0a1de09fed0b95e2ceccc01e`) | 32 KiB | `049c482d6c91b7e2846757dd0f5138e0d8b687f0` |
 | `roms/mu2000/mu2000-v2.01-h.bin` | 2 MiB | `00d008b6a2536a71681ce2f4fd1a5853406f82f2` |
 | `roms/mu2000/mu2000-v2.01-l.bin` | 2 MiB | `fd8fe6a5cbba028d847453c004cb2dcf9ba02013` |
 | `roms/mu2000/xv364a0.ic49` | 8 MiB | `e7098246b33c3cf22ed8cc15ed6383f8a06d17e9` |

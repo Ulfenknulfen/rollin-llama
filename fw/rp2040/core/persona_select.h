@@ -14,14 +14,15 @@
 #define PSEL_KIND_BB_BTS  5            // the BeepBlaster 2.0; its Beep mode is a switch (psel_beep).
                                        // 6 is unused: the kinds are part of the 08 / 09 / 0A SysEx
 #define PSEL_KIND_OPL3    7            // a Yamaha YMF262 with a GM driver (opl3_ctl.c), on the BeepBlaster's bitstream
-#define PSEL_KIND_UNKNOWN 8
+#define PSEL_KIND_FB01    8            // a Yamaha FB-01 with its own firmware, on the BeepBlaster's bitstream
+#define PSEL_KIND_UNKNOWN 9
 
 #define PSEL_DEBOUNCE_MS  30
 #define PSEL_LONG_MS      1000         // a press held this long is a long press
 
 // Build the cycle table from the loaded manifest (call after
 // rl_manifest_load). Cycle order: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-// BB_BTS, OPL3, then
+// BB_BTS, FB01, OPL3, then
 // any manifest personas with unrecognized names in manifest order, so
 // future additions stay reachable from the button. Returns the persona
 // count (0 = nothing to select). The current selection starts at the first

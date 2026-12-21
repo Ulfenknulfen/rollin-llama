@@ -141,7 +141,8 @@ static int wait_boot_telemetry(uint8_t fmt, uint32_t timeout_ms)
 //   0x33/0x34 mt32/cm32l, 0x35/0x36 instrumented: signon_sticky, [4] bit 1
 //   0x51/0x52 sc55mk1/mk2, 0x53/0x54 instrumented: RX-enable latch, [37] bit 1
 //   0x60/0x61 gs2k: [37] bit 1, equal to boot_done (no synth firmware)
-//   0x70 BB_BTS: [37] bit 1, both BeepBlaster MCUs up and settled
+//   0x70 BB_BTS: [37] bit 1, both BeepBlaster MCUs up and settled; FB01: its
+//        firmware has switched the MIDI receiver on, but see FB01_SPLASH_MS
 // Any other format counts as ready at once (boot_done is its only signal).
 static int wait_fw_ready(uint8_t fmt, uint32_t timeout_ms)
 {
@@ -292,6 +293,38 @@ void persona_set_confirmed_hook(void (*fn)(const rl_persona_t *p)) { confirmed_h
 static uint16_t sel_bits;              // persona.h
 void persona_set_sel_bits(uint16_t bits) { sel_bits = bits; }
 
+// A persona whose record has a BRAM image but no expected hash (FB01: its ROM
+// exists in two versions, so the image builder cannot know it). The web
+// flasher has checked the ROM against its SHA-1; what is left is the link, so
+// the hash the card must report is made here from the flash itself, as
+// rl_mkflash.py push_hash does.
+static int own_hash(const rl_persona_t *p)
+{
+    return p->n_images && !p->push_hash && p->ps_base_valid && !has_psram(p);
+}
+static uint64_t flash_hash(const rl_persona_t *p)
+{
+    static uint8_t b[256] __attribute__((aligned(4)));
+    uint64_t h = 0;
+    uint16_t seq = 0;
+    for (int i = 0; i < p->n_images; i++) {
+        const rl_image_t *im = &p->images[i];
+        for (uint32_t off = 0; off < im->bytes; off += sizeof b) {
+            hal_flash_read(im->flash_off + off, b, sizeof b);
+            for (unsigned j = 0; j < sizeof b; j += 2) {
+                uint64_t v = ((uint64_t)(im->hw_addr + (off + j) / 2) << 16) + (uint32_t)(b[j + 1] << 8 | b[j]) + seq++;
+                h = (h << 1 | h >> 63) ^ v;
+            }
+        }
+    }
+    return h;
+}
+
+// The FB-01 shows "FB-01 ready !!!" for 3.1 s after power-up and then throws away
+// all the MIDI that came meanwhile. Its firmware does that with a counted loop,
+// v2.06 and v2.09 alike; both are done 3375 ms after boot_done (sim/fb01).
+#define FB01_SPLASH_MS 3450
+
 persona_status_t persona_boot(const rl_persona_t *p)
 {
     hal_mute(1);
@@ -323,7 +356,15 @@ persona_status_t persona_boot(const rl_persona_t *p)
     uint64_t expect;
     enum { FILL_NONE, FILL_WARM, FILL_FULL, FILL_SOLO } mode = FILL_NONE;
     int idx = persona_index(p);
-    if (p->ps_base_valid) {
+    if (own_hash(p)) {
+        // no PSRAM data of its own and none sent for the others: the next
+        // persona that has some fills. An empty slot has nothing to start.
+        for (int i = 0; i < p->n_images; i++) {
+            if (image_blank(&p->images[i])) { midi_merge_set_discard(0); return PERSONA_ERR_PUSH_HASH; }
+            push_image(&p->images[i]);
+        }
+        expect = flash_hash(p);
+    } else if (p->ps_base_valid) {
         // Resident map: the 16 MB holds every persona's PSRAM data, each at
         // its own base (rl_bulk_rx's base register, applied by the bridge to
         // fill and run time alike). The data of a persona already in place
@@ -428,6 +469,12 @@ persona_status_t persona_boot(const rl_persona_t *p)
     // whose ready bit never comes still comes up, and its LED then means
     // only "push done".
     int ready = wait_fw_ready(p->telem_fmt, 10000) == 0;
+    if (ready && own_hash(p))              // FB01, the only persona with that
+        while ((uint32_t)(hal_millis() - g_boot_diag[4]) < FB01_SPLASH_MS) {
+            hal_midi_pump();
+            link_rx_service();
+            hal_sleep_us(1000);
+        }
     // The confirmed hook only notes the persona; the firmware writes the
     // settings later from its main loop (tierb/main.c save_persona_confirmed:
     // a flash write in this window left the sc55mk1 with a low-frequency

@@ -59,5 +59,15 @@ for (let fl = 0; fl < 4; fl++) {
   check(g.valid && g.flags === 2 && g.synth[0] === 9 && [sc, mt, mt, sc].every((x, i) => g.synth[73 + i] === x), `v4 stage flags ${fl}`);
 }
 
+// the FB01's block: read, and written byte for byte as the firmware does
+{
+  const img = new Uint8Array(readFileSync(join(dir, 'fb01.bin'))), f = decodeSettingsSector(img);
+  check(f.valid && f.synth[118] === 4 && f.synth[119] === 2 && f.synth[144] === 7, 'FB01 block reads');
+  const enc = encodeSettings(f);
+  check(enc.every((b, i) => b === img[i]), 'FB01 block: the same bytes as the firmware writes');
+  const g = decodeSettingsSector(new Uint8Array(readFileSync(join(dir, 'fb01_broken.bin'))));
+  check(g.valid && g.synth[118] === 4 && g.synth[119] === 0xff && g.synth[144] === 0xff, 'FB01 block broken: the rest stays');
+}
+
 console.log(`settings_js_test: ${n} images, ${fails ? 'FAIL' : 'ALL PASS'}`);
 process.exit(fails ? 1 : 0);

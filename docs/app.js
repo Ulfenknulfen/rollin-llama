@@ -9,7 +9,7 @@
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
 import { channelAt, DISPLAY_SYX, DisplayState, displayType, drawDisplay } from './display.js';
-import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, OPL3_DMX_ID, sha1hex } from './roms.js';
+import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, OPL3_DMX_ID, sha1hex, isReference } from './roms.js';
 import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
          imageExtents, romEraseSpans, MANIFEST_OFF, pushTableOff, FWTAB_TBL_OFF, parseFwTables,
          UPPER_BASE, FW_TABLE_HW } from './manifest.js';
@@ -500,7 +500,10 @@ let personaSupported = false;       // a report came from the board in MIDI mode
 let personaKnown = false;
 let persona = null;                 // { state: PSTATE_*, id: manifest name }
 let personaTimer = null;
-const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS];
+// the order of the board's button (persona_select.c cycle_pref): the FB-01 between the BeepBlaster and the OPL3
+const LAST_PERSONAS = ['BB_BTS', 'FB01', 'OPL3'];
+const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS]
+  .sort((a, b) => LAST_PERSONAS.indexOf(a.id) - LAST_PERSONAS.indexOf(b.id));
 // BB_Beep is BB_BTS with Beep mode on; OPL3_DMX is the OPL3 with DMXOPL and
 // OPL3_U1..U4 the OPL3 with one of the user's own sets. The BB_BTS / OPL3
 // button stays lit, the control below the buttons shows the mode.
@@ -547,7 +550,7 @@ let lcdTimer = null, lcdDrawn = 0;
 function lcdWanted() {
   return personaKnown && personaSupported && !picoboot && !document.hidden &&
          (persona.state === PSTATE_RUNNING || persona.state === PSTATE_STARTING) &&
-         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3'].includes(buttonId(persona.id));
+         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01'].includes(buttonId(persona.id));
 }
 async function lcdAsk(n) {
   try { (await midiOut('persona-status'))?.send(DISPLAY_SYX(n)); } catch (e) { /* no MIDI */ }
@@ -894,6 +897,31 @@ const GS2K_REVERB = {
   5: { start: 0 },
   6: { start: 8, top: 8 },             // the slider goes to 8, which only "original" gives
 };
+// The FB01 (synthdef.c fb_par). What the setup or the voice brings along has
+// no fixed original: start -1. The board sets it back itself.
+const fbCent = v => sgn(+((v - 64) / 64 * 100).toFixed(1)) + ' cent';
+const FB_INST = (h, i, fromSetup, hint) => [
+  { h, i },
+  { i, label: 'MIDI channel', min: 0, max: 15, start: fromSetup ? -1 : 0, defText: fromSetup && 'from the setup', fmt: v => String(v + 1), hint },
+  { i: i + 1, label: 'Voice bank', min: 0, max: 6, start: 2, fmt: v => String(v + 1) },
+  { i: i + 2, label: 'Voice', min: 0, max: 47, start: fromSetup ? -1 : 0, defText: fromSetup && 'from the setup', fmt: v => String(v + 1) },
+  { i: i + 3, label: 'Octave', min: 0, max: 4, start: 2, fmt: v => sgn(v - 2) },
+  { i: i + 4, label: 'Detune', min: 0, max: 127, start: fromSetup ? -1 : 64, defText: fromSetup && 'from the setup', fmt: fbCent },
+  { i: i + 5, label: 'Level', min: 0, max: 127, start: 127 },
+  { i: i + 6, label: 'Pan', options: ['Left', 'Centre', 'Right'], start: 1 },
+];
+const FB_PARAMS = [
+  { h: 'System', i: 0 },
+  { i: 0, label: 'Setup', options: ['Single: 8 notes', 'Mono 8: 8 channels, 1 note each', 'Dual: 2 voices layered, 4 notes', 'Split: 2 voices, split at C'], start: 0, defText: 'Single',
+    hint: 'The FB-01\'s own configurations 17 to 20.' },
+  { i: 1, label: 'Master tune', min: 0, max: 127, start: 64, fmt: fbCent },
+  { i: 2, label: 'Master volume', min: 0, max: 127, start: 127 },
+  ...FB_INST('Instrument 1', 3, false),
+  { i: 10, label: 'Portamento', min: 0, max: 127, start: -1, defText: 'from the voice' },
+  { i: 11, label: 'Pitch bend range', min: 0, max: 12, start: -1, defText: 'from the voice', fmt: v => v + ' st' },
+  { i: 12, label: 'Playing mode', options: ['Poly', 'Mono'], start: -1, defText: 'from the voice' },
+  ...FB_INST('Instrument 2', 13, true, 'Plays in every setup but Single.'),
+];
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [
   { kind: 1, id: 'mt32',    label: 'MT-32',      params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#0000ff')] },
@@ -910,6 +938,7 @@ const SYNTHS = [
     params: [{ h: 'Start' },
              { i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 },
              ...LED_PARAMS(1, 1, '#caff00')] },
+  { kind: 8, id: 'FB01',    label: 'FB-01',      params: [...FB_PARAMS, ...LED_PARAMS(20, 1, '#ffffff')] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
     params: [{ h: 'Start' },
              { i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL', 'Own set 1', 'Own set 2', 'Own set 3', 'Own set 4'], start: 0, defText: 'SB16', banks: true },
@@ -966,6 +995,7 @@ function dt1(model, a, data) {
 function synthOriginalMsgs(s, vals, only) {
   const out = [], pv = i => (vals[i]?.set ? vals[i].value : null);
   const def = i => s.params.find(p => p.i === i)?.start;
+  if (s.kind === 8) return out;          // the FB01: the board does it
   if (s.kind === 1 || s.kind === 2) {
     const addr = [0x00, 0x01, 0x02, 0x03, 0x16];
     for (let i = 0; i < 5; i++)
@@ -1712,7 +1742,7 @@ function buildRomTable() {
         `<tr><td><span class="dot" data-dot="${r.name}"></span>${r.label}` +
         (ROW_NOTES[r.name] ? `<span class="rnote" data-i18n>${ROW_NOTES[r.name]}</span>` : '') + `</td>` +
         `<td class="mono" data-num="${r.size}"></td>` +
-        `<td class="mono">${r.sha1}</td>` +
+        `<td class="mono">${[r.sha1, ...r.alt ?? []].join('<br>')}</td>` +
         `<td><button data-upload="${r.name}" disabled data-i18n>Upload…</button></td></tr>`;
     }
     card.innerHTML =
@@ -2036,7 +2066,7 @@ async function readAndCheckFile(rec, r, plan, onFrac) {
     let o = 0;
     for (const c of chunks) { data.set(c, o); o += c.length; }
   }
-  if (data.length === r.size && await sha1hex(data) === r.sha1) return true;
+  if (data.length === r.size && isReference(r, await sha1hex(data))) return true;
   const sh = SHARED_HALF[r.name];
   const ref = sh && REFERENCE_ROMS.find(x => x.name === sh.sameAs);
   if (ref && chunks[sh.part]?.length === ref.size && await sha1hex(chunks[sh.part]) === ref.sha1)
@@ -2194,7 +2224,7 @@ $('zip-file').addEventListener('change', async e => {
       setStatus('rom-status', tr('Reading {file}… {n} candidate file(s) hashed', { file: f.name, n: scanned }));
       const h = await sha1hex(data);
       for (const r of REFERENCE_ROMS)
-        if (r.sha1 === h && !matches.has(r.name)) matches.set(r.name, { entry: en.name, data });
+        if (isReference(r, h) && !matches.has(r.name)) matches.set(r.name, { entry: en.name, data });
     }
   } catch (err) {
     setStatus('rom-status', '');
@@ -2318,7 +2348,7 @@ async function refuseFile(file, r, p, data) {
        'The board\'s boot-time integrity check is keyed to the reference dump, ' +
        'so a different one would fail to boot. Nothing was written.</p>',
       { file: escHtml(file.name), rom: r.label, persona: p.label }) +
-    `<span class="mono">${tr('expected: {n} bytes, SHA-1 {sha}', { n: num(r.size), sha: r.sha1 })}</span>` +
+    `<span class="mono">${tr('expected: {n} bytes, SHA-1 {sha}', { n: num(r.size), sha: [r.sha1, ...r.alt ?? []].join(' / ') })}</span>` +
     `<span class="mono">${tr('got: &nbsp;&nbsp;&nbsp;&nbsp; {n} bytes, SHA-1 {sha}',
       { n: num(data.length), sha: await sha1hex(data) })}</span>`);
 }
@@ -2350,7 +2380,7 @@ async function uploadRom(name, file) {
   let touched = false;         // true once erase begins: flash is modified
   try {
     const data = new Uint8Array(await file.arrayBuffer());
-    if (data.length !== r.size || await sha1hex(data) !== r.sha1) {
+    if (data.length !== r.size || !isReference(r, await sha1hex(data))) {
       await refuseFile(file, r, p, data);
       return;
     }
@@ -2573,7 +2603,7 @@ async function acceptGs2k(r, p, file) {
   let data;
   try {
     data = new Uint8Array(await file.arrayBuffer());
-    if (data.length !== r.size || await sha1hex(data) !== r.sha1) {
+    if (data.length !== r.size || !isReference(r, await sha1hex(data))) {
       await refuseFile(file, r, p, data);
       return;
     }

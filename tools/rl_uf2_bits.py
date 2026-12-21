@@ -50,7 +50,7 @@ def main():
         r = read(img, 0x020000 + 12 + 80 * i, 80)
         name = r[:8].rstrip(b'\0').decode()
         off, ln = struct.unpack_from('<II', r, 8)
-        key = 'bb' if name in ('BB_Beep', 'BB_BTS', 'OPL3') else name
+        key = 'bb' if name in ('BB_Beep', 'BB_BTS', 'OPL3', 'FB01') else name
         if (off, ln) in done:
             continue
         done.add((off, ln))

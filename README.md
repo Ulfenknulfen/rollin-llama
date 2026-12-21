@@ -37,7 +37,7 @@
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
 MIDI jack, so it works with anything that speaks MIDI, sound card or not.
-On board are seven selectable *personas*. Four are Roland's MT-32, CM-32L,
+On board are eight selectable *personas*. Four are Roland's MT-32, CM-32L,
 SC-55 mk1 and SC-55 mk2. Each of them runs the original machine's control
 firmware on an HDL model of its hardware inside the FPGA, so what you hear is
 the original firmware driving the synth, not a sample set.
@@ -49,9 +49,11 @@ switch: both MCUs run the BeepBlaster's own firmware on HDL models of the
 chips. The seventh, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
 era, playing General MIDI the way the Windows 9x Sound Blaster 16 FM driver
 did, with the DMXOPL instruments at the flip of a switch, or with instrument
-sets of your own.
+sets of your own. The eighth is a Yamaha FB-01, the FM module some DOS games of
+the late 1980s support, running its original firmware on HDL models of its Z80
+and its YM2164.
 
-The Roland and MU2000 ROMs are not included. You supply ROM dumps from your
+The Roland, MU2000 and FB-01 ROMs are not included. You supply ROM dumps from your
 own units through [Web Llamero](#web-llamero), the web flasher; they never leave your browser. The
 BeepBlaster and the OPL3 need nothing: their firmware and instruments are
 part of the release.
@@ -91,12 +93,13 @@ part of the release.
 | `gs2k` | GS2K: own GM/GS synth on the Yamaha MU2000 (v2.01) sample set | sample engine + reverb/chorus DSP, voice control on the RP2040, 48 kHz |
 | `BB_BTS` | BeepBlaster 2.0, Beeptable mode (jumper 2-3); Beep mode switch for BeepBlaster mode (jumper 1-2) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
 | `OPL3` | Yamaha YMF262 (OPL3), General MIDI as the Windows 9x Sound Blaster 16 FM driver plays it | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
+| `FB01` | Yamaha FB-01 (firmware v2.09 or v2.06) | Z80 CPU + YM2164 (4-operator FM, 8 voices), 48 kHz |
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
 mk1, purple SC-55 mk2 and amber GS2K breathe slowly when idle. Yellow BB_BTS
 (light pink in Beep mode) double-blinks instead and sky blue OPL3 (violet with
-its other sets) blinks the number of its instrument set, both at 65 %
-brightness. All of them light at full brightness with each
+its other sets) blinks the number of its instrument set and white FB01
+double-blinks, all at 65 % brightness. All of them light at full brightness with each
 MIDI message.
 
 Colour, idle effect (breathe, blink or off), the seconds after the last MIDI
@@ -212,7 +215,7 @@ Everything runs in the browser; nothing is uploaded to the Internet.
 ## Using the board
 
 Switch persona with a short press on the button (cycles mt32 → cm32l →
-sc55mk1 → sc55mk2 → gs2k → BB_BTS → OPL3), in Web Llamero,
+sc55mk1 → sc55mk2 → gs2k → BB_BTS → FB01 → OPL3), in Web Llamero,
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
@@ -266,6 +269,7 @@ board sends it only while the page is open and visible.
   board, so it is made from the MIDI messages. The instrument names come from
   your MU2000 ROMs, and the bank is the one that plays: 0 when there is no such
   variation. The GS2K knows GS banks only (CC 0), not XG's (CC 32).
+- **FB-01**: what its firmware writes to its LCD, 16 characters.
 - **BeepBlaster and OPL3**: a dot-matrix display of our own, made from the MIDI
   messages too.
 
@@ -300,7 +304,13 @@ synth, for the parameters the originals take over MIDI:
 | SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts; vintage output stage on or off (live) |
 | GS2K | as the SC-55s, without master tune, transpose, master pan and output stage |
 | BeepBlaster | start mode: BTS or Beep |
+| FB-01 | setup (single, mono 8, dual, split: its configurations 17 to 20), master tune, master volume; of instruments 1 and 2 the MIDI channel, voice bank, voice, octave, detune, level and pan; of instrument 1 also portamento, pitch bend range and poly or mono |
 | OPL3 | start bank: SB16 Windows Instruments, DMXOPL or one of your own sets; SB16 output filter on or off (live) |
+
+The FB-01 has no reset message, so it gets them once, after it starts. What a
+voice or the setup brings along (bend range, portamento, poly or mono,
+instrument 2's channel, voice and detune) shows as *from the voice* or *from the
+setup* until you set it; picking another voice or setup keeps what you set.
 
 Each parameter is either *Original*, the synth's own value, or yours. The
 board sends yours after the persona starts and again right after every
@@ -346,7 +356,7 @@ volume from the DOS machine the card sits in, over the MPU-401 port (default
 330, or give the base in hex as the last argument).
 
     ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-                          BB_BTS, OPL3
+                          BB_BTS, FB01, OPL3
     ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
     ROLLIN /B1            BB_BTS with Beep mode on (/B0: off)
     ROLLIN /D1            OPL3 with the DMXOPL instruments (/D0: the
@@ -389,6 +399,7 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
 | `RollinLlama_OPL3_DMX_on.mid` | `OPL3`, DMXOPL instruments | violet, double blink |
 | `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, SB16 Windows Instruments | sky blue, double blink |
+| `RollinLlama_FB01.mid` | `FB01` (Yamaha FB-01) | white, double blink |
 
 The choice is remembered across power cycles, as with the button; Beep
 mode and the DMXOPL bank are not (their start values are, under
@@ -397,7 +408,7 @@ mode and the DMXOPL bank are not (their start values are, under
 ## Releases
 
 Each release carries two firmware files. Both hold the RP2040 firmware, all
-six FPGA bitstreams (one serves the BeepBlaster, in both modes, and the OPL3)
+six FPGA bitstreams (one serves the BeepBlaster, in both modes, the OPL3 and the FB-01)
 and the OPL3's DMXOPL bank, and neither holds ROM data.
 
 - `rollin-llama.uf2` is the update file. It replaces the firmware and the
@@ -519,6 +530,8 @@ and hash.
 | | Wave ROM 2 (IC50) | 8 MiB | `d45a2e85859e05046f3ede8317a9bb0b88898116` |
 | | Wave ROM 3 (IC53) | 8 MiB | `9e8b55c2cbac3f69cc0b17aeaf02053145bfaeda` |
 | | Wave ROM 4 (IC54) | 8 MiB | `7670d672e24d6388fa92799175f35869a140c451` |
+| FB-01 v2.09 | Program ROM (IC11) | 32 KiB | `049c482d6c91b7e2846757dd0f5138e0d8b687f0` |
+| FB-01 v2.06 (either one) | Program ROM (IC11) | 32 KiB | `4916469e1d40692c0a1de09fed0b95e2ceccc01e` |
 
 **Does it work without a wavetable header, or outside a PC?**
 
@@ -597,6 +610,16 @@ instruments do not fit the firmware next to the Windows ones, so they are a
 block in flash (0xF30000) that every release UF2 writes and the firmware
 checks before it uses them.
 `hdl/opl3/README.md` has the details.
+
+**Why does the FB-01 not play my General MIDI file properly?**
+
+Because it is not a General MIDI synth: it came out in 1986, has eight voices in
+all and its own sound banks, no drum channel, and how its eight instruments
+share the voices and MIDI channels is set by SysEx. After its start all eight
+voices listen to channel 1 with one sound. Software with FB-01 support
+sends that setup itself. The persona has no panel keys and no battery: every
+start of it begins with the state after a dead battery. Like the original it
+takes 3.4 s before it plays.
 
 **What is the GS2K persona?**
 
@@ -751,6 +774,12 @@ OPL3 (`bb_card.bit`, shared with the BeepBlaster) is distributed
 under the GNU General Public License, version 3 or later.
 
     Copyright (C) 2014 Greg Taylor
+
+The FB01 persona's FM chip, in `hdl/fb01/ikaopm`, is IKAOPM by Sehyeon Kim
+(Raki), changed here, under the BSD 2-Clause License; its Z80, in
+`hdl/fb01/tv80`, is TV80 by Guy Hutchison, after T80 by Daniel Wallner, under the
+MIT License. Each directory has its `LICENSE`; `hdl/fb01/README.md` lists the
+changes.
 
 Its MIDI driver, `fw/rp2040/core/opl3_ctl.c` with `opl3_bank.h`, is a port
 of the "Windows OPL" synth of WinOPL3Driver, GPL-2.0-or-later.

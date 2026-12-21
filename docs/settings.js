@@ -16,6 +16,9 @@
 //   idle time and its brightness,
 //   fw/rp2040/core/synthdef.h; 0xFF = original) | u16 CRC-16/CCITT-FALSE
 //   over bytes 0..140
+// Behind it, only if any of the FB01's values is set: "FB" | u8 26 | u8
+//   synth[119..144] (its 20 parameters and its LED's six) | u16 CRC over
+//   those 29 bytes. Older firmware and flashers read the record without it.
 // Version 6 (129 bytes: 105 synth bytes, CRC at 127, no LED idle time or
 // brightness), version 5 (101 bytes: 77 synth bytes, CRC at 99, no LED),
 // version 4 (97 bytes: 73 synth bytes, CRC at 95, no output stages),
@@ -38,11 +41,13 @@ const FLAG_ANALOG_SC = 1 << 4;           // up to v4: the same, SC-55 mk1/mk2
 export const DEFAULT_FLAGS = 0;          // blank sector: MIDI only
 export const VOLUME_MAX = 127;           // 0 dB; 0.5 dB per step; 0 = mute
 export const DEFAULT_VOLUME = VOLUME_MAX;
-export const SYNTH_BYTES = 119;          // fw synthdef.h RL_SYNTH_BYTES
+export const SYNTH_BYTES = 145;          // fw synthdef.h RL_SYNTH_BYTES
 const STAGE_OFS = 73;                    // SYNTHDEF_STAGE_OFS: SC-55 mk1, MT-32, CM-32L, SC-55 mk2
 const LED_OFS = 77;                      // SYNTHDEF_LED_OFS
 const IDLE_OFS = 105;                    // SYNTHDEF_IDLE_OFS: the LED's idle times, then its brightness (v7)
-export const RECORD_LEN = 24 + SYNTH_BYTES;   // v7: 143; v6 (129), v5 (101), v4 (97), v3 (96), v2 (24) and v1 (22) fit
+const FB_OFS = 119;                      // SYNTHDEF_FB_OFS: the FB01's, behind the v7 record
+const V7_LEN = 24 + FB_OFS, FB_N = SYNTH_BYTES - FB_OFS;
+export const RECORD_LEN = V7_LEN + 3 + FB_N + 2;   // v7: 143, with the FB01's block 174; v6 (129), v5 (101), v4 (97), v3 (96), v2 (24) and v1 (22) fit
 export const SLOT_LEN = 256;             // one flash page per log slot
 export const SLOTS = 16;
 export const SECTOR_LEN = SLOT_LEN * SLOTS;
@@ -71,10 +76,14 @@ export function decodeSettings(bytes) {
     if (v.getUint16(22, true) !== crc16(bytes, 22)) return bad;
     volume = Math.min(bytes[20], VOLUME_MAX);
   } else if (ver >= 3 && ver <= SETTINGS_VERSION) {   // v3: 72 synth bytes, v4: 73, v5: 77, v6: 105, v7: 119
-    const k = 22 + (ver === 3 ? 72 : ver === 4 ? STAGE_OFS : ver === 5 ? LED_OFS : ver === 6 ? IDLE_OFS : SYNTH_BYTES);
+    const k = 22 + (ver === 3 ? 72 : ver === 4 ? STAGE_OFS : ver === 5 ? LED_OFS : ver === 6 ? IDLE_OFS : FB_OFS);
     if (bytes.length < k + 2 || v.getUint16(k, true) !== crc16(bytes, k)) return bad;
     volume = Math.min(bytes[20], VOLUME_MAX);
     synth.set(bytes.subarray(22, k));
+    const x = bytes.subarray(V7_LEN, RECORD_LEN);        // the FB01's block
+    if (ver === 7 && x.length === RECORD_LEN - V7_LEN && x[0] === 0x46 && x[1] === 0x42 && x[2] === FB_N &&
+        (x[3 + FB_N] | x[4 + FB_N] << 8) === crc16(x, 3 + FB_N))
+      synth.set(x.subarray(3, 3 + FB_N), FB_OFS);
   } else
     return bad;
   let flags = v.getUint32(8, true);
@@ -117,7 +126,13 @@ export function encodeSettings(s) {
   out[20] = Math.min(Math.max(s.volume ?? DEFAULT_VOLUME, 0), VOLUME_MAX);
   out[21] = 0;
   const syn = s.synth ?? new Uint8Array(SYNTH_BYTES).fill(0xff);   // kept from what was read
-  for (let i = 0; i < SYNTH_BYTES; i++) out[22 + i] = syn[i] ?? 0xff;
-  v.setUint16(22 + SYNTH_BYTES, crc16(out, 22 + SYNTH_BYTES), true);
+  for (let i = 0; i < FB_OFS; i++) out[22 + i] = syn[i] ?? 0xff;
+  v.setUint16(22 + FB_OFS, crc16(out, 22 + FB_OFS), true);
+  const x = out.subarray(V7_LEN).fill(0xff);             // the FB01's block, only with something in it
+  for (let i = 0; i < FB_N; i++) x[3 + i] = syn[FB_OFS + i] ?? 0xff;
+  if (x.some((b) => b !== 0xff)) {
+    x.set([0x46, 0x42, FB_N]);
+    v.setUint16(V7_LEN + 3 + FB_N, crc16(x, 3 + FB_N), true);
+  }
   return out;
 }
