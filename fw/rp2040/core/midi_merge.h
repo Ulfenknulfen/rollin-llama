@@ -32,6 +32,12 @@ void     midi_merge_set_sysex_filter(midi_syx_filter_t fn);
 // midi_merge_inject from inside it lands directly behind the unit.
 typedef void (*midi_syx_post_t)(int src, const uint8_t *syx, uint16_t len);
 void     midi_merge_set_sysex_post(midi_syx_post_t fn);
+
+// Optional observer: every complete message as it is queued for the persona
+// (midi_state.h: what a persona switch carries over). Not called
+// for real-time bytes and card-manager SysEx, nor while a persona boots.
+typedef void (*midi_tap_t)(const uint8_t *b, uint16_t n);
+void midi_merge_set_tap(midi_tap_t fn);
 // Queue one complete unit (status + data, or F0..F7) on a source's queue,
 // as if it had come in there: paced, sunk and dropped like the rest.
 void     midi_merge_inject(int src, const uint8_t *b, uint16_t n);

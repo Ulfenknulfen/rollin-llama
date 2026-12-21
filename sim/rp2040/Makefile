@@ -35,8 +35,8 @@ C_SRCS := $(abspath hal_sim.c fw_tests.c \
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
-run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef unitmidistate boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitopl3 unitopl3dmx unitsynthdef unitmidistate boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
 	cc -Wall -o obj_unit_vol unit_vol.c $(FW)/volume.c && ./obj_unit_vol
@@ -68,6 +68,9 @@ unitopl3dmx:
 	cc -Wall -o obj_unit_opl3dmx unit_opl3dmx.c $(FW)/opl3_dmx.c $(FW)/fw_check.c -lm -lz && ./obj_unit_opl3dmx
 
 # The synths' user defaults: messages, resets, the card-manager commands.
+unitmidistate:
+	cc -Wall -fsanitize=address,undefined -o obj_unit_ms unit_midistate.c $(FW)/midi_state.c && ./obj_unit_ms
+
 unitsynthdef:
 	cc -Wall -o obj_unit_sd unit_synthdef.c $(FW)/synthdef.c && ./obj_unit_sd
 

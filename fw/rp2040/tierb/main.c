@@ -28,6 +28,7 @@
 #include "../core/opl3_ctl.h"
 #include "../core/opl3_dmx.h"
 #include "../core/synthdef.h"
+#include "../core/midi_state.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -237,11 +238,14 @@ static void opl3_start(void)
 // The running OPL3 to the other bank, live: its notes end, the other driver
 // takes the chip from a clean init. Reported either way, so the host sees
 // the bank it got (the default one if the DMXOPL block is missing).
+static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
+
 static void opl3_switch(int on)
 {
     if (psel_dmx()) opl3_dmx_all_off(); else opl3_ctl_all_off();
     psel_set_dmx(on && dmx_ok());
     opl3_start();
+    midi_state_replay(replay_out);         // the other bank: the music's programs and controllers again
     status_persona_running(led_kind(running));
     psel_report(running, PSEL_STATE_RUNNING);
 }
@@ -305,6 +309,7 @@ static void boot_current(void)
         if (synth_ok) {
             synthdef_running(psel_kind(idx));
             synthdef_apply(MIDI_SRC_USB);
+            midi_state_replay(replay_out);   // the music's instruments and effects, behind them
         }
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
     } else {
@@ -403,6 +408,7 @@ int main(void)
     // op finds no name and the volume ops have nothing to push: harmless.
     midi_merge_set_sysex_filter(psel_sysex_filter);
     midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
+    midi_merge_set_tap(midi_state_tap);         // what the music set up, for a persona switch
     if (manifest_ok && psel_init() > 0) {
         have_card = 1;
         persona_set_confirmed_hook(save_persona_confirmed);

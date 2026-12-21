@@ -4,6 +4,24 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — A persona switch keeps the music's instruments and effects
+
+- Commit: `Persona switch: the music's instruments and effects go to the new persona` (in `main` with the merge's tap from `display`, `midi_merge.c/.h`)
+- Files: `fw/rp2040/core/midi_state.c/.h` (new), `fw/rp2040/tierb/main.c`,
+  `fw/rp2040/tierb/CMakeLists.txt`, `sim/rp2040/unit_midistate.c` (new),
+  `sim/rp2040/Makefile`, README.
+- The merge's tap keeps per channel CC 0, 32,
+  program, CC 7, 10, 11, 91, 93, and the GS effect block 40 01 30..3F from
+  DT1 writes. After a switch, behind the user's synth defaults, the board
+  injects them on the USB queue: effects first (one DT1 per byte), then per
+  channel bank, program, controllers. GS Reset, GM / GM2 System On and an
+  MT-32 reset (DT1 to 7F) clear it; CC 121 brings expression back to full.
+  The OPL3 sends them again after a change of its instrument set too (its
+  driver starts over).
+- Why: after a switch mid-song every channel played piano with the
+  persona's own effects until the music sent its setup again.
+- Not for upstream: our own persona-switch behaviour.
+
 ## 2026-12-21 — USB audio: 48-tap resampler, steep edge at 16 kHz
 
 - Commit: `USB audio: 48-tap resampler that ends at 16 kHz like the original, no crackle on MT-32 attacks`
