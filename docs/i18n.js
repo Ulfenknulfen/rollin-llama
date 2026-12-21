@@ -66,8 +66,14 @@ export const DE = {
   'Breathe': 'Atmen',
   'Blink': 'Blinken',
   'Colour': 'Farbe',
-  'The LED on the board and the one in the Display card. It flashes with every MIDI message in either setting. Dark colours make it dimmer.':
-    'Die LED auf dem Board und die in der Display-Karte. Bei jeder MIDI-Nachricht blitzt sie, egal was hier eingestellt ist. Dunkle Farben machen sie schwächer.',
+  'The LED on the board and the one in the Display card. It flashes with every MIDI message while it breathes or blinks. Dark colours make it dimmer.':
+    'Die LED auf dem Board und die in der Display-Karte. Solange sie atmet oder blinkt, blitzt sie bei jeder MIDI-Nachricht. Dunkle Farben machen sie schwächer.',
+  'Back to idle after': 'Zurück in Ruhe nach',
+  'Seconds after the last MIDI message until the LED breathes or blinks again.':
+    'Sekunden nach der letzten MIDI-Nachricht, bis die LED wieder atmet oder blinkt.',
+  'Brightness': 'Helligkeit',
+  'Blinking, it shows the instrument set it plays: once for SB16, twice for DMXOPL, three to six times for own sets 1 to 4.':
+    'Beim Blinken zeigt sie das Instrumentenset: einmal für SB16, zweimal für DMXOPL, drei- bis sechsmal für eigene Sets 1 bis 4.',
   'The frequency response of the original\'s DAC and analog output. Presence lift: +4 to +5 dB around 12 kHz, then a steep roll-off. Clearly audible. Analog output and USB audio alike.':
     'Der Frequenzgang von DAC und analogem Ausgang des Originals. Präsenzanhebung: +4 bis +5 dB um 12 kHz, darüber steiler Abfall. Deutlich hörbar. Analoger Ausgang und USB-Audio gleichermaßen.',
   'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle. Analog output and USB audio alike.':

@@ -204,7 +204,7 @@ static void log_tests(void)
         programs = 0;
         CHECK(settings_save(&t) == 0 && programs == 1 && !slot_is_empty(1), "v1 in slot 0: an unchanged save still writes v3 to slot 1");
         settings_load(&t);
-        CHECK(same(&s, &t) && SLOT(1)[4] == 6, "v1 in slot 0: slot 1 is v6");
+        CHECK(same(&s, &t) && SLOT(1)[4] == 7, "v1 in slot 0: slot 1 is v7");
     }
     erase_sector();
     dump("blank");
@@ -227,8 +227,8 @@ int main(int argc, char **argv)
     CHECK(t.flags == RL_SETTINGS_DEFAULT_FLAGS && t.last_persona[0] == 0, "bad crc -> defaults");
     uint8_t r[RL_SETTINGS_REC_LEN]; settings_encode(&s, r);
     CHECK(r[0] == 'R' && r[1] == 'L' && r[2] == 'S' && r[3] == 'T', "magic bytes");
-    CHECK(r[4] == 6 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v6 layout: version 6, volume at 20, pad 0");
-    CHECK(r[22] == 0xFF && r[21 + RL_SYNTH_BYTES] == 0xFF, "v6 layout: the synth bytes at 22, original = 0xFF");
+    CHECK(r[4] == 7 && r[20] == RL_VOL_DEFAULT && r[21] == 0, "v7 layout: version 7, volume at 20, pad 0");
+    CHECK(r[22] == 0xFF && r[21 + RL_SYNTH_BYTES] == 0xFF, "v7 layout: the synth bytes at 22, original = 0xFF");
 
     // the synth defaults round trip
     s.synth[0] = 5; s.synth[RL_SYNTH_BYTES - 1] = 127;
@@ -266,7 +266,7 @@ int main(int argc, char **argv)
         char nm[16]; snprintf(nm, sizeof nm, "v4_stage%d", fl);
         erase_sector(); memcpy(SEC, slot, 97); dump(nm);
         rl_settings_t w; uint8_t out[RL_SETTINGS_REC_LEN]; settings_encode(&u, out);
-        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "rewritten as v6: the same");
+        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "rewritten as v7: the same");
     }
     // a version-5 record (77 synth bytes, crc at 99) reads with the LED's 28 original
     {
@@ -279,8 +279,21 @@ int main(int argc, char **argv)
         rl_settings_t u; memset(u.synth, 0, RL_SYNTH_BYTES);
         CHECK(settings_decode(slot, &u) == 0 && u.volume == 66 && u.synth[0] == 9 && u.synth[76] == 1, "v5 record decodes");
         int all = 1; for (int i = 77; i < RL_SYNTH_BYTES; i++) all &= u.synth[i] == 0xFF;
-        CHECK(all && RL_SYNTH_BYTES == 105, "v5 record: the LED original");
+        CHECK(all && RL_SYNTH_BYTES == 119, "v5 record: the LED original");
         erase_sector(); memcpy(SEC, slot, 101); dump("v5");
+    }
+    // a version-6 record (105 synth bytes, crc at 127) reads with the LED's idle times and brightness original
+    {
+        uint8_t slot[RL_SETTINGS_REC_LEN]; memset(slot, 0xFF, sizeof slot);
+        memset(slot, 0, 22);
+        memcpy(slot, "RLST", 4); slot[4] = 6; memcpy(slot + 12, "mt32", 4); slot[20] = 66; slot[22] = 9; slot[22 + 104] = 100;
+        uint16_t c = 0xFFFF;
+        for (int i = 0; i < 127; i++) c = link_crc16(c, slot[i]);
+        slot[127] = (uint8_t)c; slot[128] = (uint8_t)(c >> 8);
+        rl_settings_t u; memset(u.synth, 0, RL_SYNTH_BYTES);
+        CHECK(settings_decode(slot, &u) == 0 && u.volume == 66 && u.synth[0] == 9 && u.synth[104] == 100, "v6 record decodes");
+        int all = 1; for (int i = 105; i < RL_SYNTH_BYTES; i++) all &= u.synth[i] == 0xFF;
+        CHECK(all, "v6 record: idle times and brightness original");
     }
     // a version-2 record (24 bytes, crc over 0..21) reads with every synth parameter original
     {

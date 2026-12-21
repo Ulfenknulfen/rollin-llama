@@ -58,15 +58,20 @@ static int block(int kind, int *n)
 // the output stage's switch comes after a synth's own parameters and is
 // stored behind all the blocks (records before v5 end there)
 static int has_stage(int kind) { return kind >= 0 && kind < SYNTHDEF_STAGE_N; }
-// then the LED's four, stored behind the stages (records before v6 end there)
+// then the LED's five: four stored behind the stages (records before v6 end
+// there), the fifth and sixth, idle time and brightness, one per kind each
+// behind those (records before v7 end there)
 static int has_led(int kind) { return (kind >= 0 && kind <= PSEL_KIND_BB_BTS) || kind == PSEL_KIND_OPL3; }
-static int led_ofs(int kind) { return SYNTHDEF_LED_OFS + SYNTHDEF_LED_N * (kind == PSEL_KIND_OPL3 ? 6 : kind); }
+static int led_idx(int kind) { return kind == PSEL_KIND_OPL3 ? 6 : kind; }
+static int led_ofs(int kind) { return SYNTHDEF_LED_OFS + SYNTHDEF_LED_ST * led_idx(kind); }
 static int led_par(int kind) { int n; block(kind, &n); return n + has_stage(kind); }   // the first of them
 static int count(int kind) { return led_par(kind) + (has_led(kind) ? SYNTHDEF_LED_N : 0); }
 static int slot(int kind, int par)           // index into v, -1 = no such parameter
 {
     int n, o = block(kind, &n);
     if (!v || par < 0 || par >= count(kind)) return -1;
+    if (par == led_par(kind) + SYNTHDEF_LED_ST) return SYNTHDEF_IDLE_OFS + led_idx(kind);
+    if (par == led_par(kind) + SYNTHDEF_LED_ST + 1) return SYNTHDEF_BRIGHT_OFS + led_idx(kind);
     if (par >= led_par(kind)) return led_ofs(kind) + par - led_par(kind);
     return par == n ? SYNTHDEF_STAGE_OFS + kind : o + par;
 }
@@ -98,8 +103,9 @@ int synthdef_set(int kind, int par, int value)
     uint8_t w = SYNTHDEF_UNSET;
     if (value >= 0) {
         int led = s >= SYNTHDEF_LED_OFS, st = s >= SYNTHDEF_STAGE_OFS && !led;
-        int lo = st || led ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
-        int hi = led ? (par == led_par(kind) ? 1 : 127) : st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par]
+        int idle = s >= SYNTHDEF_IDLE_OFS;
+        int lo = idle ? 1 : st || led ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
+        int hi = idle ? 10 : led ? (par == led_par(kind) ? 2 : 127) : st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par]
            : kind == PSEL_KIND_OPL3 && par == 0 ? PSEL_BANK_MAX : 1;   // the OPL3's start bank; the switches: 0 / 1
         w = (uint8_t)(value < lo ? lo : value > hi ? hi : value);
     }
@@ -111,11 +117,13 @@ int synthdef_set(int kind, int par, int value)
 void synthdef_running(int kind) { running = kind; }
 
 // ---- the LED -----------------------------------------------------------------------
-int synthdef_led(int kind, int *blink, uint8_t rgb[3])
+int synthdef_led(int kind, int *blink, uint8_t rgb[3], int *idle_ms, int *tenths)
 {
     if (!v || !has_led(kind)) return 0;
-    const uint8_t *p = v + led_ofs(kind);
+    const uint8_t *p = v + led_ofs(kind), t = v[SYNTHDEF_IDLE_OFS + led_idx(kind)];
     if (p[0] != SYNTHDEF_UNSET) *blink = p[0];
+    if (t != SYNTHDEF_UNSET) *idle_ms = t * 1000;
+    if (v[SYNTHDEF_BRIGHT_OFS + led_idx(kind)] != SYNTHDEF_UNSET) *tenths = v[SYNTHDEF_BRIGHT_OFS + led_idx(kind)];
     if (p[1] > 127 || p[2] > 127 || p[3] > 127) return 0;
     memcpy(rgb, p + 1, 3);
     return 1;
@@ -234,7 +242,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         int par = s[6], set = s[7], val = s[8];
         if (!synthdef_set(kind, par, set ? val : -1) || kind != running) return;
         if (slot(kind, par) >= SYNTHDEF_LED_OFS) {               // a colour comes as red, green, blue: shown with the last
-            if (par == led_par(kind) || par == led_par(kind) + 3) led_req = 1;
+            if (par != led_par(kind) + 1 && par != led_par(kind) + 2) led_req = 1;
             return;
         }
         if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way

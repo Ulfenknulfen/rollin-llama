@@ -47,8 +47,8 @@ int settings_decode(const uint8_t *r, rl_settings_t *s)
     } else if (v == 2) {
         if ((uint16_t)(r[22] | (r[23] << 8)) != rec_crc(r, 22)) return -1;
         s->volume = r[20] > RL_VOL_MAX ? RL_VOL_MAX : r[20];
-    } else if (v >= 3 && v <= RL_SETTINGS_VERSION) {   // v3: 72 synth bytes, v4: 73 (the OPL3 filter), v5: 77 (the output stages), v6: 105 (the LED)
-        int sn = v == 3 ? 72 : v == 4 ? SYNTHDEF_STAGE_OFS : v == 5 ? SYNTHDEF_LED_OFS : RL_SYNTH_BYTES, k = 22 + sn;
+    } else if (v >= 3 && v <= RL_SETTINGS_VERSION) {   // v3: 72 synth bytes, v4: 73 (the OPL3 filter), v5: 77 (the output stages), v6: 105 (the LED), v7: 119 (its idle times and brightness)
+        int sn = v == 3 ? 72 : v == 4 ? SYNTHDEF_STAGE_OFS : v == 5 ? SYNTHDEF_LED_OFS : v == 6 ? SYNTHDEF_IDLE_OFS : RL_SYNTH_BYTES, k = 22 + sn;
         if ((uint16_t)(r[k] | (r[k + 1] << 8)) != rec_crc(r, k)) return -1;
         s->volume = r[20] > RL_VOL_MAX ? RL_VOL_MAX : r[20];
         memcpy(s->synth, r + 22, sn);

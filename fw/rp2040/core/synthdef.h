@@ -36,8 +36,11 @@
 #define SYNTHDEF_STAGE_OFS (2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 3)   // 73: after BB_BTS 1, OPL3 2
 #define SYNTHDEF_STAGE_N   4  // the vintage output stage of SC-55 mk1, MT-32, CM-32L, SC-55 mk2 (PSEL_KIND_* 0..3)
 #define SYNTHDEF_LED_OFS   (SYNTHDEF_STAGE_OFS + SYNTHDEF_STAGE_N)       // 77
-#define SYNTHDEF_LED_N     4  // the status LED, the last four parameters of every kind: see below
-#define RL_SYNTH_BYTES  (SYNTHDEF_LED_OFS + 7 * SYNTHDEF_LED_N)          // 105: kinds 0..5, then the OPL3
+#define SYNTHDEF_LED_N     6  // the status LED, the last six parameters of every kind: see below
+#define SYNTHDEF_LED_ST    4  // of them stored per kind behind the stages (effect, red, green, blue)
+#define SYNTHDEF_IDLE_OFS  (SYNTHDEF_LED_OFS + 7 * SYNTHDEF_LED_ST)      // 105: the fifth, one per kind (v7)
+#define SYNTHDEF_BRIGHT_OFS (SYNTHDEF_IDLE_OFS + 7)                      // 112: the sixth, one per kind (v7)
+#define RL_SYNTH_BYTES  (SYNTHDEF_BRIGHT_OFS + 7)                        // 119: kinds 0..5, then the OPL3
 // BB_BTS and OPL3 send no MIDI. Their parameter 0 is the switch's start
 // value (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL, 2..5 = a bank of the user's), read by main.c when the
 // persona is entered. The OPL3's parameter 1 is the SB16 output filter
@@ -63,12 +66,15 @@ void    synthdef_stage_set(uint8_t mode);    // SysEx 05
 int synthdef_stage_post(void);   // 1: the running persona's capture stream is the filtered signal
 uint8_t synthdef_stage_get(void);            // SysEx 06
 
-// The status LED while the persona runs, its last four parameters: what it
-// does without MIDI (0 = breathe, 1 = double blink, original = the persona's
-// own), then red, green, blue, 0..127 as on a screen. The colour counts only
-// with all three set. Applied live; synthdef_take_led() tells the main loop.
-// kind: PSEL_KIND_*. *blink is left alone if original. Returns 1 = own colour.
-int  synthdef_led(int kind, int *blink, uint8_t rgb[3]);
+// The status LED while the persona runs, its last five parameters: what it
+// does without MIDI (0 = breathe, 1 = blink, 2 = off, original = the
+// persona's own), then red, green, blue, 0..127 as on a screen, then the
+// seconds without MIDI before it goes back to that, 1..10 (original 1.5 s),
+// then the brightness in tenths, 1..10 (original 10 = full). The colour counts
+// only with all three set. Applied live; synthdef_take_led() tells the main
+// loop. kind: PSEL_KIND_*. *blink, *idle_ms and *tenths are left alone if
+// original. Returns 1 = own colour. Never for an error: status.c.
+int  synthdef_led(int kind, int *blink, uint8_t rgb[3], int *idle_ms, int *tenths);
 int  synthdef_take_led(void);                // 1: the running persona's LED changed; clears
 
 void synthdef_init(uint8_t *store);          // RL_SYNTH_BYTES in the settings record (copied to RAM)

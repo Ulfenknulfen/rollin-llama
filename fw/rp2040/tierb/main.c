@@ -219,6 +219,7 @@ static int bank_info(int b, char name[17]) { return bank_ok(b) && (opl3_dmx_name
 static int led_kind(int idx)
 {
     int k = psel_kind(idx);
+    status_set_blinks(k == PSEL_KIND_OPL3 ? psel_bank() + 1 : 0);   // the OPL3's set by its blinks
     return (k == PSEL_KIND_OPL3 && psel_bank()) ? STATUS_PERSONA_OPL3_DMX
          : (k == PSEL_KIND_BB_BTS && psel_beep()) ? STATUS_PERSONA_BB_BEEP : k;
 }

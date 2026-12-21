@@ -28,14 +28,18 @@ void status_telemetry_frame(const telemetry_t *t);
 void status_poll(void);
 status_state_t status_state(void);
 // the user's LED settings of a persona (synthdef_led), and: they changed, show them now
-void status_set_led_cfg(int (*cfg)(int kind, int *blink, uint8_t rgb[3]));
+void status_set_led_cfg(int (*cfg)(int kind, int *blink, uint8_t rgb[3], int *idle_ms, int *tenths));
+// the blink pattern's count: n short blinks, then a pause (the OPL3: its
+// instrument set + 1); 0 = the double blink
+void status_set_blinks(int n);
 void status_led_refresh(void);
 // What the LED does, for a host (the web flasher draws it), USB-MIDI only:
 //   F0 7D 52 4C 10 <n> F7   host -> card: 2 = send now and when it changes,
 //        1 = go on, 0 = stop; stops by itself after STATUS_LED_LEASE_MS
-//   F0 7D 52 4C 10 <what> <phase> <r> <g> <b> F7   card -> host: bits 0-1:
+//   F0 7D 52 4C 10 <what> <phase> <r> <g> <b> <t> F7   card -> host: bits 0-1:
 //        0 = red, a start or an error, 1 = the persona's own colour, 2 = the
-//        user's, r g b 0..127; bits 2-3: HAL_LED_*. Breath and blink are sent
+//        user's (black: the LED off), r g b 0..127; bits 2-3: HAL_LED_*;
+//        t the user's brightness in tenths (10 = full, always for red). Breath and blink are sent
 //        once, with the phase 0..127, MIDI flashes at most every
 //        STATUS_LED_FLASH_MS
 #define STATUS_LED_LEASE_MS 5000

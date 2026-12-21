@@ -73,7 +73,9 @@ static int      have_baseline;
 #define SOS_NBITS   35
 #define SOS_UNIT_MS 150
 
-static int (*led_cfg)(int kind, int *blink, uint8_t rgb[3]);   // the user's LED settings (synthdef.c)
+static int (*led_cfg)(int kind, int *blink, uint8_t rgb[3], int *idle_ms, int *tenths);   // the user's LED settings (synthdef.c)
+static int blinks;                // 0 = the double blink, else that many (status_set_blinks)
+static uint8_t led_tenths = 10;   // the user's brightness, for the report
 static int cur_blink;             // the effect shown: 1 = double blink
 static uint8_t own[3]; static int is_own;   // the user's colour, 0..127 as on a screen
 
@@ -100,18 +102,25 @@ static int led_now(uint8_t rgb[3])
         if (def[i].persona == cur_persona) { memcpy(rgb, def[i].rgb, 3); blink = def[i].blink; }
     int kind = cur_persona == STATUS_PERSONA_OPL3_DMX ? STATUS_PERSONA_OPL3
              : cur_persona == STATUS_PERSONA_BB_BEEP ? STATUS_PERSONA_BB_BTS : cur_persona;
-    is_own = led_cfg && led_cfg(kind, &blink, own);
+    int idle_ms = 1500, tenths = 10;
+    is_own = led_cfg && led_cfg(kind, &blink, own, &idle_ms, &tenths);
+    hal_led_idle_ms((uint32_t)idle_ms);
+    led_tenths = (uint8_t)tenths;
+    if (blink == 2) { memset(rgb, 0, 3); memset(own, 0, 3); is_own = 1; return 0; }   // off: dark, MIDI flashes too (reported as black)
     if (is_own)                   // screen value to light (squared), white = LED_WHITE; a colour never rounds to off
         for (int i = 0; i < 3; i++) {
             int l = own[i] * own[i] * white[i];
             rgb[i] = (uint8_t)(l && l < 127 * 127 ? 1 : (l + 127 * 127 / 2) / (127 * 127));
         }
+    for (int i = 0; i < 3; i++)   // the user's brightness, own colour or not; a lit channel stays lit
+        if (rgb[i]) { int l = rgb[i] * tenths / 10; rgb[i] = (uint8_t)(l ? l : 1); }
     return blink;
 }
 
 static void show(void)
 {
     uint8_t rgb[3];
+    if (state != STATUS_RUNNING) hal_led_idle_ms(1500);   // an error's LED: none of the user's settings
     switch (state) {
     case STATUS_INIT:
     case STATUS_CONFIG:
@@ -124,7 +133,11 @@ static void show(void)
         // Two idle effects: the slow breath and the double blink. MIDI
         // traffic flashes either at full brightness (hal_pico.c).
         cur_blink = led_now(rgb);
-        if (cur_blink) hal_led_pattern_midi(rgb[0], rgb[1], rgb[2], BB_BITS, BB_NBITS, BB_UNIT_MS);
+        if (cur_blink && blinks) {      // n x (on 2, off 1 unit), then 4 more off: n = 2 is BB_BITS
+            uint64_t bits = 0;
+            for (int i = 0; i < blinks; i++) bits = bits << 3 | 6u;
+            hal_led_pattern_midi(rgb[0], rgb[1], rgb[2], bits << 4, 3 * blinks + 4, BB_UNIT_MS);
+        } else if (cur_blink) hal_led_pattern_midi(rgb[0], rgb[1], rgb[2], BB_BITS, BB_NBITS, BB_UNIT_MS);
         else           hal_led(rgb[0], rgb[1], rgb[2]);
         break;
     case STATUS_ERROR:   hal_led(LED_RED); break;
@@ -141,7 +154,8 @@ static void show(void)
     }
 }
 
-void status_set_led_cfg(int (*cfg)(int kind, int *blink, uint8_t rgb[3])) { led_cfg = cfg; }
+void status_set_led_cfg(int (*cfg)(int kind, int *blink, uint8_t rgb[3], int *idle_ms, int *tenths)) { led_cfg = cfg; }
+void status_set_blinks(int n) { blinks = n; }
 
 void status_led_refresh(void)
 {
@@ -154,7 +168,7 @@ void status_led_refresh(void)
 // ---- the LED for a host ----------------------------------------------------------
 static int led_stream, led_sent_ok;
 static uint32_t led_lease, led_tick_ms;
-static uint8_t led_sent[5];
+static uint8_t led_sent[6];
 static uint32_t led_sent_flash, led_sent_ms;
 
 void status_led_cmd(uint8_t n, uint32_t now)
@@ -174,12 +188,12 @@ void status_led_tick(uint32_t now)
     int src = state != STATUS_RUNNING ? 0 : is_own ? 2 : 1;
     uint8_t phase; uint32_t flash;
     int what = hal_led_state(&phase, &flash);
-    uint8_t m[11] = { 0xF0, 0x7D, 'R', 'L', 0x10, (uint8_t)(src | what << 2), 0, 0, 0, 0, 0xF7 };
+    uint8_t m[12] = { 0xF0, 0x7D, 'R', 'L', 0x10, (uint8_t)(src | what << 2), 0, 0, 0, 0, src ? led_tenths : 10, 0xF7 };
     if (src == 2) memcpy(m + 7, own, 3);
     // only what is new: the host runs the breath and the blink itself
-    int same = led_sent_ok && !memcmp(led_sent, m + 5, 5);
+    int same = led_sent_ok && !memcmp(led_sent, m + 5, 6);
     if (same && (what != HAL_LED_MIDI || flash == led_sent_flash || now - led_sent_ms < STATUS_LED_FLASH_MS)) return;
-    memcpy(led_sent, m + 5, 5);
+    memcpy(led_sent, m + 5, 6);
     m[6] = phase;
     if (!hal_midi_reply_try(m, sizeof m)) { led_sent_ok = 0; return; }        // no room: the next tick
     led_sent_flash = flash; led_sent_ms = now;

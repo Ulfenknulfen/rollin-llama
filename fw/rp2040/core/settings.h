@@ -24,7 +24,7 @@
 //
 // Record (little-endian, at the start of a slot, the rest of the slot 0xFF):
 //   0   u32  magic "RLST"
-//   4   u32  version (RL_SETTINGS_VERSION, 6; versions 1 to 5 are still read)
+//   4   u32  version (RL_SETTINGS_VERSION, 7; versions 1 to 6 are still read)
 //   8   u32  flags   bit0 USB vendor (capture) interface enabled
 //                    bit1 USB audio-class interface enabled
 //                    bit3, bit4: up to v4 the vintage output stage of the
@@ -35,19 +35,20 @@
 //   22  u16  crc16 (CCITT-FALSE over bytes 0..21)                             [v2]
 //   22  u8   synth[RL_SYNTH_BYTES]  the synths' defaults (synthdef.h),
 //            0xFF = the ROM's value                                     [v3 on]
-//   127 u16  crc16 (CCITT-FALSE over bytes 0..126)                            [v6]
+//   141 u16  crc16 (CCITT-FALSE over bytes 0..140)                            [v7]
 // A version-1 record (22 bytes: crc over 0..19 at offset 20, no volume) is
 // still accepted and reads as volume 127, a version-2 record reads with
 // every synth parameter original, a version-3 record (72 synth bytes, crc
 // at 94) without the OPL3 filter's byte, a version-4 record (73, crc at 95)
 // without the output stages' four, a version-5 record (77, crc at 99)
-// without the LED's 28. Up to version 4 the flag bits 3 and 4
+// without the LED's 28, a version-6 record (105, crc at 127) without the
+// LED's idle times and brightness. Up to version 4 the flag bits 3 and 4
 // set those: on for both synths of the family. So a card upgrades in place.
 // Anything else (blank sector, bad magic/crc) = defaults.
 //
 // The web flasher reads the whole sector and takes the newest valid record
 // (docs/settings.js decodeSettingsSector), and saves by erasing the sector
-// and writing version 6 in slot 0 (the synth bytes it read kept), which
+// and writing version 7 in slot 0 (the synth bytes it read kept), which
 // compacts the log; the firmware
 // writes on persona changes and by the volume idle auto-save (volume.h).
 // =============================================================================
@@ -57,8 +58,8 @@
 #include "synthdef.h"
 
 #define RL_SETTINGS_MAGIC    0x54534C52u   /* "RLST" */
-#define RL_SETTINGS_VERSION  6u
-#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v6 record bytes incl. crc: 129 */
+#define RL_SETTINGS_VERSION  7u
+#define RL_SETTINGS_REC_LEN  (24 + RL_SYNTH_BYTES)   /* v7 record bytes incl. crc: 143 */
 #define RL_SETTINGS_V2_LEN   24
 #define RL_SETTINGS_V1_LEN   22
 #define RL_SETTINGS_SLOT_LEN 256         /* one flash page */

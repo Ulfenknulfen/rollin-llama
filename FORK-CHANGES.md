@@ -4,6 +4,26 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — LED: off, idle time, brightness, OPL3 set by blinks, colour picker
+
+- Commit: `LED: off, idle time and brightness per persona, the OPL3's set by its blinks; Web Llamero sends the picked colour whole`
+- Firmware: the LED's idle effect gets a third choice, off (dark, MIDI
+  flashes too). Two new parameters per persona: seconds without MIDI before
+  the idle effect returns (1–10, original 1.5) and brightness in tenths
+  (1–10, original full). Blinking, the OPL3 shows its instrument set:
+  set + 1 blinks of 200 ms on / 100 ms off, then 400 ms off (2 blinks =
+  the old double blink). An error or a start resets the idle time and
+  ignores the brightness: every error code looks as before.
+- Settings record version 7 (143 bytes, 119 synth bytes: the idle times at
+  105, the brightness at 112, one byte per persona each). Versions 1–6 are
+  still read; what they lack is original. Older firmware does not read v7.
+- LED report (SysEx 10, card → host) is 12 bytes: the brightness before F7.
+- Web Llamero: the colour picker sends one colour at a time and always the
+  newest after it. Before, a 60 ms limit dropped the last pick while dragging,
+  and two sends at once mixed red/green of one colour with blue of another.
+  The page's LED shows brightness, off and the OPL3's blink count.
+- Not for upstream: our own LED features on top of the fork's LED settings.
+
 ## 2026-12-21 — USB audio: 48-tap resampler, steep edge at 16 kHz
 
 - Commit: `USB audio: 48-tap resampler that ends at 16 kHz like the original, no crackle on MT-32 attacks`

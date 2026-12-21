@@ -41,7 +41,9 @@ void hal_led_recolour(int r, int g, int b) { led[0] = r; led[1] = g; led[2] = b;
 static int what; static uint32_t flash; int hal_led_state(uint8_t *p, uint32_t *f) { *p = lvl; *f = flash; return what; }
 int hal_midi_reply_try(const uint8_t *m, unsigned n) { if (!room) return 0; memcpy(msg, m, n); msgs++; return 1; }
 static int u_blink = -1, u_own; static uint8_t u_rgb[3]; static int u_kind;
-static int cfg(int kind, int *blink, uint8_t rgb[3]) { u_kind = kind; if (u_blink >= 0) *blink = u_blink; if (u_own) memcpy(rgb, u_rgb, 3); return u_own; }
+static int u_idle = -1, u_tenths = -1, idle_now = 1500;
+static int cfg(int kind, int *blink, uint8_t rgb[3], int *idle_ms, int *tenths) { u_kind = kind; if (u_blink >= 0) *blink = u_blink; if (u_own) memcpy(rgb, u_rgb, 3); if (u_idle >= 0) *idle_ms = u_idle; if (u_tenths >= 0) *tenths = u_tenths; return u_own; }
+void hal_led_idle_ms(uint32_t ms) { idle_now = (int)ms; }
 void hal_mute(int m) { muted = m; }
 void hal_uart_send(uint8_t b) { (void)b; }
 
@@ -131,12 +133,33 @@ int main(void)
     if (recolours != 1) { printf("FAIL recolour restarts the effect\n"); failures++; }
     u_rgb[0] = 0; u_rgb[1] = 5; u_rgb[2] = 64; status_led_refresh();
     steady("own-colour-dark-not-off", 0, 1, 10, STATUS_RUNNING);
+    // brightness: tenths of every lit channel, a lit one stays lit; idle time to the HAL
+    u_tenths = 5; u_idle = 7000; u_rgb[0] = 127; u_rgb[1] = 127; u_rgb[2] = 127; status_led_refresh();
+    steady("own-brightness-half", 30, 8, 20, STATUS_RUNNING);
+    if (idle_now != 7000) { printf("FAIL idle time\n"); failures++; }
+    u_tenths = 1; u_rgb[0] = 0; u_rgb[1] = 5; u_rgb[2] = 64; status_led_refresh();
+    steady("own-brightness-low-not-off", 0, 1, 1, STATUS_RUNNING);
+    // off: dark, whatever the colour
+    u_blink = 2; status_led_refresh();
+    steady("own-off", 0, 0, 0, STATUS_RUNNING);
+    // the OPL3's set by its blinks: n x 110, then 0000
+    u_blink = 1; u_own = 0; u_tenths = -1; status_set_blinks(3); status_led_refresh();
+    if (blinking != 3 || pat_bits != 0x1B60 || pat_nbits != 13 || pat_unit != 100) { printf("FAIL blinks-3 %llx %d\n", (unsigned long long)pat_bits, pat_nbits); failures++; }
+    else printf("pass blinks-3\n");
+    status_set_blinks(2); status_persona_running(STATUS_PERSONA_OPL3);
+    if (pat_bits != 0x360 || pat_nbits != 10) { printf("FAIL blinks-2 = the double blink\n"); failures++; }
+    status_set_blinks(0);
+    // an error: none of the user's settings
+    status_error();
+    if (idle_now != 1500) { printf("FAIL error keeps the idle time\n"); failures++; }
+    steady("error-red-full", 60, 0, 0, STATUS_ERROR);
+    u_blink = 0; u_idle = -1; u_own = 1; u_rgb[0] = 0; u_rgb[1] = 5; u_rgb[2] = 64; status_persona_running(STATUS_PERSONA_OPL3_DMX);
     // the report: nothing unasked, on change only, again after a full ring, stops by itself
     now += 100; status_led_tick(now);
     if (msgs) { printf("FAIL led report unasked\n"); failures++; }
     lvl = 9; status_led_cmd(2, now); for (int i = 0; i < 100; i++) { now += 20; lvl++; status_led_tick(now); }
-    { const uint8_t w[11] = { 0xF0, 0x7D, 'R', 'L', 0x10, 2, 10, 0, 5, 64, 0xF7 };
-      if (msgs != 1 || memcmp(msg, w, 11)) { printf("FAIL led report: the breath once (%d)\n", msgs); failures++; } }
+    { const uint8_t w[12] = { 0xF0, 0x7D, 'R', 'L', 0x10, 2, 10, 0, 5, 64, 10, 0xF7 };
+      if (msgs != 1 || memcmp(msg, w, 12)) { printf("FAIL led report: the breath once (%d)\n", msgs); failures++; } }
     what = HAL_LED_MIDI; room = 0; now += 20; status_led_tick(now); room = 1; now += 20; status_led_tick(now);
     if (msgs != 2 || msg[5] != (2 | HAL_LED_MIDI << 2)) { printf("FAIL led report after a full ring\n"); failures++; }
     for (int i = 0; i < 50; i++) { now += 20; flash = now; status_led_tick(now); }

@@ -94,13 +94,18 @@ part of the release.
 
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
 mk1, purple SC-55 mk2 and amber GS2K breathe slowly when idle. Yellow BB_BTS
-(light pink in Beep mode) and sky blue OPL3 (violet with DMXOPL) double-blink
-instead, at 65 % brightness. All of them light at full brightness with each
+(light pink in Beep mode) double-blinks instead and sky blue OPL3 (violet with
+its other sets) blinks the number of its instrument set, both at 65 %
+brightness. All of them light at full brightness with each
 MIDI message.
 
-Colour and idle effect (breathe or blink) can be set per persona in the web
-flasher, under [Synth defaults](#synth-defaults) → *LED*; the BeepBlaster's and
-the OPL3's own colour then holds in all their modes. The *MIDI LED* in the
+Colour, idle effect (breathe, blink or off), the seconds after the last MIDI
+message until the idle effect comes back (1 to 10, 1.5 by default) and the
+brightness (10 to 100 %) can be set per persona in the web flasher, under
+[Synth defaults](#synth-defaults) → *LED*; the BeepBlaster's and the OPL3's own
+colour then holds in all their modes. Blinking, the OPL3 shows its instrument
+set: once for SB16, twice for DMXOPL, three to six times for own sets 1 to 4.
+None of this changes the red of a start or an error. The *MIDI LED* in the
 *Display* section shows live what the LED on the board does.
 
 ## Getting started
