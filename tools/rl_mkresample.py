@@ -12,7 +12,7 @@ extra row so the firmware can interpolate linearly between adjacent phases
 normalised to sum exactly 32768 (Q15) for a flat DC response.
 """
 import math, os, sys
-TAPS, PHASES, FC, BETA = 32, 64, 0.475, 6.5
+TAPS, PHASES, FC, BETA = 48, 64, 0.455, 7.5
 
 def i0(x):                      # modified Bessel I0 (series)
     s, t, k = 1.0, 1.0, 1
