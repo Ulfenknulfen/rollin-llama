@@ -236,7 +236,7 @@ int main(void)
                   && id == 1000 * (a + 2) && tn == a + 1, "LED %d: kept apart", kinds[a]);
         }
         for (int i = 0; i < SYNTHDEF_LED_OFS; i++) { uint8_t s0[] = { 0xF0, 0x7D, 'R', 'L', 0x0B, 0xF7 }; if (!i) synthdef_cmd(s0, 6); CHECK(store[i] == SYNTHDEF_UNSET, "LED: byte %d untouched", i); }
-        synthdef_apply(0);
+        synthdef_running(PSEL_KIND_MK2); synthdef_apply(0);   // (the FB01 sends its setup even with nothing set)
         CHECK(units == 0 && synthdef_led(6, 0, 0, 0, 0) == 0, "LED: no MIDI, none for kind 6");
         synthdef_take_led();
         { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_MT32, 6, 1, 0, 0xF7 }; synthdef_cmd(c, sizeof c); CHECK(!synthdef_take_led(), "LED of a persona not running"); }
@@ -256,7 +256,7 @@ int main(void)
         memset(store, SYNTHDEF_UNSET, sizeof store);
         synthdef_init(store); synthdef_running(F);
         CHECK(synthdef_count(F) == 26, "FB01: 20 and the LED's 6");
-        clear(); synthdef_apply(0); CHECK(units == 0, "FB01: nothing set, nothing sent");
+        clear(); synthdef_apply(0); SENT(0x10, 0x22, 0x11);   // nothing set: the board's original setup, Mono 8
         CMD(0x08, F, 11, 1, 99);  SENT(0x18, 0x0C, 12);
         CMD(0x08, F, 1, 1, 0);    SENT(0x10, 0x23, 0x40);
         CMD(0x08, F, 7, 1, 63);   SENT(0x18, 0x06, 0x7F);
@@ -267,9 +267,9 @@ int main(void)
         CMD(0x08, F, 0, 1, 2);    SENT(0x10, 0x22, 0x12,  0x10, 0x23, 0x40,  0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x18, 0x0C, 12,  0x19, 0x04, 6,  0x19, 0x09, 0);
         CMD(0x08, F, 1, 0, 0);    SENT(0x10, 0x23, 0x00);
         CMD(0x08, F, 11, 0, 0);   SENT(0x10, 0x22, 0x12,  0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x19, 0x04, 6,  0x19, 0x09, 0);
-        CMD(0x08, F, 0, 0, 0);    SENT(0x10, 0x22, 0x10,  0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x19, 0x04, 6,  0x19, 0x09, 0);
+        CMD(0x08, F, 0, 0, 0);    SENT(0x10, 0x22, 0x11,  0x18, 0x05, 7,  0x18, 0x06, 0x7F,  0x18, 0x09, 0x7F,  0x19, 0x04, 6,  0x19, 0x09, 0);
         CMD(0x08, F, 20, 1, 2);   CHECK(units == 0 && synthdef_take_led(), "FB01: the LED is no MIDI");
-        CMD(0x0A, F);             SENT(0x10, 0x23, 0,  0x10, 0x24, 0x7F,  0x10, 0x22, 0x10);
+        CMD(0x0A, F);             SENT(0x10, 0x23, 0,  0x10, 0x24, 0x7F,  0x10, 0x22, 0x11);
         synthdef_running(PSEL_KIND_MT32);
         CMD(0x08, F, 5, 1, 7);    CHECK(units == 0 && synthdef_get(F, 5) == 7, "FB01 not running: stored only");
         CMD(0x0A, F);             CHECK(units == 0, "FB01 not running: nothing sent");
