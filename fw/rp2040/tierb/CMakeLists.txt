@@ -54,10 +54,20 @@ set_source_files_properties(
     PROPERTIES COMPILE_OPTIONS "-Os")
 target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
-# The firmware prints only integers (main.c's refusal messages, persona.c's
-# BOOT_TRACE): printf without floating point and exponents saves about 2 KB
-# of the 128 KB slot.
-target_compile_definitions(rl_tierb PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0)
+# No printf and no stdio in the firmware: no port ever carried their output
+# (uart0 and uart1 are MIDI and the FPGA link). The SDK's panic() would pull
+# both in for its message: with an empty PICO_PANIC_FUNCTION it stops at a
+# breakpoint instead, the caller's address on the stack for a debugger. The
+# LED and the *_diag words over SWD tell the rest. printf "none" would still
+# link a printf that comes back and halt the board at the first call, so the
+# build checks the ELF and stops if printf, puts or putchar are in it.
+pico_enable_stdio_uart(rl_tierb 0)
+pico_enable_stdio_usb(rl_tierb 0)
+pico_set_printf_implementation(rl_tierb none)
+target_compile_definitions(rl_tierb PRIVATE PICO_PANIC_FUNCTION=)
+add_custom_command(TARGET rl_tierb POST_BUILD
+    COMMAND sh -c "if '${CMAKE_NM}' '$<TARGET_FILE:rl_tierb>' | grep -qE ' (stdio_printf|stdio_puts|stdio_putchar|printf_none_assert)$'; then echo 'printf or stdio in the firmware: see CMakeLists.txt' >&2; exit 1; fi" VERBATIM
+    COMMENT "Checking that no printf is left")
 # Diagnostic UAC2 builds (usb_audio.c), off by default; never for a release.
 # RL_UAC2_TEST_COUNTER: the USB audio input carries a sample counter (L) and
 #   packet/index numbers (R) instead of audio, to find frames a host drops.
