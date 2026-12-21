@@ -276,6 +276,19 @@ On Windows only one program at a time can usually open the board's USB-MIDI
 port, so play from the sound card, the MIDI jack or another computer while you
 watch.
 
+### Switching personas mid-song
+
+The board keeps what the music has set up on each MIDI channel: bank and
+program, volume, pan, expression, and the reverb and chorus sends (CC 0, 32,
+7, 10, 11, 91, 93), and the GS reverb and chorus settings (macro, type,
+level, time, ...). After a persona switch it sends them to the new persona,
+right after your synth defaults: the song plays on with its instruments and
+effects instead of a piano on every channel. A reset from the music (GS
+Reset, GM System On, an MT-32 reset) clears what it keeps, as it does on the
+synth. Notes that were held stop with the switch. An MT-32 and a GM synth
+number their instruments differently, so a program carried from one to the
+other sounds as the new synth's instrument of that number.
+
 ### Synth defaults
 
 The web flasher's *Synth defaults* section sets the starting values of each

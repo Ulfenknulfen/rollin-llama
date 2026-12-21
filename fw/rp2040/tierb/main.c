@@ -29,6 +29,7 @@
 #include "../core/opl3_dmx.h"
 #include "../core/synthdef.h"
 #include "../core/display.h"
+#include "../core/midi_state.h"
 #include "../core/status.h"
 #include "../core/telemetry.h"
 #include "../core/link_rx.h"
@@ -256,6 +257,10 @@ static void opl3_switch(int b)
     psel_report(running, PSEL_STATE_RUNNING);
 }
 
+// every message the persona gets: the display copy and the music's state
+static void midi_tap(const uint8_t *b, uint16_t n) { midi_state_tap(b, n); display_midi(b, n); }
+static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
+
 // bring up the cycle's current persona; on failure the LED goes red and the
 // next button press / SysEx select retries from there
 static void boot_current(void)
@@ -319,6 +324,7 @@ static void boot_current(void)
         if (synth_ok) {
             synthdef_running(psel_kind(idx));
             synthdef_apply(MIDI_SRC_USB);
+            midi_state_replay(replay_out);   // the music's instruments and effects, behind them
         }
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
     } else {
@@ -413,7 +419,7 @@ int main(void)
     // op finds no name and the volume ops have nothing to push: harmless.
     midi_merge_set_sysex_filter(psel_sysex_filter);
     psel_set_bank_info(bank_info);
-    midi_merge_set_tap(display_midi);
+    midi_merge_set_tap(midi_tap);
     midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
     if (manifest_ok && psel_init() > 0) {
         have_card = 1;

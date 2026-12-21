@@ -32,6 +32,7 @@ add_executable(rl_tierb
     ../core/opl3_dmx.c
     ../core/synthdef.c
     ../core/display.c
+    ../core/midi_state.c
     fw_trailer.c
 )
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/bulk_link.pio)
@@ -39,7 +40,7 @@ pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/cfg_ser.pio)
 pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
 # Size over speed (-Os) for the code that never runs per sample, so the
 # firmware stays inside its 128 KB slot with room to grow: the OPL3 GM drivers
-# the synth defaults and the display copy (once per MIDI event, reset or
+# the synth defaults, the display copy and the music's state (once per MIDI event, reset or
 # display write), and the boot, select
 # and bookkeeping code (manifest, persona boot and select, settings, volume,
 # status LED, telemetry, USB descriptors, board revision). The bulk transfers
@@ -47,7 +48,7 @@ pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
 # and the image CRCs in fw_check.c: those stay at -O3, as do the audio, USB,
 # link, MIDI and GS2K paths.
 set_source_files_properties(
-    ../core/opl3_ctl.c ../core/opl3_dmx.c ../core/synthdef.c ../core/display.c
+    ../core/opl3_ctl.c ../core/opl3_dmx.c ../core/synthdef.c ../core/display.c ../core/midi_state.c
     ../core/flash_layout.c ../core/persona.c ../core/persona_select.c
     ../core/settings.c ../core/volume.c ../core/status.c ../core/telemetry.c
     ../core/board_rev.c usb_descriptors.c

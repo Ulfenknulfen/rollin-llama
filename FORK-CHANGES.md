@@ -4,6 +4,23 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — A persona switch keeps the music's instruments and effects
+
+- Commit: `Persona switch: the music's instruments and effects go to the new persona`
+- Files: `fw/rp2040/core/midi_state.c/.h` (new), `fw/rp2040/tierb/main.c`,
+  `fw/rp2040/tierb/CMakeLists.txt`, `sim/rp2040/unit_midistate.c` (new),
+  `sim/rp2040/Makefile`, README.
+- The merge's tap (next to the display copy) keeps per channel CC 0, 32,
+  program, CC 7, 10, 11, 91, 93, and the GS effect block 40 01 30..3F from
+  DT1 writes. After a switch, behind the user's synth defaults, the board
+  injects them on the USB queue: effects first (one DT1 per byte), then per
+  channel bank, program, controllers. GS Reset, GM / GM2 System On and an
+  MT-32 reset (DT1 to 7F) clear it; CC 121 brings expression back to full.
+- Why: after a switch mid-song every channel played piano with the
+  persona's own effects until the music sent its setup again.
+- Size: +632 bytes (124,580 → 125,212 of 131,072).
+- Not for upstream: our own persona-switch behaviour.
+
 ## 2026-12-21 — GS2K: the original reverb is "Hall", in the list and back at once
 
 - Commit: `GS2K reverb: the original is "Hall", can be picked in the list and comes back at once`
