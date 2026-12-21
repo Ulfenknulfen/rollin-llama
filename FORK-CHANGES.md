@@ -20,7 +20,8 @@ Newest first. Each entry names the commit, what changed and why.
   driver starts over).
 - Why: after a switch mid-song every channel played piano with the
   persona's own effects until the music sent its setup again.
-- Not for upstream: our own persona-switch behaviour.
+- Upstream: Eivind wants it, setting-less and always on (issue #19); PR from
+  branch `pr/persona-state`, on his main without the fork's synth defaults.
 
 ## 2026-12-21 — USB audio: 48-tap resampler, steep edge at 16 kHz
 
