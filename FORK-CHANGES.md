@@ -20,7 +20,7 @@ Newest first. Each entry names the commit, what changed and why.
   driver starts over).
 - Why: after a switch mid-song every channel played piano with the
   persona's own effects until the music sent its setup again.
-- Size: +640 bytes (124,580 → 125,220 of 131,072).
+- Size: +632 bytes (124,580 → 125,212 of 131,072).
 - Not for upstream: our own persona-switch behaviour.
 
 ## 2026-12-21 — GS2K: the original reverb is "Hall", in the list and back at once
