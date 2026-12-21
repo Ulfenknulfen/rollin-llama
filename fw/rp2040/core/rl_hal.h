@@ -126,7 +126,7 @@ void hal_mute(int muted);            // XSMT (+AMP_EN policy); 1 = muted
 // const data otherwise goes to .rodata in flash, behind the same XIP cache.
 
 // ---- status surface ---------------------------------------------------------
-void     hal_led(int r, int g, int b);   // RGB LED, 0-255 per channel (PWM)
+void     hal_led(int r, int g, int b);   // RGB LED, per channel in 1/16 of 1/255 of the PWM, 0-1023
 // Blink that colour on/off at hz, rendered by a timer rather than by the
 // caller: persona_boot() blocks for the whole configure-and-push, so anything
 // driven from the main loop would freeze exactly when we want to show progress.

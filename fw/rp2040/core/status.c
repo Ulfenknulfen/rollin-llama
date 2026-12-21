@@ -36,7 +36,7 @@ static uint32_t last_frame_ms;
 static uint8_t  last_bulk_err;
 static int      have_baseline;
 
-// Palette, 0-255 per channel. These are MEASURED on the card, not nominal:
+// Palette, 0-255 per channel (HAL: 1/16 steps of that). These are MEASURED on the card, not nominal:
 // the XL-1615RGBC-RF is heavily unbalanced, and not only because red sits
 // behind a 620R ballast against 240R on green and blue. Red's die is about a
 // quarter as bright as green's at equal current (datasheet 100-180 mcd vs
@@ -49,7 +49,8 @@ static int      have_baseline;
 #define LED_GREEN    0, 16,  0
 #define LED_BLUE     0,  0, 40
 #define LED_CYAN     0, 10,  5
-#define LED_WHITE   60, 16, 40
+#define LED_WHITE   36, 16,  8   // the mix, not the three levels above: those look equally bright one by
+                                 // one, and together lavender. Yellow (36, 16, 0) and cyan (0, 10, 5) give it
 #define LED_PURPLE  40,  0, 16   // reserved for the SC-55 mk2 persona
 #define LED_AMBER   60, 10,  0   // gs2k (PROVISIONAL: the red+green mix reads as two dies without a diffuser)
 #define LED_YELLOW  36, 16,  0   // BB_BTS  (PROVISIONAL: check on the card)
@@ -67,6 +68,8 @@ static int      have_baseline;
 // level as well as in motion.
 #define LED_BUSY    20,  0,  0
 #define LED_BUSY_HZ 16
+#define LED16(...)  LED16_(__VA_ARGS__)      // to the HAL's steps
+#define LED16_(r, g, b) 16 * (r), 16 * (g), 16 * (b)
 
 // SOS: dot = 1 unit on, dash = 3 on; 1 off within a letter, 3 between
 // letters, 7 after the word. S(1.1.1) 2 O(111.111.111) 2 S(1.1.1) 7 = 35 steps.
@@ -80,10 +83,30 @@ static uint8_t led_tenths = 10;   // the user's brightness, for the report
 static int cur_blink;             // the effect shown: 1 = double blink
 static uint8_t own[3]; static int is_own;   // the user's colour, 0..127 as on a screen
 
+// A colour of the screen, 0..127 per channel, for the PWM: squared to light,
+// each channel by its part in white, and the whole as bright as the palette
+// has that hue (the first channel to reach its level alone, 60 / 16 / 40, sets
+// the limit), so blue is not five times darker than on its own. In 1/16
+// steps: whole ones shifted the hue of dark colours.
+static void led_mix(const uint8_t c[3], uint16_t out[3])
+{
+    static const uint8_t white[3] = { LED_WHITE }, load[3] = { 240 * 36 / 60, 240 * 16 / 16, 240 * 8 / 40 };   // white in 1/240 of the limits
+    uint32_t q = 0, m = 0;
+    for (int i = 0; i < 3; i++) {
+        uint32_t l = (uint32_t)c[i] * c[i];
+        if (l > m) m = l;
+        if (l * load[i] > q) q = l * load[i];
+    }
+    for (int i = 0; i < 3; i++) {
+        uint64_t d = (uint64_t)q * (127 * 127);
+        out[i] = q ? (uint16_t)(((uint64_t)(16 * 240 * white[i]) * c[i] * c[i] * m + d / 2) / d) : 0;
+    }
+}
+
 // The running persona's colour for the PWM; returns 1 = double blink. The
 // BeepBlaster and the OPL3 (one bitstream) blink by default: a steady red+green
 // mix reads like gs2k amber on this LED. WHITE is "persona I do not know about".
-static int led_now(uint8_t rgb[3])
+static int led_now(uint16_t rgb[3])
 {
     static const struct { uint8_t persona, blink, rgb[3]; } def[] = {
         { STATUS_PERSONA_SC55MK1,  0, { LED_GREEN } },
@@ -98,30 +121,29 @@ static int led_now(uint8_t rgb[3])
         { STATUS_PERSONA_FB01,     1, { LED_WHITE } },
     };
     static const uint8_t white[3] = { LED_WHITE };
+    const uint8_t *pal = white;
     int blink = 0;
-    memcpy(rgb, white, 3);
     for (unsigned i = 0; i < sizeof def / sizeof def[0]; i++)
-        if (def[i].persona == cur_persona) { memcpy(rgb, def[i].rgb, 3); blink = def[i].blink; }
+        if (def[i].persona == cur_persona) { pal = def[i].rgb; blink = def[i].blink; }
     int kind = cur_persona == STATUS_PERSONA_OPL3_DMX ? STATUS_PERSONA_OPL3
              : cur_persona == STATUS_PERSONA_BB_BEEP ? STATUS_PERSONA_BB_BTS : cur_persona;
     int idle_ms = 3000, tenths = 10;
     is_own = led_cfg && led_cfg(kind, &blink, own, &idle_ms, &tenths);
     hal_led_idle_ms((uint32_t)idle_ms);
     led_tenths = (uint8_t)tenths;
-    if (blink == 2) { memset(rgb, 0, 3); memset(own, 0, 3); is_own = 1; return 0; }   // off: dark, MIDI flashes too (reported as black)
-    if (is_own)                   // screen value to light (squared), white = LED_WHITE; a colour never rounds to off
-        for (int i = 0; i < 3; i++) {
-            int l = own[i] * own[i] * white[i];
-            rgb[i] = (uint8_t)(l && l < 127 * 127 ? 1 : (l + 127 * 127 / 2) / (127 * 127));
-        }
-    for (int i = 0; i < 3; i++)   // the user's brightness, own colour or not, squared as the breath; a lit channel stays lit
-        if (rgb[i]) { int l = rgb[i] * tenths * tenths / 100; rgb[i] = (uint8_t)(l ? l : 1); }
+    if (blink == 2) { memset(rgb, 0, 3 * sizeof rgb[0]); memset(own, 0, 3); is_own = 1; return 0; }   // off: dark, MIDI flashes too (reported as black)
+    if (is_own) led_mix(own, rgb);
+    else for (int i = 0; i < 3; i++) rgb[i] = (uint16_t)(16 * pal[i]);
+    for (int i = 0; i < 3; i++) { // the user's brightness, own colour or not, squared as the breath; a lit channel stays lit
+        int l = rgb[i] * tenths * tenths / 100;
+        rgb[i] = (uint16_t)(l ? l : (is_own ? own[i] : pal[i]) != 0);
+    }
     return blink;
 }
 
 static void show(void)
 {
-    uint8_t rgb[3];
+    uint16_t rgb[3];
     if (state != STATUS_RUNNING) hal_led_idle_ms(1500);   // an error's LED: none of the user's settings
     switch (state) {
     case STATUS_INIT:
@@ -129,7 +151,7 @@ static void show(void)
         // Blinking red, not amber: the LED has no diffuser, so a red+green mix
         // reads as two separate lit dies rather than one amber dot. Blink also
         // separates "working" from the steady red of ERROR.
-        hal_led_blink(LED_BUSY, LED_BUSY_HZ);
+        hal_led_blink(LED16(LED_BUSY), LED_BUSY_HZ);
         break;
     case STATUS_RUNNING:
         // Two idle effects: the slow breath and the double blink. MIDI
@@ -142,17 +164,17 @@ static void show(void)
         } else if (cur_blink) hal_led_pattern_midi(rgb[0], rgb[1], rgb[2], BB_BITS, BB_NBITS, BB_UNIT_MS);
         else           hal_led(rgb[0], rgb[1], rgb[2]);
         break;
-    case STATUS_ERROR:   hal_led(LED_RED); break;
+    case STATUS_ERROR:   hal_led(LED16(LED_RED)); break;
     // Image declares a board revision newer than this one (RLVR min hw vs
     // the flash JEDEC id): distinct from ERROR (steady) and from the
     // bring-up blink (dim, 16 Hz) — full red at a slow 2 Hz.
-    case STATUS_HW_MISMATCH: hal_led_blink(LED_RED, 2); break;
+    case STATUS_HW_MISMATCH: hal_led_blink(LED16(LED_RED), 2); break;
     // Firmware image failed its CRC (main.c, fw_check.h): Morse SOS in full
     // red, 150 ms unit — unmistakably "something is wrong with the box
     // itself", and unlike every other red state it is not persona-related.
     // Of course this only shows if the corruption spared the code that runs
     // the check and the LED; the flasher reads the same CRC over PICOBOOT.
-    case STATUS_FW_CORRUPT: hal_led_pattern(LED_RED, SOS_BITS, SOS_NBITS, SOS_UNIT_MS); break;
+    case STATUS_FW_CORRUPT: hal_led_pattern(LED16(LED_RED), SOS_BITS, SOS_NBITS, SOS_UNIT_MS); break;
     }
 }
 
@@ -161,7 +183,7 @@ void status_set_blinks(int n) { blinks = n; }
 
 void status_led_refresh(void)
 {
-    uint8_t rgb[3];
+    uint16_t rgb[3];
     if (state != STATUS_RUNNING) return;
     if (led_now(rgb) != cur_blink) show();
     else hal_led_recolour(rgb[0], rgb[1], rgb[2]);

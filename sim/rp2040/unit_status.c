@@ -7,6 +7,7 @@
 // from a single brightness constant: if someone "simplifies" the palette back
 // into one scale factor, that is exactly the regression this should catch.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include "../../fw/rp2040/core/status.h"
@@ -47,10 +48,13 @@ void hal_led_idle_ms(uint32_t ms) { idle_now = (int)ms; }
 void hal_mute(int m) { muted = m; }
 void hal_uart_send(uint8_t b) { (void)b; }
 
+// palette triples in 1/255, the HAL gets 1/16 steps of them
+static int tol, unit = 16;
 static void expect(const char *name, int r, int g, int b, int blink, int hz,
                    status_state_t st)
 {
-    if (led[0] != r || led[1] != g || led[2] != b ||
+    r *= unit; g *= unit; b *= unit;
+    if (abs(led[0] - r) > tol || abs(led[1] - g) > tol || abs(led[2] - b) > tol ||
         blinking != blink || blink_hz != hz || status_state() != st) {
         printf("FAIL %s: led=%d,%d,%d blink=%d hz=%d state=%d\n",
                name, led[0], led[1], led[2], blinking, blink_hz, status_state());
@@ -120,7 +124,9 @@ int main(void)
     if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL opl3dmx-pattern\n"); failures++; }
 
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
-    steady("unknown-white", 60, 16, 40, STATUS_RUNNING);
+    steady("unknown-white", 36, 16, 8, STATUS_RUNNING);
+    status_persona_running(STATUS_PERSONA_FB01);
+    expect("FB01-white-double-midi", 36, 16, 8, 3, 0, STATUS_RUNNING);
 
     // the user's LED settings: effect and colour on their own, live
     status_set_led_cfg(cfg);
@@ -129,16 +135,27 @@ int main(void)
     u_blink = 0; status_led_refresh();
     steady("own-effect-breathe", 24, 0, 60, STATUS_RUNNING);
     u_own = 1; memset(u_rgb, 127, 3); recolours = 0; status_led_refresh();
-    steady("own-colour-white", 60, 16, 40, STATUS_RUNNING);
+    steady("own-colour-white", 36, 16, 8, STATUS_RUNNING);
     if (recolours != 1) { printf("FAIL recolour restarts the effect\n"); failures++; }
     u_rgb[0] = 0; u_rgb[1] = 5; u_rgb[2] = 64; status_led_refresh();
-    steady("own-colour-dark-not-off", 0, 1, 10, STATUS_RUNNING);
+    unit = 1; steady("own-colour-dark-not-off", 0, 2, 163, STATUS_RUNNING);     // 1/16 steps from here
+    // the palette's hues, picked as Web Llamero shows them, come out as the
+    // palette has them (or as bright as the hue goes)
+    { static const struct { const char *n; uint8_t c[3]; int w[3]; } h[] = {
+          { "own-red", { 127, 0, 0 }, { 960, 0, 0 } }, { "own-green", { 0, 127, 0 }, { 0, 256, 0 } }, { "own-blue", { 0, 0, 127 }, { 0, 0, 640 } },
+          { "own-yellow", { 127, 127, 0 }, { 576, 256, 0 } }, { "own-cyan", { 0, 127, 127 }, { 0, 256, 128 } },
+          { "own-amber", { 127, 78, 0 }, { 960, 160, 0 } }, { "own-purple", { 95, 0, 127 }, { 960, 0, 384 } },
+          { "own-dark-orange", { 32, 16, 0 }, { 61, 7, 0 } } };   // a sixteenth of { 60, 6.7, 0 }
+      tol = 7;
+      for (unsigned i = 0; i < sizeof h / sizeof h[0]; i++) { if (i == 7) tol = 0; memcpy(u_rgb, h[i].c, 3); status_led_refresh(); steady(h[i].n, h[i].w[0], h[i].w[1], h[i].w[2], STATUS_RUNNING); }
+      tol = 0; }
     // brightness: tenths of every lit channel, a lit one stays lit; idle time to the HAL
     u_tenths = 5; u_idle = 7000; u_rgb[0] = 127; u_rgb[1] = 127; u_rgb[2] = 127; status_led_refresh();
-    steady("own-brightness-half", 15, 4, 10, STATUS_RUNNING);
+    steady("own-brightness-half", 144, 64, 32, STATUS_RUNNING);
     if (idle_now != 7000) { printf("FAIL idle time\n"); failures++; }
     u_tenths = 1; u_rgb[0] = 0; u_rgb[1] = 5; u_rgb[2] = 64; status_led_refresh();
     steady("own-brightness-low-not-off", 0, 1, 1, STATUS_RUNNING);
+    unit = 16;
     // off: dark, whatever the colour
     u_blink = 2; status_led_refresh();
     steady("own-off", 0, 0, 0, STATUS_RUNNING);

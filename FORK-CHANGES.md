@@ -4,6 +4,22 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — LED: a picked colour looks on the board as in Web Llamero
+
+- Files: `fw/rp2040/core/status.c` (`led_mix`), `fw/rp2040/core/rl_hal.h`,
+  `fw/rp2040/tierb/hal_pico.c`, `docs/app.js`, `sim/rp2040/unit_status.c`.
+- The conversion took 60 / 16 / 40 for white. Those are the levels at which red, green
+  and blue look equally bright one by one; mixed they are lavender, so every
+  mixed colour had too much blue and red. White is 36 / 16 / 8 now, taken from the
+  palette's own yellow (36, 16, 0) and cyan (0, 10, 5): with it the page's
+  cyan, yellow, amber and purple are those, before they were green, lime, yellow and pink.
+- The colour's hue at the brightness the palette has for it, so pure blue stays
+  at 40. 1/16 steps on the way to the PWM: whole ones turned dark and dimmed colours.
+- The persona colours in Web Llamero follow. FB01 (and an unknown persona) is
+  white now, no longer lavender. The other personas' colours on the board are unchanged.
+- Computed, not measured on the card yet.
+- Not for upstream: part of the fork's LED settings.
+
 ## 2026-12-21 — FB01: a Yamaha FB-01 as the eighth persona
 
 - Simulated with both Yamaha ROMs. Vivado 2025.2: WNS

@@ -925,19 +925,19 @@ const FB_PARAMS = [
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [
   { kind: 1, id: 'mt32',    label: 'MT-32',      params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#0000ff')] },
-  { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#00ff7b')] },
+  { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#00ffff')] },
   { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#00ff00')] },
-  { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#ff00ca')] },
+  { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#be00ff')] },
   // the GS2K's reverb resets to a hall of its own that no GS reverb type gives
   // (synth_ctl.c rv_preset(8), gs2k_meg_tables.h meg_pre: hall family,
   // character 0, pre-LPF 8, one past the GS range, time 64): shown as its values
   { kind: 4, id: 'gs2k',    label: 'GS2K',       params: [...GS_PARAMS.filter(p => p.gs2k !== false)
-      .map(p => GS2K_REVERB[p.i] ? { ...p, ...GS2K_REVERB[p.i] } : p), ...LED_PARAMS(20, 0, '#ffce00')] },
+      .map(p => GS2K_REVERB[p.i] ? { ...p, ...GS2K_REVERB[p.i] } : p), ...LED_PARAMS(20, 0, '#ff9c00')] },
   // the switches' start values: nothing sent, no restart; used the next time the persona starts
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ h: 'Start' },
              { i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 },
-             ...LED_PARAMS(1, 1, '#caff00')] },
+             ...LED_PARAMS(1, 1, '#ffff00')] },
   { kind: 8, id: 'FB01',    label: 'FB-01',      params: [...FB_PARAMS, ...LED_PARAMS(20, 1, '#ffffff')] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
     params: [{ h: 'Start' },
@@ -945,12 +945,12 @@ const SYNTHS = [
              { h: 'Output', i: 1 },
              // the SB16's output filter (hdl/opl3/rl_opl3_lpf.sv): live, the board switches it at once
              { i: 1, label: 'SB16 output filter', options: ['Off', 'On'], start: 1, live: true },
-             ...LED_PARAMS(2, 1, '#4aebff', { hint: 'Blinking, it shows the instrument set it plays: once for SB16, twice for DMXOPL, three to six times for own sets 1 to 4.' })] },
+             ...LED_PARAMS(2, 1, '#2668ff', { hint: 'Blinking, it shows the instrument set it plays: once for SB16, twice for DMXOPL, three to six times for own sets 1 to 4.' })] },
 ];
 // the other modes have a colour of their own. Every persona colour here is
 // what the board's LED shows: its palette (status.c) through the LED's
-// calibration (white = 60, 16, 40), as a screen colour
-const LED_BEEP = '#ff9694', LED_BANK = '#8c00ff';
+// calibration (status.c led_mix, white = 36, 16, 8), as a screen colour
+const LED_BEEP = '#ff6ef2', LED_BANK = '#4c00ff';
 const ledFirst = s => s.params.find(p => p.color).i - 1;          // the LED's first parameter
 const hex7 = (r, g, b) => '#' + [r, g, b].map(x => (x << 1 | x >> 6).toString(16).padStart(2, '0')).join('');
 const rgb7 = hex => [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16) >> 1);

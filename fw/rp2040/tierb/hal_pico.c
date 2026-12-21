@@ -822,7 +822,7 @@ int hal_midi_wt_recv(void)
 
 // Common-anode RGB unit: cathodes on GP27/28/29, LED lit when pin LOW.
 // PWM with inverted output polarity, so duty = brightness; hal_led() takes
-// 0-255 per channel. GP27=5B, GP28=6A, GP29=6B. PWM at 39 kHz (160 MHz /
+// 1/16 steps of 1/255, 0-1023 (63.9/255, above the brightest there is), per channel. GP27=5B, GP28=6A, GP29=6B. PWM at 39 kHz (160 MHz /
 // 4096): ULTRASONIC on purpose — any switching noise that couples into
 // the audio path stays above the audible band (1-2 kHz would sit at peak
 // hearing sensitivity) — which caps the hardware resolution at 12 bits.
@@ -839,11 +839,11 @@ int hal_midi_wt_recv(void)
 // is precisely when a "still working" indication is worth having.
 #define LED_TICK_MS 5
 #define LED_PACK(r, g, b) \
-    (((uint32_t)((r) & 0xFF) << 16) | ((uint32_t)((g) & 0xFF) << 8) | ((b) & 0xFF))
+    (((uint32_t)((r) & 1023) << 20) | ((uint32_t)((g) & 1023) << 10) | ((b) & 1023))
 
 enum { LED_STEADY, LED_BLINK, LED_PATTERN, LED_PATTERN_MIDI };
 
-static volatile uint32_t led_colour;    // packed 0x00RRGGBB
+static volatile uint32_t led_colour;    // LED_PACK: 10 bits each
 static volatile uint32_t led_period;    // blink period, ms
 static volatile uint64_t led_bits;      // pattern, MSB first
 static volatile uint32_t led_nbits, led_unit;   // pattern length (steps) and step, ms
@@ -862,9 +862,9 @@ static void led_render16(uint32_t r, uint32_t g, uint32_t b)   // 0..65535 each
         pwm_set_gpio_level((uint)pins[i], (uint16_t)(v >> 4));   // <= 4095
     }
 }
-static void led_render(uint32_t c)                               // packed 8-bit
+static void led_render(uint32_t c)                               // packed
 {
-    led_render16(((c >> 16) & 0xFF) * 256, ((c >> 8) & 0xFF) * 256, (c & 0xFF) * 256);
+    led_render16((c >> 20 & 1023) * 16, (c >> 10 & 1023) * 16, (c & 1023) * 16);
 }
 
 // MIDI activity on the STEADY effect (boot/error blinks are untouched).
@@ -967,11 +967,11 @@ static bool led_tick(repeating_timer_t *t)
     led_gain = (uint8_t)g;
 render:;
     // perceptual curve (gain squared), applied per channel in 16-bit:
-    // level = c * g^2 * 256 / 255^2, max 255*255*255*256 = 4.24e9 fits 32 bits
+    // level = c * g^2 * 16 / 255^2, max 1023*255*255*16 = 1.06e9 fits 32 bits
     uint32_t gg = g * g;
-    uint32_t r = (((c >> 16) & 0xFF) * gg * 256u) / (255u * 255u);
-    uint32_t gr = (((c >>  8) & 0xFF) * gg * 256u) / (255u * 255u);
-    uint32_t b = (( c        & 0xFF) * gg * 256u) / (255u * 255u);
+    uint32_t r = ((c >> 20 & 1023) * gg * 16u) / (255u * 255u);
+    uint32_t gr = ((c >> 10 & 1023) * gg * 16u) / (255u * 255u);
+    uint32_t b = ((c & 1023) * gg * 16u) / (255u * 255u);
     led_render16(r, gr, b);
     return true;
 }
