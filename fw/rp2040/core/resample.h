@@ -12,18 +12,21 @@
 // any ratio works and the long-run output rate is exact. The bit-exact
 // capture stream (vendor interface) does not pass through here.
 //
-// Cost on the RP2040 (M0+, 160 MHz): 32 taps x (2 channels + coefficient
-// interpolation) x 48k frames/s, ~15-19 % of one core (the 20-25 % figure
-// was measured at the earlier sysclk; scaled, not re-measured). Passband: flat to
-// 14 kHz (-0.6 dB), images of 14 kHz content below -68 dB; 15 kHz sits in
-// the transition band (-4.5 dB at fs 32000). Latency 16 input frames.
+// Cost on the RP2040 (M0+, 160 MHz): 48 taps x (2 channels + coefficient
+// interpolation) x 48k frames/s, ~23-29 % of one core (1.5 x the 32-tap
+// kernel's 15-19 %; scaled, not re-measured). Passband at fs 32000: flat to
+// 12 kHz, -1.6 dB at 14 kHz, -13 dB at 15 kHz, -54 dB at 16 kHz; images of
+// 14 kHz content below -78 dB. The steep edge is the point: a real MT-32's
+// analog stage ends at 16 kHz, and the 32-tap kernel (-16 dB at 16 kHz) let
+// the edge and its images through as a crackle on every attack. Latency 24
+// input frames.
 // =============================================================================
 #ifndef RESAMPLE_H
 #define RESAMPLE_H
 #include <stdint.h>
 
 #define RS_OUT_RATE 48000u
-#define RS_HIST     32              // frames of history kept (>= RS_TAPS, power of 2)
+#define RS_HIST     64              // frames of history kept (>= RS_TAPS, power of 2)
 
 typedef struct {
     int16_t  hist[RS_HIST][2];      // last RS_HIST input frames, ring

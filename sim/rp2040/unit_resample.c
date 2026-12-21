@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string.h>
 #include "../../fw/rp2040/core/resample.h"
+#include "../../fw/rp2040/core/resample_coef.h"
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -52,7 +53,7 @@ static void at_rate(uint32_t in_x100)
     int n_in = 200000;
     // 1 kHz on L, 10 kHz on R
     int n = run(in_x100, 1000, 10000, n_in, out, 400000);
-    double expect = (n_in - RS_HIST) * (double)RS_OUT_RATE / fs;     // priming eats RS_HIST frames
+    double expect = (n_in - RS_TAPS) * (double)RS_OUT_RATE / fs;     // priming eats RS_TAPS frames
     printf("  fs %.2f: %d in -> %d out (expected %.1f, ratio err %.1f ppm)\n", fs, n_in, n, expect, (n / expect - 1) * 1e6);
     CHECK(fabs(n - expect) <= 3, "output count");
     double l1 = level_db(out, n, 0, 1000), l10 = level_db(out, n, 1, 10000);
@@ -60,13 +61,16 @@ static void at_rate(uint32_t in_x100)
     CHECK(fabs(l1) < 0.1, "1 kHz flat");
     CHECK(fabs(l10) < 0.3, "10 kHz flat");
     // 14 kHz on L (top of the musically relevant band): its image sits at
-    // fs - 14k (18 k / 19.1 k); 15 kHz reported for information
+    // fs - 14k (18 k / 19.1 k). The kernel falls steeply from 14.5 kHz at
+    // 32 kHz in: a real MT-32's analog stage ends at 16 kHz, and what passed
+    // above it (the edge and its images) was a crackle on every attack.
     n = run(in_x100, 14000, 15000, n_in, out, 400000);
     double l14 = level_db(out, n, 0, 14000), img = level_db(out, n, 0, fs - 14000);
     double l15 = level_db(out, n, 1, 15000), img15 = level_db(out, n, 1, fs - 15000);
     printf("    14 kHz %.2f dB (image @%.0f Hz %.1f dB); 15 kHz %.2f dB (image %.1f dB)\n", l14, fs - 14000, img, l15, img15);
-    CHECK(l14 > -1.0, "14 kHz within 1 dB");
+    CHECK(l14 > -2.0, "14 kHz within 2 dB");
     CHECK(img < -50, "14 kHz image below -50 dB");
+    CHECK(img15 < -70, "15 kHz image below -70 dB");
     n = run(in_x100, 0, 1000, n_in, out, 400000);
     double noise = level_db(out, n, 0, 7000);       // silent channel floor
     CHECK(noise < -90, "silent channel silent (%.1f dB)", noise);
