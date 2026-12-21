@@ -621,10 +621,10 @@ function onLcd() {
 
 // ---- the board's LED (live, MIDI mode) ------------------------------------------
 // The board reports what its LED does (status.h, SysEx 10) while this page asks
-// for it. The LED in the display section takes the MIDI flashes and the red of
-// a start or an error from it, not the user's LED settings: it always has the
-// persona's own colour and idle effect, and a menu of its own (click it) for
-// its brightness and off, kept in this browser. While a persona starts the
+// for it, and the LED in the display section follows: colour, effect, MIDI
+// flashes, the red of a start or an error. Not its brightness and off: for
+// these the page's LED has a menu of its own (click it), kept in this browser.
+// While a persona starts the
 // board cannot report: its red blink is drawn from here. A firmware without the
 // report never answers, and the LED stays hidden.
 const LED_SYX = n => [0xF0, 0x7D, 0x52, 0x4C, 0x10, n, 0xF7];
@@ -668,28 +668,28 @@ function blinkAnim(n) {
   f.push([1, 0]);
   return { frames: f.map(([offset, opacity]) => ({ offset, opacity })), duration: 100 * (3 * n + 4), iterations: Infinity };
 }
-let ledAnim = null, ledWhat = -1, ledRest = 0;     // ledRest: the timer back to the idle effect
-const LED_REST_MS = 3000;                          // the board's own default
+let ledAnim = null;
 const ledSynth = () => SYNTHS.find(x => x.id.toLowerCase() === String(buttonId(persona.id)).toLowerCase());
-const ledOwn = () => ledSynth()?.params.find(p => p.color)?.blink ? 1 : 0;   // the persona's idle effect
-function ledStop() {
-  clearTimeout(ledRest); ledRest = 0;
-  ledAnim?.cancel(); ledAnim = null; ledWhat = -1;
+const ledStop = () => { ledAnim?.cancel(); ledAnim = null; };
+// The board's LED is off: it reports black and a breath. The page's LED goes
+// on, with the effect and the colour the persona has without that.
+const ledDark = () => (ledNow[0] & 3) === 2 && !(ledNow[2] | ledNow[3] | ledNow[4]);
+function ledStep() {
+  let [st, phase] = ledNow, what = st >> 2 & 3;
+  if (what === 0 && ledDark() && ledSynth()?.params.find(p => p.color).blink) { what = 1; phase = 0; }
+  ledMove(what, phase);
 }
-// what the board reports, [src | what << 2, phase]; anew: start over in any case
-function ledStep([st, phase], anew) {
-  const what = st >> 2 & 3, own = ledOwn();
-  if (!(st & 3)) { ledStop(); ledMove(what, phase); }                  // an error: as on the board
-  else if (what === 2 && !anew) {                                      // a MIDI flash
-    clearTimeout(ledRest);
-    ledRest = setTimeout(() => { ledRest = 0; ledMove(own, 0); }, LED_REST_MS);
-    ledMove(2, 0);
-  } else if (anew) { ledStop(); ledMove(own, what === own ? phase : 0); }
-  else if (!ledRest && (what === own || ledWhat !== own)) ledMove(own, what === own ? phase : 0);
+function ledColor() {
+  const s = ledSynth(), p = s?.params.find(x => x.color);
+  if ((ledNow[0] & 3) === 2) {
+    if (!ledDark()) return hex7(...ledNow.slice(2));
+    const v = p && (s === synthTab && synthVals || synthCache[s.kind])?.slice(p.i, p.i + 3);
+    if (v?.length === 3 && v.some(x => x.set && x.value)) return hex7(...v.map(x => x.value));
+  }
+  return isBeep(persona.id) ? LED_BEEP : bankOf(persona.id) > 0 ? LED_BANK : p?.color ?? '#ffffff';
 }
 function ledMove(what, phase) {
   ledAnim?.cancel();
-  ledWhat = what;
   const n = what === 1 ? ledBlinks() : 0;
   const a = n ? blinkAnim(n) : LED_ANIM[what];
   ledAnim = $('led').firstElementChild.animate(a.frames, { duration: a.duration, iterations: a.iterations });
@@ -703,10 +703,9 @@ function drawLed() {
   if (!ledNow) return;
   // started: the board's report may have come before the end of the start, or
   // not at all, if the new persona does the same as the last one
-  if (!busy && !ledAnim) ledStep(ledNow, true);
+  if (!busy && !ledAnim) ledStep();
   const red = busy || !(ledNow[0] & 3);              // a start or an error: always shown, and full
-  const c = red ? '#ff2a20' : isBeep(persona.id) ? LED_BEEP
-    : bankOf(persona.id) > 0 ? LED_BANK : ledSynth()?.params.find(p => p.color).color ?? '#ffffff';
+  const c = red ? '#ff2a20' : ledColor();
   $('led').classList.toggle('off', !red && ledView.off);
   const k = red ? 10 : ledView.level;
   const cc = k >= 10 ? c : '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k / 10).toString(16).padStart(2, '0')).join('');
@@ -716,10 +715,10 @@ function feedLed(d) {
   if ((d.length !== 11 && d.length !== 12) || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C || d[4] !== 0x10) return false;
   ledSeen = true;
   const was = ledNow;
-  ledNow = [d[5], d[6]];                             // the user's colour and brightness (d[7]..): the board's LED only
-  const turned = !was || !(was[0] & 3) !== !(d[5] & 3);              // to or from red
-  if (turned) drawLed();                             // not for every flash
-  if (persona.state !== PSTATE_STARTING) ledStep(ledNow, turned && d[5] >> 2 !== 2);
+  ledNow = [...d.slice(5, 10)];                      // without the user's brightness (d[10]): the board's LED only
+  const other = !was || was[0] !== ledNow[0] || was.slice(2).join() !== ledNow.slice(2).join();
+  if (other) drawLed();                              // not for every flash
+  if (persona.state !== PSTATE_STARTING && (other || d[5] >> 2 === 2 || d[6] || !ledAnim)) ledStep();
   return true;
 }
 // the menu of the page's LED
@@ -836,13 +835,13 @@ const sgn = x => (x > 0 ? '+' : '') + x;
 // The board's status LED while the synth runs (synthdef.h: six parameters,
 // the effect, red, green, blue as one control, the idle time, the
 // brightness). screen: what the persona's own colour looks like, for the
-// picker and the LED on this page, which follows none of these settings.
+// picker and the LED on this page, which follows all but brightness and off.
 // None of it changes an error's red.
 const LED_PARAMS = (i, blink, screen, { hint } = {}) => [
   { h: 'LED', i },
   { i, label: 'Without MIDI', options: ['Breathe', 'Blink', 'Off'], start: blink, board: true, live: true, hint },
   { i: i + 1, label: 'Colour', color: screen, blink, board: true, live: true,
-    hint: 'The LED on the board. It flashes with every MIDI message while it breathes or blinks. Dark colours make it dimmer. The LED in the Display card has settings of its own: click it.' },
+    hint: 'The LED on the board and the one in the Display card. It flashes with every MIDI message while it breathes or blinks. Dark colours make it dimmer. The one in the Display card has its own brightness and off: click it.' },
   { i: i + 4, label: 'Back to idle after', min: 1, max: 10, start: 3, fmt: v => v + ' s', board: true, live: true,
     hint: 'Seconds after the last MIDI message until the LED breathes or blinks again.' },
   { i: i + 5, label: 'Brightness', min: 1, max: 10, start: 10, fmt: v => v * 10 + ' %', board: true, live: true },
@@ -1067,6 +1066,7 @@ function renderSynth() {
     const back = async () => {           // to original
       if (p.color) { colorWant = null; await colorBusy; }   // a colour on its way goes first
       for (let k = 0; k < (p.color ? 3 : 1); k++) synthVals[p.i + k] = { set: 0, value: 0 };
+      drawLed();
       ctl.value = p.color ?? p.start;
       show(false);
       unsaved();
@@ -1085,6 +1085,7 @@ function renderSynth() {
     const sendColor = () => {
       colorWant = rgb7(ctl.value);
       colorWant.forEach((v, k) => { synthVals[p.i + k] = { set: 1, value: v }; });
+      drawLed();                         // the board, its LED off, reports no colour
       colorBusy ??= (async () => {
         try {
           while (colorWant) {
@@ -1342,6 +1343,7 @@ function onMidiMessage(e) {
     for (let i = 0; i < d[7]; i++) vals[i] = { set: d[8 + 2 * i], value: d[9 + 2 * i] };
     synthCache[d[5]] = vals;
     if (s === synthTab) synthVals = vals.map(x => ({ ...x }));
+    drawLed();
     renderSynth();
   }
 }

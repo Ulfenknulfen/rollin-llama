@@ -68,8 +68,8 @@ export const DE = {
   'Breathe': 'Atmen',
   'Blink': 'Blinken',
   'Colour': 'Farbe',
-  'The LED on the board. It flashes with every MIDI message while it breathes or blinks. Dark colours make it dimmer. The LED in the Display card has settings of its own: click it.':
-    'Die LED auf dem Board. Solange sie atmet oder blinkt, blitzt sie bei jeder MIDI-Nachricht. Dunkle Farben machen sie schwächer. Die LED in der Display-Karte hat eigene Einstellungen: einfach anklicken.',
+  'The LED on the board and the one in the Display card. It flashes with every MIDI message while it breathes or blinks. Dark colours make it dimmer. The one in the Display card has its own brightness and off: click it.':
+    'Die LED auf dem Board und die in der Display-Karte. Solange sie atmet oder blinkt, blitzt sie bei jeder MIDI-Nachricht. Dunkle Farben machen sie schwächer. Helligkeit und Aus hat die in der Display-Karte für sich: einfach anklicken.',
   'Back to idle after': 'Zurück in Ruhe nach',
   'Seconds after the last MIDI message until the LED breathes or blinks again.':
     'Sekunden nach der letzten MIDI-Nachricht, bis die LED wieder atmet oder blinkt.',

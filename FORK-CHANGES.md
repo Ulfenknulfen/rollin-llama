@@ -6,13 +6,15 @@ Newest first. Each entry names the commit, what changed and why.
 
 ## 2026-12-21 — Web Llamero: the page's LED has a menu of its own
 
-- Commit: `Web Llamero: the page's LED no longer follows the board's LED settings, a click sets its brightness or turns it off`
+- Commits: `Web Llamero: the page's LED no longer follows the board's LED settings, a click sets its brightness or turns it off`,
+  `Web Llamero: the page's LED follows the board's colour and effect again, all but brightness and off`
 - Files: `docs/app.js`, `docs/index.html`, `docs/i18n.js`, `README.md`. No
   firmware change.
-- The LED in the Display card no longer takes the colour, idle effect, idle time
-  and brightness set for the board's LED. It shows the persona's own colour and
-  idle effect, 3 s after the last MIDI message. MIDI flashes and the red of a
-  start or an error still come live from the board.
+- The LED in the Display card no longer takes brightness and off from the
+  board's LED settings. Colour, breathe or blink, the idle time, MIDI flashes
+  and the red of a start or an error still come live from the board. With the
+  board's LED off, which it reports as black, the page takes the colour from the
+  persona's synth defaults and shows the persona's own idle effect.
 - A click on it opens a menu: brightness (10–100 %) and off. Kept in the browser
   (`page-led`), for all personas alike. The red shows even when it is off.
 - Why: turning the board's LED down or off should not take the one on the
