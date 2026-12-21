@@ -29,7 +29,12 @@ void midi_state_tap(const uint8_t *b, uint16_t n)
         if (n >= 11 && b[1] == 0x41 && b[3] == 0x42 && b[4] == 0x12 && b[5] == 0x40 && b[6] == 0x01)
             for (int i = 0; i < n - 10; i++) {
                 int a = b[7] + i;
-                if (a >= 0x30 && a <= 0x3F && b[8 + i] < 0x80) { fx[a - 0x30] = b[8 + i]; fx_set |= (uint16_t)(1u << (a - 0x30)); }
+                if (a < 0x30 || a > 0x3F || b[8 + i] >= 0x80) continue;
+                // a macro (reverb 30, chorus 38) sets the rest of its block on
+                // the synth: what was kept of that block is overwritten
+                if (a == 0x30) fx_set &= (uint16_t)~0x00FEu;
+                if (a == 0x38) fx_set &= (uint16_t)~0xFE00u;
+                fx[a - 0x30] = b[8 + i]; fx_set |= (uint16_t)(1u << (a - 0x30));
             }
         return;
     }

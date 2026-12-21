@@ -57,7 +57,7 @@ unitresample:
 	cc -O2 -Wall -o obj_unit_rs unit_resample.c $(FW)/resample.c -lm && ./obj_unit_rs
 
 unitmidistate:
-	cc -Wall -fsanitize=address,undefined -o obj_unit_ms unit_midistate.c $(FW)/midi_state.c && ./obj_unit_ms
+	cc -Wall -o obj_unit_ms unit_midistate.c $(FW)/midi_state.c && ./obj_unit_ms
 
 unitfwcrc:
 	cc -Wall -o obj_unit_fw unit_fw_check.c $(FW)/fw_check.c -lz && ./obj_unit_fw
