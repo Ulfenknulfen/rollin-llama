@@ -135,7 +135,7 @@ int main(void)
     steady("own-colour-dark-not-off", 0, 1, 10, STATUS_RUNNING);
     // brightness: tenths of every lit channel, a lit one stays lit; idle time to the HAL
     u_tenths = 5; u_idle = 7000; u_rgb[0] = 127; u_rgb[1] = 127; u_rgb[2] = 127; status_led_refresh();
-    steady("own-brightness-half", 30, 8, 20, STATUS_RUNNING);
+    steady("own-brightness-half", 15, 4, 10, STATUS_RUNNING);
     if (idle_now != 7000) { printf("FAIL idle time\n"); failures++; }
     u_tenths = 1; u_rgb[0] = 0; u_rgb[1] = 5; u_rgb[2] = 64; status_led_refresh();
     steady("own-brightness-low-not-off", 0, 1, 1, STATUS_RUNNING);

@@ -789,7 +789,7 @@ const LED_PARAMS = (i, blink, screen, { hint } = {}) => [
   { i, label: 'Without MIDI', options: ['Breathe', 'Blink', 'Off'], start: blink, board: true, live: true, hint },
   { i: i + 1, label: 'Colour', color: screen, board: true, live: true,
     hint: 'The LED on the board and the one in the Display card. It flashes with every MIDI message while it breathes or blinks. Dark colours make it dimmer.' },
-  { i: i + 4, label: 'Back to idle after', min: 1, max: 10, start: 2, defText: '1.5 s', noOrig: true, fmt: v => v + ' s', board: true, live: true,
+  { i: i + 4, label: 'Back to idle after', min: 1, max: 10, start: 3, fmt: v => v + ' s', board: true, live: true,
     hint: 'Seconds after the last MIDI message until the LED breathes or blinks again.' },
   { i: i + 5, label: 'Brightness', min: 1, max: 10, start: 10, fmt: v => v * 10 + ' %', board: true, live: true },
 ];
@@ -836,6 +836,12 @@ const SC55_PARAMS = [...GS_PARAMS,
   { i: 20, label: 'Vintage output stage', options: ['Off', 'On'], start: 0, board: true,
     hint: 'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle. Analog output and USB audio alike.' },
 ];
+const GS2K_REVERB = {
+  4: { start: -1, defText: 'Hall, MU2000' },   // in the list as -1, not selectable: none of the GS types
+  5: { start: 0, defText: '0' },
+  6: { start: 7, defText: '8' },
+  8: { start: 64, defText: '64' },
+};
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [
   { kind: 1, id: 'mt32',    label: 'MT-32',      params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#2a5cff')] },
@@ -843,8 +849,10 @@ const SYNTHS = [
   { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#20e040')] },
   { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#c832e6')] },
   // the GS2K's reverb resets to an MU2000 state that no GS reverb type gives
+  // (synth_ctl.c rv_preset(8), gs2k_meg_tables.h meg_pre: hall family,
+  // character 0, pre-LPF 8, one past the GS range, time 64): shown as its values
   { kind: 4, id: 'gs2k',    label: 'GS2K',       params: [...GS_PARAMS.filter(p => p.gs2k !== false)
-      .map(p => [4, 5, 6, 8].includes(p.i) ? { ...p, defText: 'MU2000', noLive: true } : p), ...LED_PARAMS(20, 0, '#ff9a10')] },
+      .map(p => GS2K_REVERB[p.i] ? { ...p, ...GS2K_REVERB[p.i], noLive: true } : p), ...LED_PARAMS(20, 0, '#ff9a10')] },
   // the switches' start values: nothing sent, no restart; used the next time the persona starts
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ h: 'Start' },
@@ -961,6 +969,7 @@ function renderSynth() {
       ctl = document.createElement('input'); ctl.type = 'color';
     } else if (p.options) {
       ctl = document.createElement('select');
+      if (p.start < 0) { const o = new Option(dec(tr(p.defText)), p.start); o.disabled = true; ctl.append(o); }
       p.options.forEach((o, k) => {
         if (p.banks && !bankThere(k) && !(set && cur.value === k)) return;
         ctl.append(new Option(p.banks ? bankLabel(k) : tr(o), k));
@@ -979,7 +988,7 @@ function renderSynth() {
     const rst = document.createElement('button');
     const show = on => {
       val.className = on ? 'val set' : 'val';
-      val.textContent = on ? text(ctl.value) : (p.options && !p.noLive ? '' : defv);
+      val.textContent = on ? text(ctl.value) : (p.options && (!p.noLive || p.start < 0) ? '' : defv);
       rst.disabled = !on;
       rst.textContent = on ? (p.color ? tr('Default') : tr('Default ({v})', { v: defv })) : p.board ? tr('Default') : tr('Original');
       rst.title = on && !p.color ? tr('Back to the original value, {v}, live', { v: defv }) : '';
@@ -990,7 +999,7 @@ function renderSynth() {
     // reverb, and an effect's parameters while its type is the user's.
     const atOriginal = () => {
       if (p.color) return ctl.value === p.color;
-      if (p.noLive || p.noOrig || +ctl.value !== p.start) return false;
+      if (p.noLive || +ctl.value !== p.start) return false;
       if (!['sc55mk1', 'sc55mk2', 'gs2k'].includes(synthTab.id)) return true;
       const type = p.i > 4 && p.i <= 9 ? 4 : p.i > 10 && p.i <= 17 ? 10 : -1;
       return type < 0 || !synthVals[type]?.set;

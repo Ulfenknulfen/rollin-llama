@@ -241,10 +241,10 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
     if (s[4] == 0x08 && len == 10) {
         int par = s[6], set = s[7], val = s[8];
         if (!synthdef_set(kind, par, set ? val : -1) || kind != running) return;
-        if (slot(kind, par) >= SYNTHDEF_LED_OFS) {               // a colour comes as red, green, blue: shown with the last
-            if (par != led_par(kind) + 1 && par != led_par(kind) + 2) led_req = 1;
-            return;
-        }
+        // the LED: every change shows at once. A colour comes as red, green,
+        // blue, but only the parts that changed count as changed: waiting
+        // for the blue missed every pick between red and yellow
+        if (slot(kind, par) >= SYNTHDEF_LED_OFS) { led_req = 1; return; }
         if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way
         if (slot(kind, par) >= SYNTHDEF_STAGE_OFS) { synthdef_stage_push(kind); return; }   // so is the output stage
         if (!(is_mt(kind) || is_gs(kind))) return;

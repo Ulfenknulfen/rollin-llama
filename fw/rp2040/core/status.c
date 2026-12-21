@@ -102,7 +102,7 @@ static int led_now(uint8_t rgb[3])
         if (def[i].persona == cur_persona) { memcpy(rgb, def[i].rgb, 3); blink = def[i].blink; }
     int kind = cur_persona == STATUS_PERSONA_OPL3_DMX ? STATUS_PERSONA_OPL3
              : cur_persona == STATUS_PERSONA_BB_BEEP ? STATUS_PERSONA_BB_BTS : cur_persona;
-    int idle_ms = 1500, tenths = 10;
+    int idle_ms = 3000, tenths = 10;
     is_own = led_cfg && led_cfg(kind, &blink, own, &idle_ms, &tenths);
     hal_led_idle_ms((uint32_t)idle_ms);
     led_tenths = (uint8_t)tenths;
@@ -112,8 +112,8 @@ static int led_now(uint8_t rgb[3])
             int l = own[i] * own[i] * white[i];
             rgb[i] = (uint8_t)(l && l < 127 * 127 ? 1 : (l + 127 * 127 / 2) / (127 * 127));
         }
-    for (int i = 0; i < 3; i++)   // the user's brightness, own colour or not; a lit channel stays lit
-        if (rgb[i]) { int l = rgb[i] * tenths / 10; rgb[i] = (uint8_t)(l ? l : 1); }
+    for (int i = 0; i < 3; i++)   // the user's brightness, own colour or not, squared as the breath; a lit channel stays lit
+        if (rgb[i]) { int l = rgb[i] * tenths * tenths / 100; rgb[i] = (uint8_t)(l ? l : 1); }
     return blink;
 }
 

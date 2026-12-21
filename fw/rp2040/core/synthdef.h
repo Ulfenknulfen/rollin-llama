@@ -69,8 +69,9 @@ uint8_t synthdef_stage_get(void);            // SysEx 06
 // The status LED while the persona runs, its last five parameters: what it
 // does without MIDI (0 = breathe, 1 = blink, 2 = off, original = the
 // persona's own), then red, green, blue, 0..127 as on a screen, then the
-// seconds without MIDI before it goes back to that, 1..10 (original 1.5 s),
-// then the brightness in tenths, 1..10 (original 10 = full). The colour counts
+// seconds without MIDI before it goes back to that, 1..10 (original 3 s),
+// then the brightness in tenths, 1..10 (original 10 = full; squared on the
+// LED, as the breath). The colour counts
 // only with all three set. Applied live; synthdef_take_led() tells the main
 // loop. kind: PSEL_KIND_*. *blink, *idle_ms and *tenths are left alone if
 // original. Returns 1 = own colour. Never for an error: status.c.

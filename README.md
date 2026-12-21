@@ -100,7 +100,7 @@ brightness. All of them light at full brightness with each
 MIDI message.
 
 Colour, idle effect (breathe, blink or off), the seconds after the last MIDI
-message until the idle effect comes back (1 to 10, 1.5 by default) and the
+message until the idle effect comes back (1 to 10, 3 by default) and the
 brightness (10 to 100 %) can be set per persona in the web flasher, under
 [Synth defaults](#synth-defaults) → *LED*; the BeepBlaster's and the OPL3's own
 colour then holds in all their modes. Blinking, the OPL3 shows its instrument

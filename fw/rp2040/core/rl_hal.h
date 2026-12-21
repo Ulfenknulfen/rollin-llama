@@ -142,7 +142,8 @@ void     hal_led_pattern(int r, int g, int b, uint64_t bits, int nbits, int unit
 // (the BeepBlaster personas), never for an error pattern.
 void     hal_led_pattern_midi(int r, int g, int b, uint64_t bits, int nbits, int unit_ms);
 // How long without a MIDI message before the idle effect comes back (both
-// the breath and the blink pattern); 1500 ms until set.
+// the breath and the blink pattern); 1500 ms until set (status.c sets the
+// persona's, 3 s unless the user's, and 1.5 s for a start or an error).
 void     hal_led_idle_ms(uint32_t ms);
 // The same effect in another colour, without starting it again.
 void     hal_led_recolour(int r, int g, int b);

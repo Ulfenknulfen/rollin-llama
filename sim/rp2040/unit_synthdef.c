@@ -196,7 +196,8 @@ int main(void)
             for (int i = 1; i < 4; i++) {
                 uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)k, (uint8_t)(p + i), 1, (uint8_t)(10 * a + i), 0xF7 };
                 synthdef_cmd(c, sizeof c);
-                CHECK(synthdef_take_led() == (i == 3) && synthdef_led(k, &bl, rgb, &id, &tn) == (i == 3), "LED %d: the colour with its last part", k);
+                CHECK(synthdef_take_led() && synthdef_led(k, &bl, rgb, &id, &tn) == (i == 3), "LED %d: every part live, the colour once whole", k);
+                synthdef_cmd(c, sizeof c); CHECK(!synthdef_take_led(), "LED %d: the same part again, nothing", k);
             }
             synthdef_set(k, p, 9);
             { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)k, (uint8_t)(p + 4), 1, (uint8_t)(a + 2), 0xF7 };
