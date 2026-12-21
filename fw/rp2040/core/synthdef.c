@@ -234,6 +234,18 @@ void synthdef_post(int src, const uint8_t *syx, uint16_t len)
     if (is_reset(running, syx, len)) emit(src, running, -1);
 }
 
+// The GS2K's reverb back to original, now: a reset leaves a hall that is none
+// of the GS types, and only our own type 8 asks for it. The user's other
+// reverb values go after it; with a type of the user's nothing is to do here.
+static void gs2k_hall(int kind)
+{
+    static const uint8_t hall = 8;
+    int n, o = block(PSEL_KIND_GS2K, &n);
+    if (kind != PSEL_KIND_GS2K || kind != running || v[o + 4] != SYNTHDEF_UNSET) return;
+    dt1(MIDI_SRC_USB, 0x42, 0x40, 0x01, 0x30, &hall, 1);
+    for (int i = 5; i <= 9; i++) emit(MIDI_SRC_USB, kind, i);
+}
+
 // ---- the card-manager commands -------------------------------------------------------
 void synthdef_cmd(const uint8_t *s, uint16_t len)
 {
@@ -251,8 +263,9 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         // the new value now; a GS reverb or chorus macro resets its block's
         // other parameters, so after one the whole set goes again
         if (set) emit(MIDI_SRC_USB, kind, (!is_mt(kind) && (par == 4 || par == 10)) ? -1 : par);
-        // back to original: nothing here; the web flasher sends the original
-        // value itself while it tries things out
+        // back to original: the web flasher sends the original value itself
+        // while it tries things out, but for the GS2K's reverb it has none
+        else if (par >= 4 && par <= 9) gs2k_hall(kind);
     } else if (s[4] == 0x09 && len == 7) {
         uint8_t r[9 + 2 * (SYNTHDEF_GS_N + 1 + SYNTHDEF_LED_N)];
         int n = synthdef_count(kind), k = 0;
@@ -264,6 +277,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
     } else if (s[4] == 0x0A && len == 7) {
         for (int i = 0, n = synthdef_count(kind); i < n; i++) v[slot(kind, i)] = SYNTHDEF_UNSET;
         if (kind == running) led_req = 1;
+        gs2k_hall(kind);
         if (kind == running && has_stage(kind)) synthdef_stage_push(kind);   // the output stage off now (original)
         if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter on now (original)
     } else if (s[4] == 0x0B && len == 6) {

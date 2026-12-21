@@ -890,10 +890,9 @@ const SC55_PARAMS = [...GS_PARAMS,
     hint: 'The frequency response of the original\'s DAC and analog output. Gentle droop: −1 dB at 8 kHz, −2 dB at 12 kHz. Subtle. Analog output and USB audio alike.' },
 ];
 const GS2K_REVERB = {
-  4: { start: -1, defText: 'Hall, MU2000' },   // in the list as -1, not selectable: none of the GS types
-  5: { start: 0, defText: '0' },
-  6: { start: 7, defText: '8' },
-  8: { start: 64, defText: '64' },
+  4: { start: -1, defText: 'Hall' },   // in the list as -1: none of the GS types, picking it is "original"
+  5: { start: 0 },
+  6: { start: 8, top: 8 },             // the slider goes to 8, which only "original" gives
 };
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [
@@ -901,11 +900,11 @@ const SYNTHS = [
   { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#00ff7b')] },
   { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#00ff00')] },
   { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#ff00ca')] },
-  // the GS2K's reverb resets to an MU2000 state that no GS reverb type gives
+  // the GS2K's reverb resets to a hall of its own that no GS reverb type gives
   // (synth_ctl.c rv_preset(8), gs2k_meg_tables.h meg_pre: hall family,
   // character 0, pre-LPF 8, one past the GS range, time 64): shown as its values
   { kind: 4, id: 'gs2k',    label: 'GS2K',       params: [...GS_PARAMS.filter(p => p.gs2k !== false)
-      .map(p => GS2K_REVERB[p.i] ? { ...p, ...GS2K_REVERB[p.i], noLive: true } : p), ...LED_PARAMS(20, 0, '#ffce00')] },
+      .map(p => GS2K_REVERB[p.i] ? { ...p, ...GS2K_REVERB[p.i] } : p), ...LED_PARAMS(20, 0, '#ffce00')] },
   // the switches' start values: nothing sent, no restart; used the next time the persona starts
   { kind: 5, id: 'BB_BTS',  label: 'BeepBlaster', startOnly: true,
     params: [{ h: 'Start' },
@@ -958,8 +957,8 @@ async function synthSend(msg) {
 // chorus parameter takes its block: the macro (the user's or the reset
 // one), then the user's other values. vals: the synth's values after the
 // change; only: a parameter index, or -1 for all. The GS2K's reverb resets
-// to an MU2000 state no GS message gives: not sent, it comes back with the
-// next reset or start.
+// to a hall no GS message gives: not sent, the board sets it itself
+// (synthdef.c gs2k_hall).
 function dt1(model, a, data) {
   const sum = a.concat(data).reduce((x, y) => x + y, 0);
   return [0xF0, 0x41, 0x10, model, 0x12, ...a, ...data, (128 - (sum & 127)) & 127, 0xF7];
@@ -982,7 +981,7 @@ function synthOriginalMsgs(s, vals, only) {
     if (gs2k && [0, 2, 3].includes(i)) continue;
     if (b < 0) { if (only < 0 || only === i) pick[i] = pv(i) ?? def(i); }
     else if (only < 0 || b === ob) {
-      if (gs2k && b === 4 && pv(4) === null) { if (pv(i) !== null) pick[i] = pv(i); continue; }   // MU2000 reverb: not reachable
+      if (gs2k && b === 4 && pv(4) === null) continue;   // the board does it
       pick[i] = i === b ? (pv(i) ?? def(i)) : pv(i);
     }
   }
@@ -1024,37 +1023,37 @@ function renderSynth() {
       ctl = document.createElement('input'); ctl.type = 'color';
     } else if (p.options) {
       ctl = document.createElement('select');
-      if (p.start < 0) { const o = new Option(dec(tr(p.defText)), p.start); o.disabled = true; ctl.append(o); }
+      if (p.start < 0) ctl.append(new Option(dec(tr(p.defText)), p.start));
       p.options.forEach((o, k) => {
         if (p.banks && !bankThere(k) && !(set && cur.value === k)) return;
         ctl.append(new Option(p.banks ? bankLabel(k) : tr(o), k));
       });
     } else {
-      ctl = document.createElement('input'); ctl.type = 'range'; ctl.min = p.min; ctl.max = p.max; ctl.step = 1;
+      ctl = document.createElement('input'); ctl.type = 'range'; ctl.min = p.min; ctl.max = p.top ?? p.max; ctl.step = 1;
     }
     ctl.value = p.color ? (set ? hex7(...[0, 1, 2].map(k => synthVals[p.i + k].value)) : p.color) : set ? cur.value : p.start;
     ctl.disabled = !synthVals;
-    // The value next to a slider (a select shows its own, except the MU2000's
-    // reverb, which is none of its options), and the button that sets it back;
-    // with nothing set it only says so.
+    // The value next to a slider (a select shows its own), and the button that
+    // sets it back; with nothing set it only says so.
     const val = document.createElement('span');
     const text = v => p.options || p.color ? '' : (p.fmt ? dec(tr(p.fmt(+v))) : String(v));
     const defv = p.color ? '' : p.defText ? dec(tr(p.defText)) : p.options ? tr(p.options[p.start]) : text(p.start);
     const rst = document.createElement('button');
     const show = on => {
       val.className = on ? 'val set' : 'val';
-      val.textContent = on ? text(ctl.value) : (p.options && (!p.noLive || p.start < 0) ? '' : defv);
+      val.textContent = on ? text(ctl.value) : (p.options ? '' : defv);
       rst.disabled = !on;
       rst.textContent = on ? (p.color ? tr('Default') : tr('Default ({v})', { v: defv })) : p.board ? tr('Default') : tr('Original');
       rst.title = on && !p.color ? tr('Back to the original value, {v}, live', { v: defv }) : '';
     };
     show(set);
     // Set to the original value by hand: original again, as with the button.
-    // Not where "original" is no setting of this control: the GS2K's MU2000
-    // reverb, and an effect's parameters while its type is the user's.
+    // Not for an effect's parameters while its type is the user's, except a
+    // value only "original" gives.
     const atOriginal = () => {
       if (p.color) return ctl.value === p.color;
-      if (p.noLive || +ctl.value !== p.start) return false;
+      if (+ctl.value !== p.start) return false;
+      if (p.top) return true;
       if (!['sc55mk1', 'sc55mk2', 'gs2k'].includes(synthTab.id)) return true;
       const type = p.i > 4 && p.i <= 9 ? 4 : p.i > 10 && p.i <= 17 ? 10 : -1;
       return type < 0 || !synthVals[type]?.set;
@@ -1073,8 +1072,7 @@ function renderSynth() {
       try {
         for (let k = 0; k < (p.color ? 3 : 1); k++) await synthSend(SYNTH_SYX(synthTab.kind, p.i + k, 0, 0));
         await sendOriginals(synthTab, synthVals, p.i);
-        setStatus('synth-status', p.noLive && synthIsRunning(synthTab)
-          ? tr('The GS2K reverb is back to its MU2000 state with the next reset or start.') : '');
+        setStatus('synth-status', '');
       } catch (e) { setStatus('synth-status', tr('MIDI access failed: {e}', { e: errText(e) }), 'err'); }
     };
     // One colour on its way at a time, and always the newest after it: three

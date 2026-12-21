@@ -809,7 +809,7 @@ static void fx_gs(uint32_t a, uint8_t v)                  // GS system parameter
     if (!meg) return;
     v &= 127;
     switch (a & 0xff) {
-    case 0x30: rv_preset(v & 7); rv_load(); fx_mix(); break;
+    case 0x30: rv_preset(v == 8 ? 8 : v & 7); rv_load(); fx_mix(); break;   // 8, no GS type: the reset's own hall (synthdef.c)
     case 0x31: if (rv.F == 3) { rv.F = meg_fam[8]; if (rv.l == 8) rv.l = 0; } rv.c = v & 7; rv_load(); break;
     case 0x32: rv.l = v & 7; rv_lpf(); break;
     case 0x33: rv.level = v; fx_mix(); break;

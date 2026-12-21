@@ -184,6 +184,26 @@ int main(void)
         synthdef_stage_set(0);
     }
 
+    // the GS2K's reverb back to original: the hall of the reset (type 8), then
+    // the user's other values; not while the type is the user's
+    {
+        memset(store, SYNTHDEF_UNSET, sizeof store);
+        synthdef_init(store); synthdef_running(PSEL_KIND_GS2K);
+        synthdef_set(PSEL_KIND_GS2K, 4, 1); synthdef_set(PSEL_KIND_GS2K, 8, 90);
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_GS2K, 7, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+        CHECK(units == 0, "GS2K hall: not with a type of the user's");
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_GS2K, 4, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+        CHECK(units == 2, "GS2K hall: type 8, then the time (%d)", units);
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_GS2K, 18, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+        CHECK(units == 0, "GS2K hall: not for the sends");
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_GS2K, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+        CHECK(units == 1, "GS2K hall: 0A, type 8 alone (%d)", units);
+        synthdef_running(PSEL_KIND_MK2);
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, PSEL_KIND_MK2, 4, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c); }
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, PSEL_KIND_GS2K, 0xF7 }; synthdef_cmd(c, sizeof c); }
+        CHECK(units == 0, "GS2K hall: not for another persona");
+    }
+
     // the LED: the last six parameters of every kind, each its own bytes, no MIDI
     {
         static const int kinds[7] = { 0, 1, 2, 3, 4, 5, 7 };

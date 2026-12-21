@@ -4,6 +4,22 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-21 — GS2K: the original reverb is "Hall", in the list and back at once
+
+- Commit: `GS2K reverb: the original is "Hall", can be picked in the list and comes back at once`
+- Files: `docs/app.js`, `docs/i18n.js`, `README.md`, `fw/rp2040/core/synthdef.c`,
+  `fw/rp2040/core/synth_ctl.c`, `sim/rp2040/unit_synthdef.c`.
+- Web Llamero: the default was a locked entry, "Hall, MU2000", so the list led
+  away from it but not back. Now it is "Hall" and can be picked; that is the
+  same as *Default*. The pre-LPF slider had the same fault: its default is 8,
+  the slider ended at 7. Now it goes to 8.
+- Firmware: a reverb parameter back to original (SysEx 08) or all of them (0A)
+  sets the hall of the reset at once. Before, it came back with the next reset
+  or start. No GS message gives that hall, so the board asks its own synth for it
+  with reverb macro 8 (GS has 0 to 7; 8 was read as 0 before).
+- With an older firmware the page still works, but the sound follows only with
+  the next reset or start.
+
 ## 2026-12-21 — Firmware: no printf, no serial output
 
 - Commit: `Firmware: printf and the serial output are out, 5.5 KB of the slot free again`

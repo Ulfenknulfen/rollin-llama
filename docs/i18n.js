@@ -208,8 +208,6 @@ export const DE = {
   'Back to the original value, {v}, live': 'Sofort zurück zum Originalwert {v}',
   '{name}: applies the next time it starts (power-up, or switched to from another persona).':
     '{name}: gilt ab dem nächsten Start (beim Einschalten oder beim Wechsel von einer anderen Persona).',
-  'The GS2K reverb is back to its MU2000 state with the next reset or start.':
-    'Der GS2K-Reverb ist erst nach dem nächsten Reset oder Start wieder im MU2000-Zustand.',
   '{name}: every parameter original. Save keeps it.':
     '{name}: alle Parameter wieder original. „Speichern“ macht das dauerhaft.',
   'Exported the values the board holds now (including unsaved changes).':
