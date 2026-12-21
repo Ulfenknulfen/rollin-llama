@@ -83,11 +83,15 @@ into clk_sys). The tap bit leaves every hash and golden unchanged.
 
 Firmware (`core/volume.c an_*`): one on/off per synth FAMILY — SysEx
 `F0 7D 52 4C 05 <mm> F7` with bit 0 = MT-32/CM-32L on, bit 1 = SC-55
-mk1/mk2 on, bit 2 = capture tap after the stage (live only, for
-measurement); `06`
+mk1/mk2 on, bit 2 = capture tap after the stage even with it off (live only,
+for measurement); `06`
 queries (reply `... 06 <mm> F7`). The card's register gets the RUNNING
-persona's family bit (+ the tap bit), pushed after `bulk_done()` at persona
-boot like the volume and on every change. Bits 0-1 persist as settings
+persona's family bit; with the stage on the tap bit is set too, so the
+capture stream and USB audio carry the filtered signal like the DAC, and off
+they stay bit-exact. Bit 7 of the fmt byte in the 0xA8 info packet tells a
+capture which of the two it gets, and `rl_capture.py` never reports the
+filtered one as bit-exact. The register is pushed after `bulk_done()` at
+persona boot like the volume and on every change. Bits 0-1 persist as settings
 flags bit 3/4 (`RL_SET_ANALOG_MT/_SC`) through the volume's idle auto-save.
 The web flasher has a "Vintage output stage" card with the two checkboxes
 (live, MIDI mode); its Settings card carries the flags through unchanged.

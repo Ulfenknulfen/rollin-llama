@@ -75,18 +75,24 @@ static void capture_sink(const uint8_t *pkt, unsigned len)
 
 // Host-side context the FPGA packets lack: which persona is streaming and
 // at what frame rate (the mk2 runs 33,103.45 Hz natively, gs2k 48 kHz, the
-// others 32 kHz). An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
+// others 32 kHz), and whether the frames are tapped after the vintage output
+// stage. An 0xA8 info packet — [A8][seq][telem fmt][rate*100 LE32][CRC16],
 // 9 bytes, same CRC as the FPGA packets — goes out once a second so a
-// capture joined at any point learns its rate within a second.
+// capture joined at any point learns its rate within a second. Bit 7 of the
+// fmt byte = after the stage (the fmts themselves are below 0x80); a change
+// of it goes out at once.
+#define CAP_INFO_POST 0x80u
 static void capture_info(void)
 {
-    static uint32_t last_ms; static uint8_t seq;
+    static uint32_t last_ms; static uint8_t seq, last_post;
     if (!usb_up || running < 0) return;
-    if ((uint32_t)(hal_millis() - last_ms) < 1000) return;
+    uint8_t post = an_post() ? CAP_INFO_POST : 0;
+    if (post == last_post && (uint32_t)(hal_millis() - last_ms) < 1000) return;
     last_ms = hal_millis();
+    last_post = post;
     uint8_t fmt = rl_manifest_persona(running)->telem_fmt;
     uint32_t r100 = (fmt == 0x52 || fmt == 0x54) ? 3310345u : (fmt == 0x60 || fmt == 0x61) ? 4800000u : 3200000u;
-    uint8_t pk[9] = { 0xA8, seq++, fmt, (uint8_t)r100, (uint8_t)(r100 >> 8),
+    uint8_t pk[9] = { 0xA8, seq++, (uint8_t)(fmt | post), (uint8_t)r100, (uint8_t)(r100 >> 8),
                       (uint8_t)(r100 >> 16), (uint8_t)(r100 >> 24), 0, 0 };
     uint16_t c = 0xFFFF;
     for (int i = 0; i < 7; i++) c = link_crc16(c, pk[i]);

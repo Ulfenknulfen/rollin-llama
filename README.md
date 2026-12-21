@@ -281,8 +281,10 @@ the same check for the board and for the file before it is written.
 
 Yes, as a 48 kHz stereo input to the computer, whichever persona is
 playing. It is off by default; turn it on in the flasher's Settings section.  
-There's also support for a separate bit-exact capture stream interface. This is
-primarily meant as a debugging tool, and is not a sound device.
+There's also support for a separate capture stream interface. This is primarily
+meant as a debugging tool, and is not a sound device. It is bit-exact as long
+as the vintage output stage is off; with the stage on it carries the filtered
+signal.
 
 **How is this different from a software emulator?**
 
@@ -361,7 +363,8 @@ DAC, so by default it is flat, quieter and cleaner than the real thing.
 If you want the original's tone, switch on the vintage output stage in the
 web flasher. It is a digital filter in the FPGA, placed just before the
 DAC, that applies the frequency response of the original unit's output
-circuit, taken from the component values in Roland's service manuals.
+circuit, taken from the component values in Roland's service manuals. USB
+audio gets the same filtered signal.
 There is one switch per synth family. For the MT-32 and CM-32L it adds
 the lift around 12 kHz that their output filter gave every sound, followed
 by a steep roll-off above that; the difference is easy to hear. For the

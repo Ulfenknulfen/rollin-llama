@@ -39,6 +39,7 @@ int  vol_dirty(void) { return dirty; }
 
 static uint8_t an_mode;        // bit 0 MT-32 family on, bit 1 SC-55 family on, bit 2 tap post
 static uint8_t an_fam_sc;      // running persona's family: 1 = SC-55, 0 = MT-32/CM-32L
+static uint8_t an_stage;       // the running persona has an output stage (gs2k has none and ignores the register)
 
 void an_init(uint8_t mode) { an_mode = mode & 7; }
 
@@ -55,13 +56,22 @@ uint8_t an_get(void) { return an_mode; }
 void an_persona(const char *name)
 {
     an_fam_sc = (name[0] == 's' && name[1] == 'c') ? 1 : 0;   // sc55mk1 / sc55mk2
+    an_stage = an_fam_sc || name[0] == 'm' || name[0] == 'c';      // mt32 / cm32l
 }
 
 void an_push(void)
 {
-    uint16_t hw = ((an_mode >> an_fam_sc) & 1) | ((an_mode & RL_AN_TAP) ? 2 : 0);
-    bulk_write_halfword(RL_AN_HW, hw);
+    // With the stage on, the capture stream and USB audio tap after it too, so
+    // they carry what the DAC plays; off, they stay on the bit-exact frames.
+    int on = (an_mode >> an_fam_sc) & 1;
+    bulk_write_halfword(RL_AN_HW, (uint16_t)(on | ((on || (an_mode & RL_AN_TAP)) ? 2 : 0)));
 }
+
+int an_post(void)
+{
+    return an_stage && (((an_mode >> an_fam_sc) & 1) || (an_mode & RL_AN_TAP));
+}
+
 void vol_saved(void) { dirty = 0; }
 
 int vol_save_due(uint32_t now_ms, uint32_t last_midi_ms, int audio_streaming)

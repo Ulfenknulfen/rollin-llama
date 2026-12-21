@@ -198,6 +198,10 @@ int main(void)
         psel_sysex_filter(m1, sizeof m1);
         eq("syx-an-mask", an_get(), 1);
         eq("syx-an-push-hw-other-family", bulk_last_hw, 0);        // MT-32 bit, SC-55 running
+        an_persona("mt32"); an_push();
+        eq("syx-an-push-hw-tap-follows", bulk_last_hw, 3);         // stage on: the tap behind it too
+        an_persona("sc55mk2"); an_push();
+        eq("syx-an-push-hw-off-bit-exact", bulk_last_hw, 0);
         uint8_t mbad[] = { 0xF0, 0x7D, 'R', 'L', 0x05, 0xF7 };
         wb = bulk_writes;
         eq("syx-an-short-consumed", psel_sysex_filter(mbad, sizeof mbad), 1);
