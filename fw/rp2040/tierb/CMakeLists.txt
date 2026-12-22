@@ -67,6 +67,12 @@ pico_enable_stdio_uart(rl_tierb 0)
 pico_enable_stdio_usb(rl_tierb 0)
 pico_set_printf_implementation(rl_tierb none)
 target_compile_definitions(rl_tierb PRIVATE PICO_PANIC_FUNCTION=)
+# The card's flash is 32 MB; the SDK's flash_range_erase/program reach its lower
+# 16 MB (3-byte addresses, the EAR at 0) and hard_assert offset + length against
+# PICO_FLASH_SIZE_BYTES, 2 MB for board 'pico': a write past 2 MB (the FB-01's
+# battery at 0xF40000) hung the board inside flash_safe_execute, core 1 parked.
+# Compile-time only: the linker's flash region (128 KB slot) is not affected.
+target_compile_definitions(rl_tierb PRIVATE PICO_FLASH_SIZE_BYTES=0x1000000)
 add_custom_command(TARGET rl_tierb POST_BUILD
     COMMAND sh -c "if '${CMAKE_NM}' '$<TARGET_FILE:rl_tierb>' | grep -qE ' (stdio_printf|stdio_puts|stdio_putchar|printf_none_assert)$'; then echo 'printf or stdio in the firmware: see CMakeLists.txt' >&2; exit 1; fi" VERBATIM
     COMMENT "Checking that no printf is left")
