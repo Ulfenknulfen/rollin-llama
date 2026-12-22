@@ -19,7 +19,18 @@ static unsigned got_n;
 static int      collecting, running, dirty;
 static uint32_t syx_ms, midi_ms;
 
+static void svc_default(void) { link_rx_service(); hal_midi_pump(); }
+static void (*svc)(void) = svc_default;
+void fb01_bat_set_service(void (*fn)(void)) { svc = fn ? fn : svc_default; }
+
 void fb01_bat_init(void) { collecting = running = dirty = 0; got_n = 0; }
+
+// run the service for ms milliseconds: drains what piled up behind a flash write
+static void serve(uint32_t ms)
+{
+    uint32_t t0 = hal_millis();
+    do svc(); while ((uint32_t)(hal_millis() - t0) < ms);
+}
 
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
@@ -79,10 +90,8 @@ static int read_out(void)
         memset(got, 0, sizeof got); got_n = 0; collecting = 1;
         bulk_write_halfword(FB01_BAT_DUMP_HW, 0);
         uint32_t t0 = hal_millis();
-        while (got_n < PAGES && (uint32_t)(hal_millis() - t0) < WAIT_MS) {
-            link_rx_service();
-            hal_midi_pump();
-        }
+        while (got_n < PAGES && (uint32_t)(hal_millis() - t0) < WAIT_MS)
+            svc();
         collecting = 0;
         if (got_n == PAGES) return 0;
     }
@@ -97,7 +106,9 @@ int fb01_bat_save(int force)
     int had = stored(&crc_old);
     for (uint32_t o = 0; o < FB01_BAT_BYTES; o += sizeof sec) {   // only the sectors that differ
         hal_flash_read(RL_FLASH_FB01_BAT_OFF + o, sec, sizeof sec);
-        if (memcmp(sec, img + o, sizeof sec) && hal_flash_write_sector(RL_FLASH_FB01_BAT_OFF + o, img + o)) return -2;
+        if (!memcmp(sec, img + o, sizeof sec)) continue;
+        if (hal_flash_write_sector(RL_FLASH_FB01_BAT_OFF + o, img + o)) return -2;
+        serve(5);                       // the link and its telemetry between the sectors
     }
     uint32_t crc = rl_crc32(0, img, FB01_BAT_BYTES);
     if (!had || crc != crc_old) {
@@ -105,6 +116,7 @@ int fb01_bat_save(int force)
         const uint32_t h[4] = { MAGIC, 1, FB01_BAT_BYTES, crc };
         memcpy(sec, h, sizeof h);
         if (hal_flash_write_sector(HDR_OFF, sec)) return -2;
+        serve(5);
     }
     dirty = 0;
     return 0;

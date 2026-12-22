@@ -29,6 +29,11 @@
 #define FB01_BAT_IDLE_MS  10000u
 
 void fb01_bat_init(void);
+// What a save runs while it waits and between its flash sectors: the link
+// (with the telemetry the status failsafe watches, which goes red after
+// 500 ms without a frame) and the MIDI inputs. Default: link_rx_service and
+// hal_midi_pump alone.
+void fb01_bat_set_service(void (*fn)(void));
 // 1: a stored RAM; *im is the image to push (flash_off, bytes, hw_addr)
 int  fb01_bat_image(rl_image_t *im);
 // the merge's tap: SysEx while the FB01 runs makes the RAM worth saving;

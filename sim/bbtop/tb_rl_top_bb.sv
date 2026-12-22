@@ -137,6 +137,7 @@ module tb_rl_top_bb #(
     // OPL3: the chip makes one frame per DAC frame, a frame ahead: once the
     // DAC has popped its first frame it must never find the FIFO empty, and
     // the chip must finish each frame well inside the 512 audio clocks.
+    int zw = 0; always @(posedge dut.clk_sys) if (dut.u_fb01.wr && !dut.u_fb01.mreq_n && dut.u_fb01.a[15]) zw++;
     int underruns = 0, opl_cyc = 0, opl_cyc_max = 0; bit popped = 0;
     always @(posedge dut.clk_mclk) begin
         if (dut.frame_tick && (dut.opl_mode || dut.fb_mode)) begin
@@ -283,6 +284,7 @@ module tb_rl_top_bb #(
             $display("FB01: %0d display packets, DAC underruns after the first pop: %0d", disp_pk, underruns);
             if (underruns != 0) begin $display("FAIL: the DAC found the FIFO empty"); errors++; end
             // the battery: the RAM out, as fb01_bat.c asks for it
+            $display("[%0t] before the dump: Z80 RAM writes so far %0d", $time, zw);
             push_hw(24'h706000, 16'h0000);
             wait (dut.u_dump.busy); wait (!dut.u_dump.busy); #20_000.0;
             fb_bad = 0;
@@ -291,6 +293,22 @@ module tb_rl_top_bb #(
             if (dmp_ok != 256 || dmp_bad != 0) begin $display("FAIL: RAM dump packets"); errors++; end
             for (int k = 0; k < 1024; k++) if (dmp_mem[16'h3000 + k] !== (k[0] ? 8'((k / 2) * 13 + 5) : 8'((k / 2) * 7 + 1))) begin errors++; $display("FAIL: dump byte %0d", 16'h3000 + k); break; end
             if (fb_bad > 64) begin $display("FAIL: the dump is not the RAM"); errors++; end
+            begin   // after the dump: the card goes on (audio, telemetry, MIDI, the Z80)
+                int n0, c0, ok2, z0; logic [7:0] w0;
+                n0 = nout; nfr = nout + 2000; z0 = zw; c0 = underruns; w0 = dut.u_fb01.ram[3];
+                uart_send(8'h90); #(325_000.0 - 10 * UBIT_NS); uart_send(8'd64); #(325_000.0 - 10 * UBIT_NS); uart_send(8'd90);
+                #20_000_000;
+                $display("after the dump: %0d frames in 20 ms, underruns %0d -> %0d, RAM[3] %02x -> %02x, Z80 RAM writes %0d", nout - n0, c0, underruns, w0, dut.u_fb01.ram[3], zw - z0);
+                if (nout - n0 < 200) begin $display("FAIL: audio stopped after the dump"); errors++; end
+                if (underruns != c0) begin $display("FAIL: DAC underruns during/after the dump"); errors++; end
+                if (zw == z0) begin $display("FAIL: the Z80 writes no RAM"); errors++; end
+                ok2 = 0; for (tries = 0; tries < 8; tries++) begin recv_frame(fr, fok); if (fok) begin ok2 = 1; break; end end
+                if (!ok2) begin $display("FAIL: no telemetry after the dump"); errors++; end
+                else begin
+                    $display("telemetry after: midi=%0d drops=%0d", {fr[20], fr[19]}, fr[5]);
+                    if ({fr[20], fr[19]} != 16'(phrase.size() + 3)) begin $display("FAIL: MIDI after the dump not taken"); errors++; end
+                end
+            end
         end
         if (have_expect && h != expect_h) begin $display("FAIL: hash %016x, recorded %016x", h, expect_h); errors++; end
         if (errors == 0) $display("*** BB-CARDTOP-PASS ***");

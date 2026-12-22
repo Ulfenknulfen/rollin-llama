@@ -14,7 +14,14 @@ static uint32_t now;
 uint32_t hal_millis(void) { return now; }
 void hal_midi_pump(void) {}
 void hal_flash_read(uint32_t off, uint8_t *b, uint32_t n) { memcpy(b, F(off), n); }
-int hal_flash_write_sector(uint32_t off, const uint8_t *b) { memcpy(F(off), b, 4096); erases++; return 0; }
+static int served, back_to_back;          // the save's service, and erases with none between
+int hal_flash_write_sector(uint32_t off, const uint8_t *b)
+{
+    memcpy(F(off), b, 4096); erases++; now += 50;   // an erase: ~50 ms with core 1 parked
+    if (!served) back_to_back++;
+    served = 0;
+    return 0;
+}
 uint32_t rl_crc32(uint32_t c, const uint8_t *p, uint32_t n)
 {
     c = ~c;
@@ -37,6 +44,9 @@ void link_rx_service(void)
         fb01_bat_packet(p, sizeof p);
     }
 }
+
+static int telem_runs;
+static void my_service(void) { telem_runs++; served = 1; link_rx_service(); }
 
 int main(void)
 {
@@ -74,6 +84,15 @@ int main(void)
     F(RL_FLASH_FB01_BAT_OFF)[5] ^= 1; CHECK(fb01_bat_image(&im), "repaired: there again");
     // forced save without SysEx (the host's "save now")
     erases = 0; ram[200] ^= 1; CHECK(fb01_bat_save(1) == 0 && erases == 2, "save now: written without SysEx");
+    // the service: the main loop's link drain (telemetry for the status failsafe) runs while it waits and after every sector
+    fb01_bat_set_service(my_service);
+    erases = 0; telem_runs = 0; back_to_back = 0; served = 1;
+    for (int i = 0; i < 16384; i += 4096) ram[i] ^= 1;
+    uint32_t t0 = now;
+    CHECK(fb01_bat_save(1) == 0 && erases == 5, "five sectors (%d)", erases);
+    CHECK(telem_runs > 5 && back_to_back == 0 && served, "the service between all sectors and after the last (%d runs, %d back to back)", telem_runs, back_to_back);
+    CHECK(now - t0 < 500, "a whole save well under the failsafe's 500 ms per gap (%u ms total)", now - t0);
+    fb01_bat_set_service(0);
     // out with the battery
     CHECK(fb01_bat_clear() == 0 && !fb01_bat_image(&im) && !fb01_bat_stored(), "taken out");
     erases = 0; CHECK(fb01_bat_clear() == 0 && erases == 0, "out twice: no write");

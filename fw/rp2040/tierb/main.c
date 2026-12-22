@@ -272,6 +272,21 @@ static void bat_run(void)
     uint8_t m[] = { 0xF0, 0x7D, 'R', 'L', 0x13, (uint8_t)op, (uint8_t)r, (uint8_t)fb01_bat_stored(), 0xF7 };
     hal_midi_reply(m, sizeof m);
 }
+// the link: audio to USB inside the feed, telemetry to the status failsafe
+static void link_drain(void)
+{
+    int c;
+    link_rx_service();
+    while ((c = link_rx_get()) >= 0)
+        if (telemetry_feed(&telem, (uint8_t)c)) {
+            telem_last = telem;
+            telem_frames++;
+            status_telemetry_frame(&telem);
+        }
+}
+// what an FB-01 battery save runs while it waits: without the telemetry the
+// failsafe went red and muted the DAC after a save (> 500 ms without a frame)
+static void bat_service(void) { link_drain(); hal_midi_pump(); }
 static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
 
 static void opl3_switch(int b)
@@ -384,6 +399,7 @@ int main(void)
     link_rx_set_sink(capture_sink);
     link_rx_set_ram_sink(fb01_bat_packet);
     fb01_bat_init();
+    fb01_bat_set_service(bat_service);
     persona_set_extra_image(bat_image);
 
     void hal_bulk_init(void);
@@ -478,19 +494,12 @@ int main(void)
             if (psel_bank()) opl3_dmx_tick(); else opl3_ctl_tick();
         }
         uint64_t t2 = hal_time_us();
-        int c;
 
         if (have_card) {
             // link service: drain the DMA ring through the demux every pass
             // (audio packets go to USB from inside the feed), then
             // telemetry supervision (nonblocking) + persona switching
-            link_rx_service();
-            while ((c = link_rx_get()) >= 0)
-                if (telemetry_feed(&telem, (uint8_t)c)) {
-                    telem_last = telem;
-                    telem_frames++;
-                    status_telemetry_frame(&telem);
-                }
+            link_drain();
             uint64_t t3 = hal_time_us();
             status_poll();
             capture_info();
