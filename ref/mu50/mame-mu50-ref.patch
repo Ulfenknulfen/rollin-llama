@@ -211,7 +211,7 @@ index 8dd8bdab..4f8b5c1e 100644
  	}
  }
 diff --git a/src/mame/yamaha/ymmu50.cpp b/src/mame/yamaha/ymmu50.cpp
-index 2646d49f..9e1ebb4b 100644
+index 2646d49f..63e239be 100644
 --- a/src/mame/yamaha/ymmu50.cpp
 +++ b/src/mame/yamaha/ymmu50.cpp
 @@ -31,6 +31,7 @@
@@ -222,7 +222,7 @@ index 2646d49f..9e1ebb4b 100644
  namespace {
  
  static INPUT_PORTS_START( mu50 )
-@@ -117,12 +118,55 @@ private:
+@@ -117,12 +118,57 @@ private:
  	void mu50_map(address_map &map) ATTR_COLD;
  
  	virtual void machine_start() override ATTR_COLD;
@@ -249,6 +249,8 @@ index 2646d49f..9e1ebb4b 100644
 +		static FILE *wf = fopen(getenv("RL_SWPLOG"), "wb");
 +		m_mu50cpu->space(AS_PROGRAM).install_write_tap(0x400000, 0x4007ff, "rlswp", [this](offs_t a, u16 &d, u16 m) {
 +			m_swp00->rl_sync(); u32 n = swp00_device::rl_count();
++			static FILE *cf = getenv("RL_SWPCYC") ? fopen(getenv("RL_SWPCYC"), "wb") : nullptr;
++			if (cf) { u64 c = m_mu50cpu->total_cycles(); u32 r[4] = { u32(c), u32(c >> 32), n, a }; fwrite(r, 4, 4, cf); }
 +			if (m & 0xff00) { u8 r[7] = { u8(n), u8(n >> 8), u8(n >> 16), u8(n >> 24), u8(a & 0x7fe), u8((a & 0x7fe) >> 8), u8(d >> 8) }; fwrite(r, 1, 7, wf); }
 +			if (m & 0x00ff) { u32 a1 = (a & 0x7fe) | 1; u8 r[7] = { u8(n), u8(n >> 8), u8(n >> 16), u8(n >> 24), u8(a1), u8(a1 >> 8), u8(d) }; fwrite(r, 1, 7, wf); } });
 +	}

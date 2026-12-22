@@ -24,10 +24,19 @@ the write (the A/D then times out at `now`, not at its event); an SCI clock
 event runs internal_update() itself; a receive line write lands at a
 time-slice boundary before the next access.
 
-## Next: speed and the board
+- hdl/mu50/mu50_core.sv: CPU + peripherals + board + SWP00 + RAMs, the
+  sample ticks from the CPU's cycle count (MAME's stream rule). tb_mu50:
+  8 s of a MAME run (boot, then 2400 random notes from 6 s) with the same
+  MIDI on the receive line: every one of 353,533 stereo samples equal, the
+  CPU trace equal through the MIDI part; 1099 clocks per sample with a
+  2-clock ROM (budget at 64.512 MHz: 1463).
 
-- the sync after each access costs ~10 clocks even with nothing due (17
-  clocks per instruction now, ~6 without): skip it when no event is <= now.
+The receive line: MAME's time slice ends at the line write's time T; the CPU
+stops after the first access at or past T; events before T run, then the
+write, then the next slice's internal_update(T), then the rest of that
+access's events.
+
+## Next: the card
 
 ## Then
 

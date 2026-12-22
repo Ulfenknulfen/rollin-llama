@@ -46,6 +46,9 @@ SCI0 and SCI1, ports 4/6/9/A/B/C, A/D, bus and interrupt controller; no DMA.
 - `RL_RXLOG=file`: every write of a serial receive line (do_rx_w):
   now_as_cycles, total_cycles, id | state << 8 (20 bytes). The bench replays
   these as time-slice boundaries (sim/mu50 tb_h8io, last argument).
+- `RL_SWPCYC=file`: every SWP00 write with the CPU's total_cycles and the
+  stream's sample count (u64 cycles, u32 count, u32 address): the count is
+  floor(cycles * 1e11 / 22675736961451) + 1 for every write of a run.
 - `RL_LCDDET=1`: the HD44780's busy flag counted in CPU cycles
   (ceil(n * 10 MHz / 270 kHz) for n LCD clocks) instead of by a MAME timer,
   so status reads are deterministic; hdl/mu50/mu50_board.sv does the same.

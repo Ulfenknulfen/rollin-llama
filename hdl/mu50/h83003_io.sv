@@ -11,11 +11,12 @@
 // registers (written, never read by the MU50) and the two serial ports
 // (h8_sci, asynchronous mode with the internal clock, vectors 52-55 / 56-59).
 //
-// A receive line changes at a time of its own (MAME: a timer between two CPU
-// accesses). `bnd_*` brings such a moment in before the next access: the line
-// write (do_rx_w) at time bnd_t, then internal_update(bnd_t), as MAME's
-// scheduler does at the start of each time slice. On the card the receive
-// line is driven from inside the FPGA with bnd_t = now.
+// A receive line changes at a time of its own (MAME: a timer that ends the
+// CPU's time slice at bnd_t). The CPU stops after the first access at or past
+// bnd_t; then come the events before bnd_t, the line write (do_rx_w), and the
+// next slice's internal_update(bnd_t). `bnd_*` is taken that way after the
+// access, before its own event sync. On the card the receive line is driven
+// from inside the FPGA the same way.
 //
 // Time is the CPU's state count (h8h_core vcyc). MAME's rules, kept here:
 //   - a register access happens at the time `now` of the bus cycle; the timer
@@ -181,7 +182,7 @@ module h83003_io (
     // E = run the events up to `now`
     localparam [4:0] S_IDLE = 0, S_ACC = 1, S_U0 = 2, S_U1 = 3, S_UMOD = 4, S_U2 = 5, S_R = 6, S_E0 = 7, S_E1 = 8,
                      S_DONE = 9, S_TSTR = 10, S_T1 = 11, S_POST = 12, S_T2 = 13, S_EA = 14,
-                     S_ES = 15, S_CS = 16, S_CSD = 17, S_B0 = 18, S_B1 = 19;
+                     S_ES = 15, S_CS = 16, S_CSD = 17, S_B0 = 18, S_B1 = 19, S_B2 = 20;
     reg [4:0]  st, ret_u, ret_r, ret_e;
     reg [2:0]  ch, ev_dev;
     reg [63:0] u_time, r_time;
@@ -666,6 +667,12 @@ module h83003_io (
             end
             // ---------------------------------------------------- time-slice boundary
             S_B0: begin
+                // the events before the boundary (MAME's time slice ends at bnd_t; an event at bnd_t itself waits
+                // for the next slice), then the line write
+                e_lim <= bnd_t - 64'd1; e_now <= 1'b0; e_from_acc <= 1'b1; ret_e <= S_B2; st <= S_E0;
+            end
+            S_B2: begin
+                // the line write at bnd_t; after it the next slice starts with internal_update(bnd_t)
                 e_lim <= bnd_t; e_now <= 1'b1; e_from_acc <= 1'b1; ret_e <= S_B1;
                 if (bnd_rx) begin : rxw
                     reg u; reg go; u = bnd_u; go = 1'b0;

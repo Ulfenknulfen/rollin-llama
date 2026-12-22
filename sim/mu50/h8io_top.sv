@@ -1,9 +1,6 @@
 // h8io_top.sv (sim): h8h_core + h83003_io, the external bus out (ROM, RAM,
 // and the I/O h83003_io does not model yet), every access followed by the
 // event sync, as MAME does
-`ifndef BND_CMP
-`define BND_CMP (bnd_t < vcyc)
-`endif
 `default_nettype none
 module h8io_top (
     input  wire clk, rst,
@@ -38,7 +35,7 @@ module h8io_top (
         .key_o0(8'hff), .key_o1(8'hff), .key_o2(8'hff), .disp_addr(disp_addr), .disp_data, .disp_shift, .disp_on, .leds, .contrast);
     assign disp_q = disp_data;
     wire is_io = b_addr >= 24'hffff1c;
-    localparam [2:0] G_IDLE = 0, G_IO = 1, G_X = 2, G_SYNC = 3, G_ACK = 4, G_BND = 5;
+    localparam [2:0] G_IDLE = 0, G_IO = 1, G_X = 2, G_SYNC = 3, G_ACK = 4, G_BND = 5, G_BCHK = 6;
     reg [2:0] g;
     assign syncing = (g == G_SYNC);
     reg rd_v; reg [7:0] rd_a; reg [15:0] rd_d;
@@ -48,19 +45,20 @@ module h8io_top (
         if (rst) begin g <= G_IDLE; io_req <= 0; sync_req <= 0; x_req <= 0; bnd_req <= 0; end
         else case (g)
         G_IDLE: if (b_req && !b_ack && !bnd_take) begin
-            if (bnd_v && `BND_CMP) begin bnd_req <= 1'b1; g <= G_BND; end
-            else if (is_io) begin io_req <= 1'b1; g <= G_IO; end
+            if (is_io) begin io_req <= 1'b1; g <= G_IO; end
             else begin x_req <= 1'b1; x_kind <= b_kind; x_addr <= b_addr; x_wdata <= b_wdata; g <= G_X; end
         end
         G_IO: if (io_ack) begin
             io_req <= 1'b0;
-            if (io_mine) begin b_rdata <= io_rdata; rd_v <= !b_kind[1]; rd_a <= b_addr[7:0]; rd_d <= io_rdata; sync_req <= 1'b1; g <= G_SYNC; end
+            if (io_mine) begin b_rdata <= io_rdata; rd_v <= !b_kind[1]; rd_a <= b_addr[7:0]; rd_d <= io_rdata; g <= G_BCHK; end
             else begin x_req <= 1'b1; x_kind <= b_kind; x_addr <= b_addr; x_wdata <= b_wdata; g <= G_X; end
         end
-        G_X: if (x_ack) begin x_req <= 1'b0; b_rdata <= x_rdata; sync_req <= 1'b1; g <= G_SYNC; end
+        G_X: if (x_ack) begin x_req <= 1'b0; b_rdata <= x_rdata; g <= G_BCHK; end
+        G_BCHK: if (bnd_v && bnd_t <= vcyc && !bnd_take) begin bnd_req <= 1'b1; g <= G_BND; end
+                else if (!bnd_take) begin sync_req <= 1'b1; g <= G_SYNC; end
         G_SYNC: if (sync_ack) begin sync_req <= 1'b0; b_ack <= 1'b1; g <= G_ACK; end
         G_ACK: g <= G_IDLE;
-        G_BND: if (bnd_ack) begin bnd_req <= 1'b0; bnd_take <= 1'b1; g <= G_IDLE; end
+        G_BND: if (bnd_ack) begin bnd_req <= 1'b0; bnd_take <= 1'b1; g <= G_BCHK; end
         default: g <= G_IDLE;
         endcase
     end
