@@ -365,7 +365,7 @@ static void boot_current(void)
         }
         {
             uint8_t fmt = rl_manifest_persona(idx)->telem_fmt;
-            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 48000 : 32000);
+            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : fmt == 0x57 ? 44100 : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 48000 : 32000);
             usb_audio_pause(0);            // new ratio in place, ring flushed
         }
         // the user's synth defaults (synthdef.h), behind the boot's own setup
