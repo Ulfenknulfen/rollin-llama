@@ -41,3 +41,5 @@ SCI0 and SCI1, ports 4/6/9/A/B/C, A/D, bus and interrupt controller; no DMA.
   count and vector of every interrupt taken; `RL_IORD=file`: every read of
   internal I/O (0xffff00..) and the SWP00 with its cycle. `RL_H8COUNT=1`:
   executions per instruction handler, at exit.
+- `RL_INTLOG=file`: every internal_interrupt / clear_interrupt of the
+  interrupt controller (cycle, vector, set).

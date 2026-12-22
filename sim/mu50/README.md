@@ -51,3 +51,11 @@ and SWP00 reads come from MAME's log, address and cycle checked. 13,000,000
 instructions (boot, then 4 M with MIDI and interrupts) match: PC, cycle
 count, ER0-ER7, CCR at every instruction, every I/O read at its cycle.
 6.4 clocks per instruction with a zero-wait bus.
+
+`tb_h8io` (`make h8io`): the core with hdl/mu50/h83003_io.sv (interrupt
+controller, the five 16-bit timer channels, SYSCR: MAME's code ported, its
+event rules kept), every access followed by the event sync. The timers and
+the controller now raise the interrupts themselves (the SCI's still come from
+MAME's RL_INTLOG at their cycle); 13,000,000 instructions stay in lockstep,
+every timer/controller register read equals MAME's at its cycle.
+17 clocks per instruction for now (the sync runs after every access).

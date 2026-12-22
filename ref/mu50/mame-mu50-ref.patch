@@ -57,6 +57,33 @@ index 84e4228b..f01a024f 100644
  
  class h8gen_dma_device;
  class h8_dtc_device;
+diff --git a/src/devices/cpu/h8/h8_intc.cpp b/src/devices/cpu/h8/h8_intc.cpp
+index f92dbb38..1aa8df22 100644
+--- a/src/devices/cpu/h8/h8_intc.cpp
++++ b/src/devices/cpu/h8/h8_intc.cpp
+@@ -78,8 +78,14 @@ int h8_intc_device::interrupt_taken(int vector)
+ 	return 8;
+ }
+ 
++static void rl_intlog(device_t *cpu, int vector, int set)
++{
++	static FILE *f = getenv("RL_INTLOG") ? fopen(getenv("RL_INTLOG"), "wb") : nullptr;
++	if(f) { u64 c = downcast<cpu_device *>(cpu)->total_cycles(); u32 r[4] = { u32(c), u32(c >> 32), u32(vector), u32(set) }; fwrite(r, 4, 4, f); }
++}
+ void h8_intc_device::internal_interrupt(int vector)
+ {
++	rl_intlog(m_cpu.target(), vector, 1);
+ 	if(0)
+ 		logerror("internal interrupt %d\n", vector);
+ 	if(!m_cpu->trigger_dma(vector)) {
+@@ -90,6 +96,7 @@ void h8_intc_device::internal_interrupt(int vector)
+ 
+ void h8_intc_device::clear_interrupt(int vector)
+ {
++	rl_intlog(m_cpu.target(), vector, 0);
+ 	m_pending_irqs[vector >> 5] &= ~(1 << (vector & 31));
+ 	update_irq_state();
+ }
 diff --git a/src/devices/cpu/h8/h8make.py b/src/devices/cpu/h8/h8make.py
 index 728dadc5..e45f750b 100644
 --- a/src/devices/cpu/h8/h8make.py
