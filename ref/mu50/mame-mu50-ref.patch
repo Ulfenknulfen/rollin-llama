@@ -1,0 +1,118 @@
+diff --git a/src/devices/sound/swp00.cpp b/src/devices/sound/swp00.cpp
+index b7de14cf..58b48ba4 100644
+--- a/src/devices/sound/swp00.cpp
++++ b/src/devices/sound/swp00.cpp
+@@ -1806,13 +1806,22 @@ template<size_t Size> swp00_device::delay_block<Size>::delay_block(swp00_device
+ {
+ }
+ 
++void swp00_device::rl_sync() { m_stream->update(); }
++static long rl_samples;
++long swp00_device::rl_count() { return rl_samples; }
++struct rl_span { int mn = 1<<30, mx = -(1<<30); long n = 0; };
++static rl_span rl_sp[3][2];
++static struct rl_rep { ~rl_rep() { const char *nm[3] = {"rev","cho","var"}; for (int b=0;b<3;b++) for (int w=0;w<2;w++) if (rl_sp[b][w].n) fprintf(stderr, "RLSPAN %s %s min %d max %d n/sample %.2f\n", nm[b], w?"w":"r", rl_sp[b][w].mn, rl_sp[b][w].mx, rl_sp[b][w].n/(double)rl_samples); } } rl_rep_i;
++static inline int rl_bi(size_t sz, const void *buf, const void *rev, const void *cho) { return buf==rev?0:buf==cho?1:2; }
+ template<size_t Size> s32 swp00_device::delay_block<Size>::r(int offreg) const
+ {
++	{ int b = rl_bi(Size, &m_buffer, &m_swp->m_rev_buffer, &m_swp->m_cho_buffer); int o = m_swp->m_offset[offreg/3]; auto &q = rl_sp[b][0]; if (o<q.mn) q.mn=o; if (o>q.mx) q.mx=o; q.n++; }
+ 	return m_buffer[(m_swp->m_buffer_offset + m_swp->m_offset[offreg/3]) & (Size - 1)];
+ }
+ 
+ template<size_t Size> void swp00_device::delay_block<Size>::w(int offreg, s32 value) const
+ {
++	{ int b = rl_bi(Size, &m_buffer, &m_swp->m_rev_buffer, &m_swp->m_cho_buffer); int o = m_swp->m_offset[offreg/3]; auto &q = rl_sp[b][1]; if (o<q.mn) q.mn=o; if (o>q.mx) q.mx=o; q.n++; }
+ 	m_buffer[(m_swp->m_buffer_offset + m_swp->m_offset[offreg/3]) & (Size - 1)] = value;
+ }
+ 
+@@ -1832,6 +1841,7 @@ template<size_t Size> s32 swp00_device::delay_block<Size>::rlfo(int offreg, u32
+ 
+ 	// Uses in reality offreg and offreg+3 (which are offset by 1)
+ 	u32 pos = m_swp->m_buffer_offset + m_swp->m_offset[offreg/3] + lfo_i_offset;
++	{ int b = rl_bi(Size, &m_buffer, &m_swp->m_rev_buffer, &m_swp->m_cho_buffer); int o = m_swp->m_offset[offreg/3] + lfo_i_offset; auto &q = rl_sp[b][0]; if (o<q.mn) q.mn=o; if (o+1>q.mx) q.mx=o+1; q.n+=2; }
+ 	s32 val0 = m_buffer[pos & (Size - 1)];
+ 	s32 val1 = m_buffer[(pos + 1) & (Size - 1)];
+ 
+@@ -1846,6 +1856,7 @@ template<size_t Size> s32 swp00_device::delay_block<Size>::rlfo2(int offreg, s32
+ 
+ 	// Uses in reality offreg and offreg+3 (which are offset by 1)
+ 	u32 pos = m_swp->m_buffer_offset + m_swp->m_offset[offreg/3] + lfo_i_offset;
++	{ int b = rl_bi(Size, &m_buffer, &m_swp->m_rev_buffer, &m_swp->m_cho_buffer); int o = m_swp->m_offset[offreg/3] + lfo_i_offset; auto &q = rl_sp[b][0]; if (o<q.mn) q.mn=o; if (o+1>q.mx) q.mx=o+1; q.n+=2; }
+ 	s32 val0 = m_buffer[pos & (Size - 1)];
+ 	s32 val1 = m_buffer[(pos + 1) & (Size - 1)];
+ 
+@@ -2384,8 +2395,10 @@ void swp00_device::sound_stream_update(sound_stream &stream)
+ 		// 18-bits ADCs
+ 		stream.put_int_clamp(0, i, dry_l >> 6, 0x20000);
+ 		stream.put_int_clamp(1, i, dry_r >> 6, 0x20000);
++		{ static FILE *rf = getenv("RL_RAW") ? fopen(getenv("RL_RAW"), "wb") : nullptr;
++		  if (rf) { auto cl = [](s32 v) { v >>= 6; return v < -0x20000 ? -0x20000 : v > 0x1ffff ? 0x1ffff : v; }; s32 o[2] = { cl(dry_l), cl(dry_r) }; fwrite(o, 4, 2, rf); } }
+ 
+-		m_buffer_offset --;
++		m_buffer_offset --; rl_samples++;
+ 		m_sample_counter ++;
+ 	}
+ }
+diff --git a/src/devices/sound/swp00.h b/src/devices/sound/swp00.h
+index ceb983ac..2698592c 100644
+--- a/src/devices/sound/swp00.h
++++ b/src/devices/sound/swp00.h
+@@ -14,6 +14,8 @@
+ class swp00_device : public device_t, public device_sound_interface, public device_rom_interface<24, 0, 0, ENDIANNESS_LITTLE>
+ {
+ public:
++	void rl_sync();
++	static long rl_count();
+ 	swp00_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 33868800);
+ 
+ 	void map(address_map &map) ATTR_COLD;
+diff --git a/src/mame/yamaha/ymmu50.cpp b/src/mame/yamaha/ymmu50.cpp
+index 2646d49f..e39c3669 100644
+--- a/src/mame/yamaha/ymmu50.cpp
++++ b/src/mame/yamaha/ymmu50.cpp
+@@ -117,12 +117,45 @@ private:
+ 	void mu50_map(address_map &map) ATTR_COLD;
+ 
+ 	virtual void machine_start() override ATTR_COLD;
++	TIMER_CALLBACK_MEMBER(rl_midi_tick);
+ 	virtual void machine_reset() override ATTR_COLD;
+ };
+ 
++static unsigned rl_ior[256], rl_iow[256];
++// RL_MIDI: text file "ms b0 b1 ...", bytes sent to SCI1 at 31250 baud from that time
++static std::vector<std::pair<double, std::vector<u8>>> rl_mev; static size_t rl_mi; static std::vector<u8> rl_q; static int rl_bit = -1; static u8 rl_cur;
++static struct rl_iorep { ~rl_iorep() { if (!getenv("RL_IOLOG")) return; for (int i=0;i<256;i++) if (rl_ior[i]||rl_iow[i]) fprintf(stderr, "RLIO ffff%02x r %u w %u\n", i, rl_ior[i], rl_iow[i]); } } rl_iorep_i;
+ void mu50_state::machine_start()
+ {
+ 	cur_p6 = cur_p9 = cur_pa = cur_pb = cur_pc = 0xff;
++	if (getenv("RL_MIDI")) {
++		FILE *f = fopen(getenv("RL_MIDI"), "r"); char l[4096];
++		while (f && fgets(l, sizeof l, f)) { char *p = l; double t = strtod(p, &p); std::vector<u8> b; for (;;) { char *e; long v = strtol(p, &e, 16); if (e == p) break; b.push_back(u8(v)); p = e; } rl_mev.push_back({t, b}); }
++		if (f) fclose(f);
++		emu_timer *tm = timer_alloc(timer_expired_delegate(FUNC(mu50_state::rl_midi_tick), this));
++		tm->adjust(attotime::from_usec(32), 0, attotime::from_usec(32));
++	}
++	if (getenv("RL_SWPLOG")) {
++		static FILE *wf = fopen(getenv("RL_SWPLOG"), "wb");
++		m_mu50cpu->space(AS_PROGRAM).install_write_tap(0x400000, 0x4007ff, "rlswp", [this](offs_t a, u16 &d, u16 m) {
++			m_swp00->rl_sync(); u32 n = swp00_device::rl_count();
++			if (m & 0xff00) { u8 r[7] = { u8(n), u8(n >> 8), u8(n >> 16), u8(n >> 24), u8(a & 0x7fe), u8((a & 0x7fe) >> 8), u8(d >> 8) }; fwrite(r, 1, 7, wf); }
++			if (m & 0x00ff) { u32 a1 = (a & 0x7fe) | 1; u8 r[7] = { u8(n), u8(n >> 8), u8(n >> 16), u8(n >> 24), u8(a1), u8(a1 >> 8), u8(d) }; fwrite(r, 1, 7, wf); } });
++	}
++	if (getenv("RL_IOLOG")) {
++		auto &sp = m_mu50cpu->space(AS_PROGRAM);
++		sp.install_read_tap(0xffff00, 0xffffff, "rlr", [](offs_t a, u16 &d, u16 m) { if (m & 0xff00) rl_ior[a & 0xfe]++; if (m & 0x00ff) rl_ior[(a & 0xfe) | 1]++; });
++		sp.install_write_tap(0xffff00, 0xffffff, "rlw", [](offs_t a, u16 &d, u16 m) { if (m & 0xff00) rl_iow[a & 0xfe]++; if (m & 0x00ff) rl_iow[(a & 0xfe) | 1]++; });
++	}
++}
++
++TIMER_CALLBACK_MEMBER(mu50_state::rl_midi_tick)
++{
++	double ms = machine().time().as_double() * 1000;
++	while (rl_mi < rl_mev.size() && rl_mev[rl_mi].first <= ms) { for (u8 b : rl_mev[rl_mi].second) rl_q.push_back(b); rl_mi++; }
++	if (rl_bit < 0) { if (rl_q.empty()) { m_mu50cpu->sci_rx_w<1>(1); return; } rl_cur = rl_q.front(); rl_q.erase(rl_q.begin()); rl_bit = 0; m_mu50cpu->sci_rx_w<1>(0); return; }
++	if (rl_bit < 8) { m_mu50cpu->sci_rx_w<1>((rl_cur >> rl_bit) & 1); rl_bit++; return; }
++	m_mu50cpu->sci_rx_w<1>(1); rl_bit = -1;
+ }
+ 
+ void mu50_state::machine_reset()
