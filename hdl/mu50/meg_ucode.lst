@@ -1,958 +1,958 @@
    0  MUL    d= 73 a= 18 b=  0 k=189 x=    9
-   1  LDC    d= 74 a=  0 b=  0 k=188 x=    0
-   2  ADD    d= 75 a= 73 b= 74 k=  0 x=    0
-   3  MOV    d= 18 a= 75 b=  0 k=  0 x=    0
-   4  MUL    d= 76 a=  6 b=  0 k=  4 x=    7
-   5  MUL    d= 77 a=  7 b=  0 k=  7 x=    7
+   1  MUL    d= 76 a=  6 b=  0 k=  4 x=    7
+   2  MUL    d= 77 a=  7 b=  0 k=  7 x=    7
+   3  LDC    d= 74 a=  0 b=  0 k=188 x=    0
+   4  ADD    d= 75 a= 73 b= 74 k=  0 x=    0
+   5  MOV    d= 18 a= 75 b=  0 k=  0 x=    0
    6  JEQ    d=  0 a=  0 b=  0 k=  1 x=  228
    7  JEQ    d=  0 a=  0 b=  0 k=  2 x=  354
    8  JEQ    d=  0 a=  0 b=  0 k=  3 x=  527
-   9  MUL    d= 80 a= 29 b=  0 k=126 x=    7
-  10  MUL    d= 81 a= 76 b=  0 k=127 x=    7
-  11  MUL    d= 82 a= 30 b=  0 k=128 x=    9
-  12  ADD    d= 83 a= 80 b= 81 k=  0 x=    0
-  13  ADD    d= 84 a= 83 b= 82 k=  0 x=    0
-  14  MUL    d= 85 a= 30 b=  0 k=167 x=    7
-  15  MUL    d= 86 a= 84 b=  0 k=168 x=    7
-  16  MUL    d= 87 a= 31 b=  0 k=169 x=    9
-  17  ADD    d= 88 a= 85 b= 86 k=  0 x=    0
-  18  ADD    d= 89 a= 88 b= 87 k=  0 x=    0
-  19  MOV    d= 29 a= 76 b=  0 k=  0 x=    0
-  20  MOV    d= 30 a= 84 b=  0 k=  0 x=    0
-  21  MOV    d= 31 a= 89 b=  0 k=  0 x=    0
-  22  MUL    d= 90 a= 32 b=  0 k=152 x=    7
-  23  MUL    d= 91 a= 77 b=  0 k=153 x=    7
-  24  MUL    d= 92 a= 33 b=  0 k=154 x=    9
-  25  ADD    d= 93 a= 90 b= 91 k=  0 x=    0
-  26  ADD    d= 94 a= 93 b= 92 k=  0 x=    0
-  27  MUL    d= 95 a= 33 b=  0 k=155 x=    7
-  28  MUL    d= 96 a= 94 b=  0 k=156 x=    7
-  29  MUL    d= 97 a= 34 b=  0 k=157 x=    9
-  30  ADD    d= 98 a= 95 b= 96 k=  0 x=    0
-  31  ADD    d= 99 a= 98 b= 97 k=  0 x=    0
-  32  MOV    d= 32 a= 77 b=  0 k=  0 x=    0
-  33  MOV    d= 33 a= 94 b=  0 k=  0 x=    0
-  34  MOV    d= 34 a= 99 b=  0 k=  0 x=    0
-  35  GSTEP  d=100 a=  0 b=  0 k=119 x=    0
-  36  ADD    d=101 a= 19 b=100 k=  0 x=    0
-  37  ANDM   d=102 a=101 b=  0 k= 23 x=    0
-  38  MOV    d= 19 a=102 b=  0 k=  0 x=    0
-  39  MUL    d=103 a= 19 b=  0 k=109 x=    7
-  40  MUL    d=104 a=103 b=  0 k=112 x=    7
-  41  ANDM   d=105 a=104 b=  0 k= 23 x=    0
-  42  LWRAPK d=106 a= 19 b=  0 k=  0 x=  110
-  43  LDR    d=107 a=  0 b=  0 k=111 x=    0
-  44  SHL    d=108 a=107 b=  0 k= 13 x=    0
-  45  SUB    d=109 a=106 b=108 k=  0 x=    0
-  46  LSAT   d=110 a=109 b=  0 k=  0 x=    0
-  47  GSTEP  d=111 a=  0 b=  0 k=114 x=    0
-  48  LDI    d=112 a=  0 b=  0 k= 22 x=    1
-  49  GSTEP  d=113 a=  0 b=  0 k=113 x=    0
-  50  SUB    d=114 a=112 b=113 k=  0 x=    0
-  51  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
-  52  MAC    d=  0 a=111 b=110 k=  0 x=    0
-  53  MAC    d=  0 a=114 b= 22 k=  0 x=    0
-  54  ACCSH  d=115 a=  0 b=  0 k= 22 x=    0
-  55  MOV    d= 22 a=115 b=  0 k=  0 x=    0
-  56  LWRAPK d=116 a= 19 b=  0 k=  0 x=  121
-  57  LDR    d=117 a=  0 b=  0 k=122 x=    0
+   9  GSTEP  d=100 a=  0 b=  0 k=119 x=    0
+  10  ADD    d=101 a= 19 b=100 k=  0 x=    0
+  11  ANDM   d=102 a=101 b=  0 k= 23 x=    0
+  12  MOV    d= 19 a=102 b=  0 k=  0 x=    0
+  13  LDR    d=107 a=  0 b=  0 k=111 x=    0
+  14  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+  15  LWRAPK d=106 a= 19 b=  0 k=  0 x=  110
+  16  SHL    d=108 a=107 b=  0 k= 13 x=    0
+  17  SUB    d=109 a=106 b=108 k=  0 x=    0
+  18  LSAT   d=110 a=109 b=  0 k=  0 x=    0
+  19  GSTEP  d=111 a=  0 b=  0 k=114 x=    0
+  20  MAC    d=  0 a=111 b=110 k=  0 x=    0
+  21  LDI    d=112 a=  0 b=  0 k= 22 x=    1
+  22  GSTEP  d=113 a=  0 b=  0 k=113 x=    0
+  23  MUL    d=103 a= 19 b=  0 k=109 x=    7
+  24  SUB    d=114 a=112 b=113 k=  0 x=    0
+  25  MAC    d=  0 a=114 b= 22 k=  0 x=    0
+  26  MUL    d=104 a=103 b=  0 k=112 x=    7
+  27  ACCSH  d=115 a=  0 b=  0 k= 22 x=    0
+  28  LDR    d=136 a=  0 b=  0 k=115 x=    0
+  29  MOV    d= 22 a=115 b=  0 k=  0 x=    0
+  30  SHL    d=137 a=136 b=  0 k= 13 x=    0
+  31  SUB    d=138 a= 22 b=137 k=  0 x=    0
+  32  ANDM   d=105 a=104 b=  0 k= 23 x=    0
+  33  SHL    d=139 a=138 b=  0 k=  2 x=    0
+  34  LDR    d=151 a=  0 b=  0 k=116 x=    0
+  35  LSAT   d=140 a=139 b=  0 k=  0 x=    0
+  36  LWRAP  d=152 a=105 b=151 k=  0 x=    0
+  37  MUL    d=171 a=140 b=  0 k=117 x=    9
+  38  MUL    d=172 a=152 b=  0 k=118 x=    9
+  39  ADD    d=173 a=171 b=172 k=  0 x=    0
+  40  ASR    d=174 a=173 b=  0 k= 11 x=    0
+  41  MRD    d=178 a=174 b=  0 k= 40 x=    2
+  42  MRD    d=179 a=174 b=  1 k= 40 x=    2
+  43  LDR    d=141 a=  0 b=  0 k=125 x=    0
+  44  SHL    d=142 a=141 b=  0 k= 13 x=    0
+  45  SUB    d=143 a= 22 b=142 k=  0 x=    0
+  46  SHL    d=144 a=143 b=  0 k=  2 x=    0
+  47  LDR    d=153 a=  0 b=  0 k=132 x=    0
+  48  LSAT   d=145 a=144 b=  0 k=  0 x=    0
+  49  LWRAP  d=154 a=105 b=153 k=  0 x=    0
+  50  MUL    d=181 a=145 b=  0 k=133 x=    9
+  51  MUL    d=182 a=154 b=  0 k=134 x=    9
+  52  ADD    d=183 a=181 b=182 k=  0 x=    0
+  53  ASR    d=184 a=183 b=  0 k= 11 x=    0
+  54  MRD    d=188 a=184 b=  0 k= 45 x=    2
+  55  LDR    d=117 a=  0 b=  0 k=122 x=    0
+  56  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+  57  LWRAPK d=116 a= 19 b=  0 k=  0 x=  121
   58  SHL    d=118 a=117 b=  0 k= 13 x=    0
   59  SUB    d=119 a=116 b=118 k=  0 x=    0
-  60  LSAT   d=120 a=119 b=  0 k=  0 x=    0
-  61  GSTEP  d=121 a=  0 b=  0 k=124 x=    0
-  62  LDI    d=122 a=  0 b=  0 k= 22 x=    1
-  63  GSTEP  d=123 a=  0 b=  0 k=123 x=    0
-  64  SUB    d=124 a=122 b=123 k=  0 x=    0
-  65  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
-  66  MAC    d=  0 a=121 b=120 k=  0 x=    0
-  67  MAC    d=  0 a=124 b= 23 k=  0 x=    0
-  68  ACCSH  d=125 a=  0 b=  0 k= 22 x=    0
-  69  MOV    d= 23 a=125 b=  0 k=  0 x=    0
-  70  LWRAPK d=126 a= 19 b=  0 k=  0 x=  136
-  71  LDR    d=127 a=  0 b=  0 k=137 x=    0
-  72  SHL    d=128 a=127 b=  0 k= 13 x=    0
-  73  SUB    d=129 a=126 b=128 k=  0 x=    0
-  74  LSAT   d=130 a=129 b=  0 k=  0 x=    0
-  75  GSTEP  d=131 a=  0 b=  0 k=139 x=    0
-  76  LDI    d=132 a=  0 b=  0 k= 22 x=    1
-  77  GSTEP  d=133 a=  0 b=  0 k=138 x=    0
-  78  SUB    d=134 a=132 b=133 k=  0 x=    0
+  60  MRD    d=189 a=184 b=  1 k= 45 x=    2
+  61  LSAT   d=120 a=119 b=  0 k=  0 x=    0
+  62  GSTEP  d=121 a=  0 b=  0 k=124 x=    0
+  63  MAC    d=  0 a=121 b=120 k=  0 x=    0
+  64  LDI    d=122 a=  0 b=  0 k= 22 x=    1
+  65  GSTEP  d=123 a=  0 b=  0 k=123 x=    0
+  66  SUB    d=124 a=122 b=123 k=  0 x=    0
+  67  LDR    d=146 a=  0 b=  0 k=140 x=    0
+  68  MAC    d=  0 a=124 b= 23 k=  0 x=    0
+  69  SHL    d=147 a=146 b=  0 k= 13 x=    0
+  70  SUB    d=148 a= 22 b=147 k=  0 x=    0
+  71  SHL    d=149 a=148 b=  0 k=  2 x=    0
+  72  LDR    d=155 a=  0 b=  0 k=141 x=    0
+  73  LSAT   d=150 a=149 b=  0 k=  0 x=    0
+  74  LWRAP  d=156 a=105 b=155 k=  0 x=    0
+  75  ACCSH  d=125 a=  0 b=  0 k= 22 x=    0
+  76  MUL    d=191 a=150 b=  0 k=149 x=    9
+  77  MUL    d=192 a=156 b=  0 k=150 x=    9
+  78  LDR    d=127 a=  0 b=  0 k=137 x=    0
   79  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
-  80  MAC    d=  0 a=131 b=130 k=  0 x=    0
-  81  MAC    d=  0 a=134 b= 24 k=  0 x=    0
-  82  ACCSH  d=135 a=  0 b=  0 k= 22 x=    0
-  83  MOV    d= 24 a=135 b=  0 k=  0 x=    0
-  84  LDR    d=136 a=  0 b=  0 k=115 x=    0
-  85  SHL    d=137 a=136 b=  0 k= 13 x=    0
-  86  SUB    d=138 a= 22 b=137 k=  0 x=    0
-  87  SHL    d=139 a=138 b=  0 k=  2 x=    0
-  88  LSAT   d=140 a=139 b=  0 k=  0 x=    0
-  89  LDR    d=141 a=  0 b=  0 k=125 x=    0
-  90  SHL    d=142 a=141 b=  0 k= 13 x=    0
-  91  SUB    d=143 a= 22 b=142 k=  0 x=    0
-  92  SHL    d=144 a=143 b=  0 k=  2 x=    0
-  93  LSAT   d=145 a=144 b=  0 k=  0 x=    0
-  94  LDR    d=146 a=  0 b=  0 k=140 x=    0
-  95  SHL    d=147 a=146 b=  0 k= 13 x=    0
-  96  SUB    d=148 a= 22 b=147 k=  0 x=    0
-  97  SHL    d=149 a=148 b=  0 k=  2 x=    0
-  98  LSAT   d=150 a=149 b=  0 k=  0 x=    0
-  99  LDR    d=151 a=  0 b=  0 k=116 x=    0
- 100  LWRAP  d=152 a=105 b=151 k=  0 x=    0
- 101  LDR    d=153 a=  0 b=  0 k=132 x=    0
- 102  LWRAP  d=154 a=105 b=153 k=  0 x=    0
- 103  LDR    d=155 a=  0 b=  0 k=141 x=    0
- 104  LWRAP  d=156 a=105 b=155 k=  0 x=    0
- 105  LDR    d=157 a=  0 b=  0 k=142 x=    0
- 106  SHL    d=158 a=157 b=  0 k= 13 x=    0
- 107  SUB    d=159 a=156 b=158 k=  0 x=    0
- 108  LSAT   d=160 a=159 b=  0 k=  0 x=    0
- 109  GSTEP  d=161 a=  0 b=  0 k=144 x=    0
- 110  LDI    d=162 a=  0 b=  0 k= 22 x=    1
- 111  GSTEP  d=163 a=  0 b=  0 k=143 x=    0
- 112  SUB    d=164 a=162 b=163 k=  0 x=    0
- 113  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 114  MAC    d=  0 a=161 b=160 k=  0 x=    0
- 115  MAC    d=  0 a=164 b= 25 k=  0 x=    0
- 116  ACCSH  d=165 a=  0 b=  0 k= 22 x=    0
- 117  MOV    d= 25 a=165 b=  0 k=  0 x=    0
- 118  LDR    d=166 a=  0 b=  0 k=145 x=    0
- 119  SHL    d=167 a=166 b=  0 k= 13 x=    0
- 120  SUB    d=168 a= 25 b=167 k=  0 x=    0
- 121  SHL    d=169 a=168 b=  0 k=  2 x=    0
- 122  LSAT   d=170 a=169 b=  0 k=  0 x=    0
- 123  MUL    d=171 a=140 b=  0 k=117 x=    9
- 124  MUL    d=172 a=152 b=  0 k=118 x=    9
- 125  ADD    d=173 a=171 b=172 k=  0 x=    0
- 126  ASR    d=174 a=173 b=  0 k= 11 x=    0
- 127  ANDM   d=175 a=173 b=  0 k= 11 x=    0
- 128  LDI    d=176 a=  0 b=  0 k=  0 x= 2048
- 129  SUB    d=177 a=176 b=175 k=  0 x=    0
- 130  MRD    d=178 a=174 b=  0 k= 40 x=    2
- 131  MRD    d=179 a=174 b=  1 k= 40 x=    2
- 132  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 133  MAC    d=  0 a=179 b=175 k=  0 x=    0
- 134  MAC    d=  0 a=178 b=177 k=  0 x=    0
- 135  ACCSH  d=180 a=  0 b=  0 k= 11 x=    0
- 136  MUL    d=181 a=145 b=  0 k=133 x=    9
- 137  MUL    d=182 a=154 b=  0 k=134 x=    9
- 138  ADD    d=183 a=181 b=182 k=  0 x=    0
- 139  ASR    d=184 a=183 b=  0 k= 11 x=    0
- 140  ANDM   d=185 a=183 b=  0 k= 11 x=    0
- 141  LDI    d=186 a=  0 b=  0 k=  0 x= 2048
- 142  SUB    d=187 a=186 b=185 k=  0 x=    0
- 143  MRD    d=188 a=184 b=  0 k= 45 x=    2
- 144  MRD    d=189 a=184 b=  1 k= 45 x=    2
- 145  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 146  MAC    d=  0 a=189 b=185 k=  0 x=    0
- 147  MAC    d=  0 a=188 b=187 k=  0 x=    0
- 148  ACCSH  d=190 a=  0 b=  0 k= 11 x=    0
- 149  MUL    d=191 a=150 b=  0 k=149 x=    9
- 150  MUL    d=192 a=156 b=  0 k=150 x=    9
- 151  ADD    d=193 a=191 b=192 k=  0 x=    0
- 152  ASR    d=194 a=193 b=  0 k= 11 x=    0
- 153  ANDM   d=195 a=193 b=  0 k= 11 x=    0
- 154  LDI    d=196 a=  0 b=  0 k=  0 x= 2048
- 155  SUB    d=197 a=196 b=195 k=  0 x=    0
- 156  MRD    d=198 a=194 b=  0 k= 51 x=    2
- 157  MRD    d=199 a=194 b=  1 k= 51 x=    2
- 158  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 159  MAC    d=  0 a=199 b=195 k=  0 x=    0
- 160  MAC    d=  0 a=198 b=197 k=  0 x=    0
- 161  ACCSH  d=200 a=  0 b=  0 k= 11 x=    0
- 162  MUL    d=201 a=170 b=  0 k=165 x=    9
- 163  ASR    d=202 a=201 b=  0 k= 11 x=    0
- 164  ANDM   d=203 a=201 b=  0 k= 11 x=    0
- 165  LDI    d=204 a=  0 b=  0 k=  0 x= 2048
- 166  SUB    d=205 a=204 b=203 k=  0 x=    0
- 167  MRD    d=206 a=202 b=  0 k= 56 x=    2
- 168  MRD    d=207 a=202 b=  1 k= 56 x=    2
- 169  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 170  MAC    d=  0 a=207 b=203 k=  0 x=    0
- 171  MAC    d=  0 a=206 b=205 k=  0 x=    0
- 172  ACCSH  d=208 a=  0 b=  0 k= 11 x=    0
- 173  MUL    d=209 a=140 b=  0 k=131 x=    9
- 174  ASR    d=210 a=209 b=  0 k= 13 x=    0
- 175  ADDI   d=211 a=210 b=  0 k=  0 x=  512
- 176  MUL    d=212 a=145 b=  0 k=148 x=    9
- 177  ASR    d=213 a=212 b=  0 k= 13 x=    0
- 178  ADDI   d=214 a=213 b=  0 k=  0 x=  512
- 179  MUL    d=215 a=150 b=  0 k=164 x=    9
- 180  ASR    d=216 a=215 b=  0 k= 13 x=    0
- 181  ADDI   d=217 a=216 b=  0 k=  0 x=  512
- 182  MUL    d=218 a= 20 b=  0 k=158 x=    9
- 183  MUL    d=219 a=180 b=  0 k=159 x=    9
- 184  ADD    d=220 a=218 b=219 k=  0 x=    0
- 185  MOV    d= 20 a=220 b=  0 k=  0 x=    0
- 186  MUL    d=221 a= 21 b=  0 k=160 x=    9
- 187  MUL    d=222 a=180 b=  0 k=161 x=    9
- 188  ADD    d=223 a=221 b=222 k=  0 x=    0
+  80  LWRAPK d=126 a= 19 b=  0 k=  0 x=  136
+  81  SHL    d=128 a=127 b=  0 k= 13 x=    0
+  82  SUB    d=129 a=126 b=128 k=  0 x=    0
+  83  LSAT   d=130 a=129 b=  0 k=  0 x=    0
+  84  GSTEP  d=131 a=  0 b=  0 k=139 x=    0
+  85  ADD    d=193 a=191 b=192 k=  0 x=    0
+  86  MAC    d=  0 a=131 b=130 k=  0 x=    0
+  87  ASR    d=194 a=193 b=  0 k= 11 x=    0
+  88  MRD    d=198 a=194 b=  0 k= 51 x=    2
+  89  LDI    d=132 a=  0 b=  0 k= 22 x=    1
+  90  GSTEP  d=133 a=  0 b=  0 k=138 x=    0
+  91  SUB    d=134 a=132 b=133 k=  0 x=    0
+  92  MAC    d=  0 a=134 b= 24 k=  0 x=    0
+  93  ACCSH  d=135 a=  0 b=  0 k= 22 x=    0
+  94  LDR    d=157 a=  0 b=  0 k=142 x=    0
+  95  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+  96  SHL    d=158 a=157 b=  0 k= 13 x=    0
+  97  SUB    d=159 a=156 b=158 k=  0 x=    0
+  98  LSAT   d=160 a=159 b=  0 k=  0 x=    0
+  99  GSTEP  d=161 a=  0 b=  0 k=144 x=    0
+ 100  MAC    d=  0 a=161 b=160 k=  0 x=    0
+ 101  LDI    d=162 a=  0 b=  0 k= 22 x=    1
+ 102  GSTEP  d=163 a=  0 b=  0 k=143 x=    0
+ 103  SUB    d=164 a=162 b=163 k=  0 x=    0
+ 104  MAC    d=  0 a=164 b= 25 k=  0 x=    0
+ 105  MRD    d=199 a=194 b=  1 k= 51 x=    2
+ 106  ACCSH  d=165 a=  0 b=  0 k= 22 x=    0
+ 107  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+ 108  LDR    d=166 a=  0 b=  0 k=145 x=    0
+ 109  MOV    d= 25 a=165 b=  0 k=  0 x=    0
+ 110  SHL    d=167 a=166 b=  0 k= 13 x=    0
+ 111  SUB    d=168 a= 25 b=167 k=  0 x=    0
+ 112  ANDM   d=175 a=173 b=  0 k= 11 x=    0
+ 113  SHL    d=169 a=168 b=  0 k=  2 x=    0
+ 114  MAC    d=  0 a=179 b=175 k=  0 x=    0
+ 115  LSAT   d=170 a=169 b=  0 k=  0 x=    0
+ 116  LDI    d=176 a=  0 b=  0 k=  0 x= 2048
+ 117  MUL    d=201 a=170 b=  0 k=165 x=    9
+ 118  SUB    d=177 a=176 b=175 k=  0 x=    0
+ 119  MAC    d=  0 a=178 b=177 k=  0 x=    0
+ 120  ASR    d=202 a=201 b=  0 k= 11 x=    0
+ 121  MRD    d=206 a=202 b=  0 k= 56 x=    2
+ 122  ACCSH  d=180 a=  0 b=  0 k= 11 x=    0
+ 123  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+ 124  ANDM   d=185 a=183 b=  0 k= 11 x=    0
+ 125  MAC    d=  0 a=189 b=185 k=  0 x=    0
+ 126  LDI    d=186 a=  0 b=  0 k=  0 x= 2048
+ 127  SUB    d=187 a=186 b=185 k=  0 x=    0
+ 128  MAC    d=  0 a=188 b=187 k=  0 x=    0
+ 129  ACCSH  d=190 a=  0 b=  0 k= 11 x=    0
+ 130  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+ 131  MRD    d=207 a=202 b=  1 k= 56 x=    2
+ 132  ANDM   d=195 a=193 b=  0 k= 11 x=    0
+ 133  MAC    d=  0 a=199 b=195 k=  0 x=    0
+ 134  LDI    d=196 a=  0 b=  0 k=  0 x= 2048
+ 135  SUB    d=197 a=196 b=195 k=  0 x=    0
+ 136  MAC    d=  0 a=198 b=197 k=  0 x=    0
+ 137  MUL    d= 80 a= 29 b=  0 k=126 x=    7
+ 138  MUL    d= 81 a= 76 b=  0 k=127 x=    7
+ 139  MUL    d= 90 a= 32 b=  0 k=152 x=    7
+ 140  MUL    d= 91 a= 77 b=  0 k=153 x=    7
+ 141  MUL    d= 82 a= 30 b=  0 k=128 x=    9
+ 142  MUL    d= 92 a= 33 b=  0 k=154 x=    9
+ 143  ACCSH  d=200 a=  0 b=  0 k= 11 x=    0
+ 144  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+ 145  MUL    d=209 a=140 b=  0 k=131 x=    9
+ 146  MUL    d=212 a=145 b=  0 k=148 x=    9
+ 147  ADD    d= 83 a= 80 b= 81 k=  0 x=    0
+ 148  ADD    d= 93 a= 90 b= 91 k=  0 x=    0
+ 149  MUL    d=215 a=150 b=  0 k=164 x=    9
+ 150  ADD    d= 84 a= 83 b= 82 k=  0 x=    0
+ 151  ADD    d= 94 a= 93 b= 92 k=  0 x=    0
+ 152  ANDM   d=203 a=201 b=  0 k= 11 x=    0
+ 153  MUL    d= 85 a= 30 b=  0 k=167 x=    7
+ 154  MUL    d= 86 a= 84 b=  0 k=168 x=    7
+ 155  MUL    d= 95 a= 33 b=  0 k=155 x=    7
+ 156  MUL    d= 96 a= 94 b=  0 k=156 x=    7
+ 157  MAC    d=  0 a=207 b=203 k=  0 x=    0
+ 158  MUL    d= 87 a= 31 b=  0 k=169 x=    9
+ 159  MUL    d= 97 a= 34 b=  0 k=157 x=    9
+ 160  ASR    d=210 a=209 b=  0 k= 13 x=    0
+ 161  ASR    d=213 a=212 b=  0 k= 13 x=    0
+ 162  MUL    d=218 a= 20 b=  0 k=158 x=    9
+ 163  MUL    d=219 a=180 b=  0 k=159 x=    9
+ 164  LDI    d=204 a=  0 b=  0 k=  0 x= 2048
+ 165  ADDI   d=211 a=210 b=  0 k=  0 x=  512
+ 166  ADDI   d=214 a=213 b=  0 k=  0 x=  512
+ 167  ASR    d=216 a=215 b=  0 k= 13 x=    0
+ 168  MUL    d=221 a= 21 b=  0 k=160 x=    9
+ 169  MUL    d=222 a=180 b=  0 k=161 x=    9
+ 170  SUB    d=205 a=204 b=203 k=  0 x=    0
+ 171  ADDI   d=217 a=216 b=  0 k=  0 x=  512
+ 172  MULV   d=237 a=190 b=211 k=  0 x=    9
+ 173  MULV   d=248 a=190 b=214 k=  0 x=    9
+ 174  ADD    d= 88 a= 85 b= 86 k=  0 x=    0
+ 175  ADD    d= 98 a= 95 b= 96 k=  0 x=    0
+ 176  MAC    d=  0 a=206 b=205 k=  0 x=    0
+ 177  MULV   d=239 a=200 b=217 k=  0 x=    9
+ 178  MULV   d=250 a=200 b=217 k=  0 x=    9
+ 179  ADD    d= 89 a= 88 b= 87 k=  0 x=    0
+ 180  ADD    d= 99 a= 98 b= 97 k=  0 x=    0
+ 181  ADD    d=220 a=218 b=219 k=  0 x=    0
+ 182  MOV    d= 20 a=220 b=  0 k=  0 x=    0
+ 183  ADD    d=223 a=221 b=222 k=  0 x=    0
+ 184  MUL    d=224 a= 99 b=  0 k=170 x=    9
+ 185  MUL    d=235 a= 89 b=  0 k=178 x=    9
+ 186  MUL    d=236 a= 99 b=  0 k=179 x=    9
+ 187  MUL    d=246 a= 89 b=  0 k=183 x=    9
+ 188  MUL    d=247 a= 99 b=  0 k=184 x=    9
  189  MOV    d= 21 a=223 b=  0 k=  0 x=    0
- 190  MUL    d=224 a= 99 b=  0 k=170 x=    9
- 191  MUL    d=225 a= 20 b=  0 k=171 x=    9
- 192  MUL    d=226 a= 21 b=  0 k=172 x=    9
- 193  ADD    d=227 a= 89 b=224 k=  0 x=    0
- 194  ADD    d=228 a=227 b=225 k=  0 x=    0
- 195  ADD    d=229 a=228 b=226 k=  0 x=    0
- 196  MWR    d=  0 a=229 b=  0 k= 58 x=    2
- 197  MUL    d=230 a= 99 b=  0 k=173 x=    9
- 198  MUL    d=231 a= 20 b=  0 k=174 x=    9
+ 190  MUL    d=225 a= 20 b=  0 k=171 x=    9
+ 191  MUL    d=238 a=237 b=  0 k=180 x=    9
+ 192  MUL    d=249 a=248 b=  0 k=185 x=    9
+ 193  ACCSH  d=208 a=  0 b=  0 k= 11 x=    0
+ 194  MUL    d=226 a= 21 b=  0 k=172 x=    9
+ 195  MUL    d=230 a= 99 b=  0 k=173 x=    9
+ 196  MUL    d=231 a= 20 b=  0 k=174 x=    9
+ 197  MUL    d=240 a=239 b=  0 k=181 x=    9
+ 198  MUL    d=251 a=250 b=  0 k=186 x=    9
  199  MUL    d=232 a= 21 b=  0 k=175 x=    9
- 200  ADD    d=233 a=230 b=231 k=  0 x=    0
- 201  ADD    d=234 a=233 b=232 k=  0 x=    0
- 202  MWR    d=  0 a=234 b=  0 k= 59 x=    2
- 203  MUL    d=235 a= 89 b=  0 k=178 x=    9
- 204  MUL    d=236 a= 99 b=  0 k=179 x=    9
- 205  MULV   d=237 a=190 b=211 k=  0 x=    9
- 206  MUL    d=238 a=237 b=  0 k=180 x=    9
- 207  MULV   d=239 a=200 b=217 k=  0 x=    9
- 208  MUL    d=240 a=239 b=  0 k=181 x=    9
- 209  MUL    d=241 a=208 b=  0 k=182 x=    9
- 210  ADD    d=242 a=235 b=236 k=  0 x=    0
- 211  ADD    d=243 a=242 b=238 k=  0 x=    0
- 212  ADD    d=244 a=243 b=240 k=  0 x=    0
- 213  ADD    d=245 a=244 b=241 k=  0 x=    0
- 214  MOV    d= 78 a=245 b=  0 k=  0 x=    0
- 215  MUL    d=246 a= 89 b=  0 k=183 x=    9
- 216  MUL    d=247 a= 99 b=  0 k=184 x=    9
- 217  MULV   d=248 a=190 b=214 k=  0 x=    9
- 218  MUL    d=249 a=248 b=  0 k=185 x=    9
- 219  MULV   d=250 a=200 b=217 k=  0 x=    9
- 220  MUL    d=251 a=250 b=  0 k=186 x=    9
- 221  MUL    d=252 a=208 b=  0 k=187 x=    9
- 222  ADD    d=253 a=246 b=247 k=  0 x=    0
- 223  ADD    d=254 a=253 b=249 k=  0 x=    0
- 224  ADD    d=255 a=254 b=251 k=  0 x=    0
- 225  ADD    d=256 a=255 b=252 k=  0 x=    0
+ 200  MUL    d=241 a=208 b=  0 k=182 x=    9
+ 201  MUL    d=252 a=208 b=  0 k=187 x=    9
+ 202  ADD    d=227 a= 89 b=224 k=  0 x=    0
+ 203  ADD    d=242 a=235 b=236 k=  0 x=    0
+ 204  ADD    d=253 a=246 b=247 k=  0 x=    0
+ 205  ADD    d=228 a=227 b=225 k=  0 x=    0
+ 206  ADD    d=243 a=242 b=238 k=  0 x=    0
+ 207  ADD    d=254 a=253 b=249 k=  0 x=    0
+ 208  ADD    d=229 a=228 b=226 k=  0 x=    0
+ 209  ADD    d=233 a=230 b=231 k=  0 x=    0
+ 210  ADD    d=244 a=243 b=240 k=  0 x=    0
+ 211  ADD    d=255 a=254 b=251 k=  0 x=    0
+ 212  MWR    d=  0 a=229 b=  0 k= 58 x=    2
+ 213  ADD    d=234 a=233 b=232 k=  0 x=    0
+ 214  ADD    d=245 a=244 b=241 k=  0 x=    0
+ 215  ADD    d=256 a=255 b=252 k=  0 x=    0
+ 216  MOV    d= 29 a= 76 b=  0 k=  0 x=    0
+ 217  MOV    d= 30 a= 84 b=  0 k=  0 x=    0
+ 218  MOV    d= 31 a= 89 b=  0 k=  0 x=    0
+ 219  MOV    d= 32 a= 77 b=  0 k=  0 x=    0
+ 220  MOV    d= 33 a= 94 b=  0 k=  0 x=    0
+ 221  MOV    d= 34 a= 99 b=  0 k=  0 x=    0
+ 222  MOV    d= 23 a=125 b=  0 k=  0 x=    0
+ 223  MOV    d= 24 a=135 b=  0 k=  0 x=    0
+ 224  MWR    d=  0 a=234 b=  0 k= 59 x=    2
+ 225  MOV    d= 78 a=245 b=  0 k=  0 x=    0
  226  MOV    d= 79 a=256 b=  0 k=  0 x=    0
  227  JMP    d=  0 a=  0 b=  0 k=  0 x=  712
  228  MUL    d= 80 a= 29 b=  0 k=109 x=    7
  229  MUL    d= 81 a= 76 b=  0 k=110 x=    7
- 230  MUL    d= 82 a= 30 b=  0 k=111 x=    9
- 231  ADD    d= 83 a= 80 b= 81 k=  0 x=    0
- 232  ADD    d= 84 a= 83 b= 82 k=  0 x=    0
- 233  MUL    d= 85 a= 30 b=  0 k=112 x=    7
- 234  MUL    d= 86 a= 84 b=  0 k=113 x=    7
- 235  MUL    d= 87 a= 31 b=  0 k=114 x=    9
- 236  ADD    d= 88 a= 85 b= 86 k=  0 x=    0
- 237  ADD    d= 89 a= 88 b= 87 k=  0 x=    0
- 238  MOV    d= 29 a= 76 b=  0 k=  0 x=    0
- 239  MOV    d= 30 a= 84 b=  0 k=  0 x=    0
- 240  MOV    d= 31 a= 89 b=  0 k=  0 x=    0
- 241  MUL    d= 90 a= 32 b=  0 k=115 x=    7
- 242  MUL    d= 91 a= 77 b=  0 k=116 x=    7
- 243  MUL    d= 92 a= 33 b=  0 k=117 x=    9
- 244  ADD    d= 93 a= 90 b= 91 k=  0 x=    0
- 245  ADD    d= 94 a= 93 b= 92 k=  0 x=    0
- 246  MUL    d= 95 a= 33 b=  0 k=118 x=    7
- 247  MUL    d= 96 a= 94 b=  0 k=119 x=    7
- 248  MUL    d= 97 a= 34 b=  0 k=120 x=    9
- 249  ADD    d= 98 a= 95 b= 96 k=  0 x=    0
- 250  ADD    d= 99 a= 98 b= 97 k=  0 x=    0
- 251  MOV    d= 32 a= 77 b=  0 k=  0 x=    0
- 252  MOV    d= 33 a= 94 b=  0 k=  0 x=    0
- 253  MOV    d= 34 a= 99 b=  0 k=  0 x=    0
- 254  MUL    d=100 a= 46 b=  0 k=123 x=    9
- 255  MUL    d=101 a= 47 b=  0 k=124 x=    9
- 256  MUL    d=102 a= 48 b=  0 k=125 x=    9
+ 230  MUL    d= 90 a= 32 b=  0 k=115 x=    7
+ 231  MUL    d= 91 a= 77 b=  0 k=116 x=    7
+ 232  MUL    d= 82 a= 30 b=  0 k=111 x=    9
+ 233  MUL    d= 92 a= 33 b=  0 k=117 x=    9
+ 234  ADD    d= 83 a= 80 b= 81 k=  0 x=    0
+ 235  ADD    d= 93 a= 90 b= 91 k=  0 x=    0
+ 236  ADD    d= 84 a= 83 b= 82 k=  0 x=    0
+ 237  ADD    d= 94 a= 93 b= 92 k=  0 x=    0
+ 238  MUL    d= 85 a= 30 b=  0 k=112 x=    7
+ 239  MUL    d= 86 a= 84 b=  0 k=113 x=    7
+ 240  MUL    d= 95 a= 33 b=  0 k=118 x=    7
+ 241  MUL    d= 96 a= 94 b=  0 k=119 x=    7
+ 242  MUL    d= 87 a= 31 b=  0 k=114 x=    9
+ 243  MUL    d= 97 a= 34 b=  0 k=120 x=    9
+ 244  MUL    d=100 a= 46 b=  0 k=123 x=    9
+ 245  MUL    d=101 a= 47 b=  0 k=124 x=    9
+ 246  MUL    d=102 a= 48 b=  0 k=125 x=    9
+ 247  MUL    d=105 a= 52 b=  0 k=126 x=    9
+ 248  MUL    d=106 a= 53 b=  0 k=127 x=    9
+ 249  GSTEP  d=116 a=  0 b=  0 k=121 x=    0
+ 250  MUL    d=107 a= 54 b=  0 k=128 x=    9
+ 251  ADD    d=117 a= 19 b=116 k=  0 x=    0
+ 252  ADD    d= 88 a= 85 b= 86 k=  0 x=    0
+ 253  ADD    d= 98 a= 95 b= 96 k=  0 x=    0
+ 254  ANDM   d=118 a=117 b=  0 k= 23 x=    0
+ 255  ADD    d= 89 a= 88 b= 87 k=  0 x=    0
+ 256  ADD    d= 99 a= 98 b= 97 k=  0 x=    0
  257  ADD    d=103 a=100 b=101 k=  0 x=    0
- 258  ADD    d=104 a=103 b=102 k=  0 x=    0
- 259  MUL    d=105 a= 52 b=  0 k=126 x=    9
- 260  MUL    d=106 a= 53 b=  0 k=127 x=    9
- 261  MUL    d=107 a= 54 b=  0 k=128 x=    9
- 262  ADD    d=108 a=105 b=106 k=  0 x=    0
- 263  ADD    d=109 a=108 b=107 k=  0 x=    0
- 264  MUL    d=110 a=104 b=  0 k=163 x=    9
- 265  MUL    d=111 a= 51 b=  0 k=164 x=    9
- 266  MUL    d=112 a= 53 b=  0 k=165 x=    9
- 267  ADD    d=113 a=110 b=111 k=  0 x=    0
- 268  ADD    d=114 a=113 b=112 k=  0 x=    0
- 269  MUL    d=115 a=109 b=  0 k=167 x=    9
- 270  GSTEP  d=116 a=  0 b=  0 k=121 x=    0
- 271  ADD    d=117 a= 19 b=116 k=  0 x=    0
- 272  ANDM   d=118 a=117 b=  0 k= 23 x=    0
- 273  MOV    d= 19 a=118 b=  0 k=  0 x=    0
- 274  LDI    d=119 a=  0 b=  0 k=  0 x=  512
- 275  LWRAP  d=120 a= 19 b=  0 k=  0 x=    0
+ 258  MOV    d= 19 a=118 b=  0 k=  0 x=    0
+ 259  LDC    d=129 a=  0 b=  0 k=156 x=    0
+ 260  ADD    d=104 a=103 b=102 k=  0 x=    0
+ 261  ADD    d=108 a=105 b=106 k=  0 x=    0
+ 262  LWRAP  d=120 a= 19 b=  0 k=  0 x=    0
+ 263  LDR    d=122 a=  0 b=  0 k=131 x=    0
+ 264  LWRAP  d=130 a= 19 b=129 k=  0 x=    0
+ 265  LDR    d=132 a=  0 b=  0 k=158 x=    0
+ 266  MUL    d=138 a= 89 b=  0 k=132 x=    9
+ 267  MUL    d=139 a= 99 b=  0 k=133 x=    9
+ 268  ADD    d=109 a=108 b=107 k=  0 x=    0
+ 269  MULV   d=123 a=120 b=122 k=  0 x=   19
+ 270  MULV   d=133 a=130 b=132 k=  0 x=   19
+ 271  MUL    d=140 a=104 b=  0 k=134 x=    9
+ 272  MUL    d=160 a= 99 b=  0 k=159 x=    9
+ 273  MUL    d=161 a=104 b=  0 k=160 x=    9
+ 274  MUL    d=141 a=109 b=  0 k=135 x=    9
+ 275  MUL    d=162 a=109 b=  0 k=161 x=    9
  276  LDR    d=121 a=  0 b=  0 k=130 x=    0
- 277  LDR    d=122 a=  0 b=  0 k=131 x=    0
- 278  MULV   d=123 a=120 b=122 k=  0 x=   19
- 279  SHL    d=124 a=121 b=  0 k=  3 x=    0
- 280  ADD    d=125 a=123 b=124 k=  0 x=    0
- 281  ALFOB  d=126 a=125 b=  0 k=  0 x=    0
- 282  SUB    d=127 a=119 b=126 k=  0 x=    0
- 283  LDI    d=128 a=  0 b=  0 k=  0 x=  512
- 284  LDC    d=129 a=  0 b=  0 k=156 x=    0
- 285  LWRAP  d=130 a= 19 b=129 k=  0 x=    0
- 286  LDR    d=131 a=  0 b=  0 k=157 x=    0
- 287  LDR    d=132 a=  0 b=  0 k=158 x=    0
- 288  MULV   d=133 a=130 b=132 k=  0 x=   19
- 289  SHL    d=134 a=131 b=  0 k=  3 x=    0
- 290  ADD    d=135 a=133 b=134 k=  0 x=    0
- 291  ALFOB  d=136 a=135 b=  0 k=  0 x=    0
+ 277  LDR    d=131 a=  0 b=  0 k=157 x=    0
+ 278  SHL    d=124 a=121 b=  0 k=  3 x=    0
+ 279  SHL    d=134 a=131 b=  0 k=  3 x=    0
+ 280  ADD    d=142 a=138 b=139 k=  0 x=    0
+ 281  ADD    d=125 a=123 b=124 k=  0 x=    0
+ 282  ADD    d=135 a=133 b=134 k=  0 x=    0
+ 283  ADD    d=143 a=142 b=140 k=  0 x=    0
+ 284  ADD    d=163 a=160 b=161 k=  0 x=    0
+ 285  LDI    d=119 a=  0 b=  0 k=  0 x=  512
+ 286  ALFOB  d=126 a=125 b=  0 k=  0 x=    0
+ 287  LDI    d=128 a=  0 b=  0 k=  0 x=  512
+ 288  ALFOB  d=136 a=135 b=  0 k=  0 x=    0
+ 289  ADD    d=144 a=143 b=141 k=  0 x=    0
+ 290  ADD    d=164 a=163 b=162 k=  0 x=    0
+ 291  SUB    d=127 a=119 b=126 k=  0 x=    0
  292  SUB    d=137 a=128 b=136 k=  0 x=    0
- 293  MUL    d=138 a= 89 b=  0 k=132 x=    9
- 294  MUL    d=139 a= 99 b=  0 k=133 x=    9
- 295  MUL    d=140 a=104 b=  0 k=134 x=    9
- 296  MUL    d=141 a=109 b=  0 k=135 x=    9
- 297  ADD    d=142 a=138 b=139 k=  0 x=    0
- 298  ADD    d=143 a=142 b=140 k=  0 x=    0
- 299  ADD    d=144 a=143 b=141 k=  0 x=    0
- 300  SUB    d=145 a= 44 b=144 k=  0 x=    0
- 301  MULV   d=146 a=145 b=127 k=  0 x=    9
- 302  ADD    d=147 a= 43 b=146 k=  0 x=    0
- 303  MOV    d= 43 a=144 b=  0 k=  0 x=    0
- 304  SUB    d=148 a= 45 b=147 k=  0 x=    0
- 305  MULV   d=149 a=148 b=127 k=  0 x=    9
- 306  ADD    d=150 a= 44 b=149 k=  0 x=    0
- 307  MOV    d= 44 a=147 b=  0 k=  0 x=    0
- 308  SUB    d=151 a= 46 b=150 k=  0 x=    0
- 309  MULV   d=152 a=151 b=127 k=  0 x=    9
- 310  ADD    d=153 a= 45 b=152 k=  0 x=    0
- 311  MOV    d= 45 a=150 b=  0 k=  0 x=    0
- 312  SUB    d=154 a= 47 b=153 k=  0 x=    0
+ 293  SUB    d=145 a= 44 b=144 k=  0 x=    0
+ 294  SUB    d=165 a= 50 b=164 k=  0 x=    0
+ 295  MULV   d=146 a=145 b=127 k=  0 x=    9
+ 296  MULV   d=166 a=165 b=137 k=  0 x=    9
+ 297  ADD    d=147 a= 43 b=146 k=  0 x=    0
+ 298  ADD    d=167 a= 49 b=166 k=  0 x=    0
+ 299  SUB    d=148 a= 45 b=147 k=  0 x=    0
+ 300  SUB    d=168 a= 51 b=167 k=  0 x=    0
+ 301  MULV   d=149 a=148 b=127 k=  0 x=    9
+ 302  MULV   d=169 a=168 b=137 k=  0 x=    9
+ 303  ADD    d=150 a= 44 b=149 k=  0 x=    0
+ 304  ADD    d=170 a= 50 b=169 k=  0 x=    0
+ 305  SUB    d=151 a= 46 b=150 k=  0 x=    0
+ 306  SUB    d=171 a= 52 b=170 k=  0 x=    0
+ 307  MULV   d=152 a=151 b=127 k=  0 x=    9
+ 308  MULV   d=172 a=171 b=137 k=  0 x=    9
+ 309  ADD    d=153 a= 45 b=152 k=  0 x=    0
+ 310  ADD    d=173 a= 51 b=172 k=  0 x=    0
+ 311  SUB    d=154 a= 47 b=153 k=  0 x=    0
+ 312  SUB    d=174 a= 53 b=173 k=  0 x=    0
  313  MULV   d=155 a=154 b=127 k=  0 x=    9
- 314  ADD    d=156 a= 46 b=155 k=  0 x=    0
- 315  MOV    d= 46 a=153 b=  0 k=  0 x=    0
- 316  SUB    d=157 a= 48 b=156 k=  0 x=    0
- 317  MULV   d=158 a=157 b=127 k=  0 x=    9
- 318  ADD    d=159 a= 47 b=158 k=  0 x=    0
- 319  MOV    d= 48 a=159 b=  0 k=  0 x=    0
- 320  MOV    d= 47 a=156 b=  0 k=  0 x=    0
- 321  MUL    d=160 a= 99 b=  0 k=159 x=    9
- 322  MUL    d=161 a=104 b=  0 k=160 x=    9
- 323  MUL    d=162 a=109 b=  0 k=161 x=    9
- 324  ADD    d=163 a=160 b=161 k=  0 x=    0
- 325  ADD    d=164 a=163 b=162 k=  0 x=    0
- 326  SUB    d=165 a= 50 b=164 k=  0 x=    0
- 327  MULV   d=166 a=165 b=137 k=  0 x=    9
- 328  ADD    d=167 a= 49 b=166 k=  0 x=    0
- 329  MOV    d= 49 a=164 b=  0 k=  0 x=    0
- 330  SUB    d=168 a= 51 b=167 k=  0 x=    0
- 331  MULV   d=169 a=168 b=137 k=  0 x=    9
- 332  ADD    d=170 a= 50 b=169 k=  0 x=    0
- 333  MOV    d= 50 a=167 b=  0 k=  0 x=    0
- 334  SUB    d=171 a= 52 b=170 k=  0 x=    0
- 335  MULV   d=172 a=171 b=137 k=  0 x=    9
- 336  ADD    d=173 a= 51 b=172 k=  0 x=    0
- 337  MOV    d= 51 a=170 b=  0 k=  0 x=    0
- 338  SUB    d=174 a= 53 b=173 k=  0 x=    0
- 339  MULV   d=175 a=174 b=137 k=  0 x=    9
- 340  ADD    d=176 a= 52 b=175 k=  0 x=    0
- 341  MOV    d= 52 a=173 b=  0 k=  0 x=    0
- 342  SUB    d=177 a= 54 b=176 k=  0 x=    0
- 343  MULV   d=178 a=177 b=137 k=  0 x=    9
- 344  ADD    d=179 a= 53 b=178 k=  0 x=    0
- 345  MOV    d= 54 a=179 b=  0 k=  0 x=    0
- 346  MOV    d= 53 a=176 b=  0 k=  0 x=    0
- 347  MUL    d=180 a= 89 b=  0 k=162 x=    9
- 348  ADD    d=181 a=114 b=180 k=  0 x=    0
- 349  MOV    d= 78 a=181 b=  0 k=  0 x=    0
- 350  MUL    d=182 a= 99 b=  0 k=166 x=    9
- 351  ADD    d=183 a=115 b=182 k=  0 x=    0
+ 314  MULV   d=175 a=174 b=137 k=  0 x=    9
+ 315  MUL    d=110 a=104 b=  0 k=163 x=    9
+ 316  MUL    d=111 a= 51 b=  0 k=164 x=    9
+ 317  ADD    d=156 a= 46 b=155 k=  0 x=    0
+ 318  ADD    d=176 a= 52 b=175 k=  0 x=    0
+ 319  MUL    d=112 a= 53 b=  0 k=165 x=    9
+ 320  SUB    d=157 a= 48 b=156 k=  0 x=    0
+ 321  SUB    d=177 a= 54 b=176 k=  0 x=    0
+ 322  MUL    d=115 a=109 b=  0 k=167 x=    9
+ 323  MULV   d=158 a=157 b=127 k=  0 x=    9
+ 324  MULV   d=178 a=177 b=137 k=  0 x=    9
+ 325  MUL    d=180 a= 89 b=  0 k=162 x=    9
+ 326  MUL    d=182 a= 99 b=  0 k=166 x=    9
+ 327  ADD    d=113 a=110 b=111 k=  0 x=    0
+ 328  ADD    d=114 a=113 b=112 k=  0 x=    0
+ 329  ADD    d=159 a= 47 b=158 k=  0 x=    0
+ 330  ADD    d=179 a= 53 b=178 k=  0 x=    0
+ 331  ADD    d=181 a=114 b=180 k=  0 x=    0
+ 332  ADD    d=183 a=115 b=182 k=  0 x=    0
+ 333  MOV    d= 29 a= 76 b=  0 k=  0 x=    0
+ 334  MOV    d= 30 a= 84 b=  0 k=  0 x=    0
+ 335  MOV    d= 31 a= 89 b=  0 k=  0 x=    0
+ 336  MOV    d= 32 a= 77 b=  0 k=  0 x=    0
+ 337  MOV    d= 33 a= 94 b=  0 k=  0 x=    0
+ 338  MOV    d= 34 a= 99 b=  0 k=  0 x=    0
+ 339  MOV    d= 43 a=144 b=  0 k=  0 x=    0
+ 340  MOV    d= 44 a=147 b=  0 k=  0 x=    0
+ 341  MOV    d= 45 a=150 b=  0 k=  0 x=    0
+ 342  MOV    d= 46 a=153 b=  0 k=  0 x=    0
+ 343  MOV    d= 48 a=159 b=  0 k=  0 x=    0
+ 344  MOV    d= 47 a=156 b=  0 k=  0 x=    0
+ 345  MOV    d= 49 a=164 b=  0 k=  0 x=    0
+ 346  MOV    d= 50 a=167 b=  0 k=  0 x=    0
+ 347  MOV    d= 51 a=170 b=  0 k=  0 x=    0
+ 348  MOV    d= 52 a=173 b=  0 k=  0 x=    0
+ 349  MOV    d= 54 a=179 b=  0 k=  0 x=    0
+ 350  MOV    d= 53 a=176 b=  0 k=  0 x=    0
+ 351  MOV    d= 78 a=181 b=  0 k=  0 x=    0
  352  MOV    d= 79 a=183 b=  0 k=  0 x=    0
  353  JMP    d=  0 a=  0 b=  0 k=  0 x=  712
- 354  MUL    d= 80 a= 76 b=  0 k=109 x=    9
- 355  MUL    d= 81 a= 77 b=  0 k=110 x=    9
- 356  ADD    d= 82 a= 80 b= 81 k=  0 x=    0
- 357  MUL    d= 83 a= 26 b=  0 k=111 x=    7
- 358  MUL    d= 84 a= 82 b=  0 k=112 x=    7
- 359  MUL    d= 85 a= 27 b=  0 k=113 x=    9
- 360  ADD    d= 86 a= 83 b= 84 k=  0 x=    0
- 361  ADD    d= 87 a= 86 b= 85 k=  0 x=    0
- 362  MUL    d= 88 a= 27 b=  0 k=114 x=    7
- 363  MUL    d= 89 a= 87 b=  0 k=115 x=    7
- 364  MUL    d= 90 a= 28 b=  0 k=116 x=    9
- 365  ADD    d= 91 a= 88 b= 89 k=  0 x=    0
- 366  ADD    d= 92 a= 91 b= 90 k=  0 x=    0
- 367  MOV    d= 26 a= 82 b=  0 k=  0 x=    0
- 368  MOV    d= 27 a= 87 b=  0 k=  0 x=    0
- 369  MOV    d= 28 a= 92 b=  0 k=  0 x=    0
- 370  MRD    d= 93 a=  0 b=  0 k= 36 x=    2
- 371  MUL    d= 94 a= 93 b=  0 k=123 x=    9
- 372  MUL    d= 95 a= 82 b=  0 k=124 x=    9
- 373  ADD    d= 96 a= 94 b= 95 k=  0 x=    0
- 374  MWR    d=  0 a= 96 b=  0 k= 42 x=    2
- 375  MRD    d= 97 a=  0 b=  0 k= 36 x=    2
- 376  MUL    d= 98 a= 97 b=  0 k=126 x=    7
- 377  MUL    d= 99 a= 82 b=  0 k=127 x=    7
- 378  ADD    d=100 a= 98 b= 99 k=  0 x=    0
- 379  MRD    d=101 a=  0 b=  0 k= 40 x=    2
- 380  MUL    d=102 a=101 b=  0 k=129 x=    9
- 381  MUL    d=103 a=100 b=  0 k=130 x=    9
- 382  ADD    d=104 a=102 b=103 k=  0 x=    0
- 383  MWR    d=  0 a=104 b=  0 k= 44 x=    2
- 384  MRD    d=105 a=  0 b=  0 k= 37 x=    2
- 385  MUL    d=106 a= 35 b=  0 k=119 x=    7
- 386  MUL    d=107 a=105 b=  0 k=120 x=    7
- 387  MUL    d=108 a= 42 b=  0 k=121 x=    9
- 388  ADD    d=109 a=106 b=107 k=  0 x=    0
- 389  ADD    d=110 a=109 b=108 k=  0 x=    0
- 390  MRD    d=111 a=  0 b=  0 k= 40 x=    2
- 391  MUL    d=112 a=111 b=  0 k=132 x=    7
- 392  MUL    d=113 a=100 b=  0 k=133 x=    7
- 393  MUL    d=114 a=110 b=  0 k=134 x=    9
- 394  ADD    d=115 a=112 b=113 k=  0 x=    0
- 395  ADD    d=116 a=115 b=114 k=  0 x=    0
- 396  MWR    d=  0 a=116 b=  0 k= 45 x=    2
- 397  MOV    d= 41 a=105 b=  0 k=  0 x=    0
- 398  MOV    d= 42 a=110 b=  0 k=  0 x=    0
- 399  MRD    d=117 a=  0 b=  0 k= 37 x=    2
- 400  MUL    d=118 a=117 b=  0 k=153 x=    9
- 401  MRD    d=119 a=  0 b=  0 k= 38 x=    2
- 402  MUL    d=120 a=119 b=  0 k=154 x=    9
- 403  MRD    d=121 a=  0 b=  0 k= 39 x=    2
- 404  MUL    d=122 a=121 b=  0 k=155 x=    9
- 405  MRD    d=123 a=  0 b=  0 k= 47 x=    2
- 406  MUL    d=124 a=123 b=  0 k=156 x=    9
- 407  MRD    d=125 a=  0 b=  0 k= 48 x=    2
- 408  MUL    d=126 a=125 b=  0 k=157 x=    9
- 409  MRD    d=127 a=  0 b=  0 k= 49 x=    2
- 410  MUL    d=128 a=127 b=  0 k=158 x=    9
- 411  MRD    d=129 a=  0 b=  0 k= 50 x=    2
- 412  MUL    d=130 a=129 b=  0 k=159 x=    9
- 413  ADD    d=131 a=118 b=120 k=  0 x=    0
- 414  ADD    d=132 a=131 b=122 k=  0 x=    0
- 415  ADD    d=133 a=132 b=124 k=  0 x=    0
- 416  ADD    d=134 a=133 b=126 k=  0 x=    0
- 417  ADD    d=135 a=134 b=128 k=  0 x=    0
- 418  ADD    d=136 a=135 b=130 k=  0 x=    0
- 419  MRD    d=137 a=  0 b=  0 k= 53 x=    2
- 420  MUL    d=138 a=137 b=  0 k=180 x=    9
- 421  MRD    d=139 a=  0 b=  0 k= 54 x=    2
- 422  MUL    d=140 a=139 b=  0 k=181 x=    9
- 423  MRD    d=141 a=  0 b=  0 k= 55 x=    2
- 424  MUL    d=142 a=141 b=  0 k=182 x=    9
- 425  MRD    d=143 a=  0 b=  0 k= 56 x=    2
- 426  MUL    d=144 a=143 b=  0 k=183 x=    9
- 427  MRD    d=145 a=  0 b=  0 k= 57 x=    2
- 428  MUL    d=146 a=145 b=  0 k=184 x=    9
- 429  MRD    d=147 a=  0 b=  0 k= 58 x=    2
- 430  MUL    d=148 a=147 b=  0 k=185 x=    9
- 431  MRD    d=149 a=  0 b=  0 k= 59 x=    2
- 432  MUL    d=150 a=149 b=  0 k=186 x=    9
- 433  ADD    d=151 a=138 b=140 k=  0 x=    0
- 434  ADD    d=152 a=151 b=142 k=  0 x=    0
- 435  ADD    d=153 a=152 b=144 k=  0 x=    0
- 436  ADD    d=154 a=153 b=146 k=  0 x=    0
- 437  ADD    d=155 a=154 b=148 k=  0 x=    0
- 438  ADD    d=156 a=155 b=150 k=  0 x=    0
- 439  MWR    d=  0 a=136 b=  0 k= 61 x=    2
- 440  MWR    d=  0 a=156 b=  0 k= 62 x=    2
- 441  MRD    d=157 a=  0 b=  0 k= 60 x=    0
- 442  MUL    d=158 a=157 b=  0 k=187 x=    9
- 443  ADD    d=159 a=156 b=158 k=  0 x=    0
- 444  MRD    d=160 a=  0 b=  0 k= 41 x=    2
- 445  MUL    d=161 a=160 b=  0 k=136 x=    9
- 446  MUL    d=162 a=159 b=  0 k=137 x=    9
- 447  ADD    d=163 a=161 b=162 k=  0 x=    0
- 448  MWR    d=  0 a=163 b=  0 k= 46 x=    2
- 449  MRD    d=164 a=  0 b=  0 k= 41 x=    2
- 450  MUL    d=165 a=164 b=  0 k=139 x=    7
- 451  MUL    d=166 a=159 b=  0 k=140 x=    7
- 452  ADD    d=167 a=165 b=166 k=  0 x=    0
- 453  MRD    d=168 a=  0 b=  0 k= 51 x=    0
- 454  MUL    d=169 a=168 b=  0 k=160 x=    9
- 455  ADD    d=170 a=136 b=169 k=  0 x=    0
- 456  MRD    d=171 a=  0 b=  0 k= 43 x=    2
- 457  MUL    d=172 a=171 b=  0 k=142 x=    9
- 458  MUL    d=173 a=170 b=  0 k=143 x=    9
- 459  ADD    d=174 a=172 b=173 k=  0 x=    0
- 460  MWR    d=  0 a=174 b=  0 k= 52 x=    2
- 461  MRD    d=175 a=  0 b=  0 k= 41 x=    2
- 462  MUL    d=176 a=175 b=  0 k=139 x=    7
- 463  MUL    d=177 a=170 b=  0 k=140 x=    7
- 464  ADD    d=178 a=176 b=177 k=  0 x=    0
- 465  MUL    d=179 a= 92 b=  0 k=118 x=    7
- 466  SAT18  d=180 a=179 b=  0 k=  0 x=    0
- 467  MUL    d=181 a=180 b=  0 k=131 x=    7
- 468  SAT18  d=182 a=181 b=  0 k=  0 x=    0
- 469  MUL    d=183 a=182 b=  0 k=135 x=    7
- 470  SAT18  d=184 a=183 b=  0 k=  0 x=    0
- 471  MUL    d=185 a=184 b=  0 k=138 x=    7
- 472  SAT18  d=186 a=185 b=  0 k=  0 x=    0
- 473  MUL    d=187 a=186 b=  0 k=141 x=    7
- 474  SAT18  d=188 a=187 b=  0 k=  0 x=    0
- 475  MUL    d=189 a=188 b=  0 k=144 x=    7
- 476  SAT18  d=190 a=189 b=  0 k=  0 x=    0
- 477  MUL    d=191 a=180 b=  0 k=145 x=    9
- 478  MUL    d=192 a=182 b=  0 k=146 x=    9
- 479  MUL    d=193 a=184 b=  0 k=147 x=    9
- 480  MUL    d=194 a=186 b=  0 k=148 x=    9
- 481  MUL    d=195 a=188 b=  0 k=149 x=    9
- 482  MUL    d=196 a=190 b=  0 k=150 x=    9
- 483  ADD    d=197 a=191 b=192 k=  0 x=    0
- 484  ADD    d=198 a=197 b=193 k=  0 x=    0
- 485  ADD    d=199 a=198 b=194 k=  0 x=    0
- 486  ADD    d=200 a=199 b=195 k=  0 x=    0
- 487  ADD    d=201 a=200 b=196 k=  0 x=    0
- 488  MUL    d=202 a=201 b=  0 k=161 x=    9
- 489  MUL    d=203 a= 35 b=  0 k=162 x=    7
- 490  MUL    d=204 a=202 b=  0 k=163 x=    7
- 491  MUL    d=205 a= 36 b=  0 k=164 x=    9
- 492  ADD    d=206 a=203 b=204 k=  0 x=    0
- 493  ADD    d=207 a=206 b=205 k=  0 x=    0
- 494  MUL    d=208 a= 39 b=  0 k=165 x=    7
- 495  MUL    d=209 a= 38 b=  0 k=166 x=    7
- 496  MUL    d=210 a= 37 b=  0 k=167 x=    7
- 497  MUL    d=211 a= 36 b=  0 k=168 x=    7
- 498  MUL    d=212 a=207 b=  0 k=169 x=    7
- 499  ADD    d=213 a=208 b=209 k=  0 x=    0
- 500  ADD    d=214 a=213 b=210 k=  0 x=    0
- 501  ADD    d=215 a=214 b=211 k=  0 x=    0
- 502  ADD    d=216 a=215 b=212 k=  0 x=    0
- 503  MUL    d=217 a= 38 b=  0 k=170 x=    7
- 504  MUL    d=218 a=216 b=  0 k=171 x=    7
- 505  MUL    d=219 a= 40 b=  0 k=172 x=    9
- 506  ADD    d=220 a=217 b=218 k=  0 x=    0
- 507  ADD    d=221 a=220 b=219 k=  0 x=    0
- 508  MOV    d= 35 a=202 b=  0 k=  0 x=    0
- 509  MOV    d= 37 a= 36 b=  0 k=  0 x=    0
- 510  MOV    d= 36 a=207 b=  0 k=  0 x=    0
- 511  MOV    d= 39 a= 38 b=  0 k=  0 x=    0
- 512  MOV    d= 38 a=216 b=  0 k=  0 x=    0
- 513  MOV    d= 40 a=221 b=  0 k=  0 x=    0
- 514  MUL    d=222 a= 76 b=  0 k=173 x=    9
- 515  MUL    d=223 a=167 b=  0 k=175 x=    9
- 516  MUL    d=224 a=221 b=  0 k=176 x=    9
- 517  ADD    d=225 a=222 b=223 k=  0 x=    0
- 518  ADD    d=226 a=225 b=224 k=  0 x=    0
- 519  MOV    d= 78 a=226 b=  0 k=  0 x=    0
- 520  MUL    d=227 a= 77 b=  0 k=177 x=    9
- 521  MUL    d=228 a=178 b=  0 k=178 x=    9
- 522  MUL    d=229 a=221 b=  0 k=179 x=    9
- 523  ADD    d=230 a=227 b=228 k=  0 x=    0
- 524  ADD    d=231 a=230 b=229 k=  0 x=    0
+ 354  MRD    d= 93 a=  0 b=  0 k= 36 x=    2
+ 355  MUL    d= 80 a= 76 b=  0 k=109 x=    9
+ 356  MUL    d= 81 a= 77 b=  0 k=110 x=    9
+ 357  ADD    d= 82 a= 80 b= 81 k=  0 x=    0
+ 358  MUL    d= 94 a= 93 b=  0 k=123 x=    9
+ 359  MUL    d= 95 a= 82 b=  0 k=124 x=    9
+ 360  ADD    d= 96 a= 94 b= 95 k=  0 x=    0
+ 361  MWR    d=  0 a= 96 b=  0 k= 42 x=    2
+ 362  MRD    d= 97 a=  0 b=  0 k= 36 x=    2
+ 363  MRD    d=101 a=  0 b=  0 k= 40 x=    2
+ 364  MUL    d= 98 a= 97 b=  0 k=126 x=    7
+ 365  MUL    d= 99 a= 82 b=  0 k=127 x=    7
+ 366  ADD    d=100 a= 98 b= 99 k=  0 x=    0
+ 367  MUL    d=102 a=101 b=  0 k=129 x=    9
+ 368  MUL    d=103 a=100 b=  0 k=130 x=    9
+ 369  ADD    d=104 a=102 b=103 k=  0 x=    0
+ 370  MWR    d=  0 a=104 b=  0 k= 44 x=    2
+ 371  MRD    d=105 a=  0 b=  0 k= 37 x=    2
+ 372  MRD    d=111 a=  0 b=  0 k= 40 x=    2
+ 373  MUL    d=106 a= 35 b=  0 k=119 x=    7
+ 374  MUL    d=107 a=105 b=  0 k=120 x=    7
+ 375  MUL    d=108 a= 42 b=  0 k=121 x=    9
+ 376  ADD    d=109 a=106 b=107 k=  0 x=    0
+ 377  ADD    d=110 a=109 b=108 k=  0 x=    0
+ 378  MUL    d=112 a=111 b=  0 k=132 x=    7
+ 379  MUL    d=113 a=100 b=  0 k=133 x=    7
+ 380  MUL    d=114 a=110 b=  0 k=134 x=    9
+ 381  ADD    d=115 a=112 b=113 k=  0 x=    0
+ 382  ADD    d=116 a=115 b=114 k=  0 x=    0
+ 383  MWR    d=  0 a=116 b=  0 k= 45 x=    2
+ 384  MRD    d=117 a=  0 b=  0 k= 37 x=    2
+ 385  MRD    d=119 a=  0 b=  0 k= 38 x=    2
+ 386  MRD    d=121 a=  0 b=  0 k= 39 x=    2
+ 387  MRD    d=123 a=  0 b=  0 k= 47 x=    2
+ 388  MRD    d=125 a=  0 b=  0 k= 48 x=    2
+ 389  MRD    d=127 a=  0 b=  0 k= 49 x=    2
+ 390  MRD    d=129 a=  0 b=  0 k= 50 x=    2
+ 391  MRD    d=137 a=  0 b=  0 k= 53 x=    2
+ 392  MRD    d=139 a=  0 b=  0 k= 54 x=    2
+ 393  MRD    d=141 a=  0 b=  0 k= 55 x=    2
+ 394  MRD    d=143 a=  0 b=  0 k= 56 x=    2
+ 395  MRD    d=145 a=  0 b=  0 k= 57 x=    2
+ 396  MRD    d=147 a=  0 b=  0 k= 58 x=    2
+ 397  MRD    d=149 a=  0 b=  0 k= 59 x=    2
+ 398  MUL    d=118 a=117 b=  0 k=153 x=    9
+ 399  MUL    d=120 a=119 b=  0 k=154 x=    9
+ 400  MUL    d=122 a=121 b=  0 k=155 x=    9
+ 401  MUL    d=138 a=137 b=  0 k=180 x=    9
+ 402  MUL    d=140 a=139 b=  0 k=181 x=    9
+ 403  MUL    d=124 a=123 b=  0 k=156 x=    9
+ 404  MUL    d=142 a=141 b=  0 k=182 x=    9
+ 405  MUL    d=126 a=125 b=  0 k=157 x=    9
+ 406  MUL    d=144 a=143 b=  0 k=183 x=    9
+ 407  MUL    d=128 a=127 b=  0 k=158 x=    9
+ 408  ADD    d=131 a=118 b=120 k=  0 x=    0
+ 409  MUL    d=146 a=145 b=  0 k=184 x=    9
+ 410  MUL    d=130 a=129 b=  0 k=159 x=    9
+ 411  ADD    d=132 a=131 b=122 k=  0 x=    0
+ 412  MUL    d=148 a=147 b=  0 k=185 x=    9
+ 413  ADD    d=151 a=138 b=140 k=  0 x=    0
+ 414  ADD    d=133 a=132 b=124 k=  0 x=    0
+ 415  MUL    d=150 a=149 b=  0 k=186 x=    9
+ 416  ADD    d=152 a=151 b=142 k=  0 x=    0
+ 417  ADD    d=134 a=133 b=126 k=  0 x=    0
+ 418  ADD    d=153 a=152 b=144 k=  0 x=    0
+ 419  ADD    d=135 a=134 b=128 k=  0 x=    0
+ 420  ADD    d=154 a=153 b=146 k=  0 x=    0
+ 421  ADD    d=136 a=135 b=130 k=  0 x=    0
+ 422  ADD    d=155 a=154 b=148 k=  0 x=    0
+ 423  ADD    d=156 a=155 b=150 k=  0 x=    0
+ 424  MWR    d=  0 a=136 b=  0 k= 61 x=    2
+ 425  MWR    d=  0 a=156 b=  0 k= 62 x=    2
+ 426  MRD    d=157 a=  0 b=  0 k= 60 x=    0
+ 427  MRD    d=160 a=  0 b=  0 k= 41 x=    2
+ 428  MUL    d=158 a=157 b=  0 k=187 x=    9
+ 429  ADD    d=159 a=156 b=158 k=  0 x=    0
+ 430  MUL    d=161 a=160 b=  0 k=136 x=    9
+ 431  MUL    d=162 a=159 b=  0 k=137 x=    9
+ 432  ADD    d=163 a=161 b=162 k=  0 x=    0
+ 433  MWR    d=  0 a=163 b=  0 k= 46 x=    2
+ 434  MRD    d=164 a=  0 b=  0 k= 41 x=    2
+ 435  MUL    d= 83 a= 26 b=  0 k=111 x=    7
+ 436  MUL    d= 84 a= 82 b=  0 k=112 x=    7
+ 437  MUL    d= 85 a= 27 b=  0 k=113 x=    9
+ 438  ADD    d= 86 a= 83 b= 84 k=  0 x=    0
+ 439  ADD    d= 87 a= 86 b= 85 k=  0 x=    0
+ 440  MUL    d= 88 a= 27 b=  0 k=114 x=    7
+ 441  MUL    d= 89 a= 87 b=  0 k=115 x=    7
+ 442  MUL    d= 90 a= 28 b=  0 k=116 x=    9
+ 443  MRD    d=168 a=  0 b=  0 k= 51 x=    0
+ 444  ADD    d= 91 a= 88 b= 89 k=  0 x=    0
+ 445  ADD    d= 92 a= 91 b= 90 k=  0 x=    0
+ 446  MUL    d=179 a= 92 b=  0 k=118 x=    7
+ 447  SAT18  d=180 a=179 b=  0 k=  0 x=    0
+ 448  MUL    d=181 a=180 b=  0 k=131 x=    7
+ 449  SAT18  d=182 a=181 b=  0 k=  0 x=    0
+ 450  MUL    d=183 a=182 b=  0 k=135 x=    7
+ 451  MRD    d=171 a=  0 b=  0 k= 43 x=    2
+ 452  SAT18  d=184 a=183 b=  0 k=  0 x=    0
+ 453  MUL    d=185 a=184 b=  0 k=138 x=    7
+ 454  SAT18  d=186 a=185 b=  0 k=  0 x=    0
+ 455  MUL    d=187 a=186 b=  0 k=141 x=    7
+ 456  MUL    d=169 a=168 b=  0 k=160 x=    9
+ 457  SAT18  d=188 a=187 b=  0 k=  0 x=    0
+ 458  MUL    d=189 a=188 b=  0 k=144 x=    7
+ 459  MUL    d=191 a=180 b=  0 k=145 x=    9
+ 460  MUL    d=192 a=182 b=  0 k=146 x=    9
+ 461  ADD    d=170 a=136 b=169 k=  0 x=    0
+ 462  MUL    d=193 a=184 b=  0 k=147 x=    9
+ 463  MUL    d=172 a=171 b=  0 k=142 x=    9
+ 464  MUL    d=173 a=170 b=  0 k=143 x=    9
+ 465  MUL    d=194 a=186 b=  0 k=148 x=    9
+ 466  SAT18  d=190 a=189 b=  0 k=  0 x=    0
+ 467  MUL    d=195 a=188 b=  0 k=149 x=    9
+ 468  MUL    d=196 a=190 b=  0 k=150 x=    9
+ 469  ADD    d=197 a=191 b=192 k=  0 x=    0
+ 470  ADD    d=198 a=197 b=193 k=  0 x=    0
+ 471  ADD    d=174 a=172 b=173 k=  0 x=    0
+ 472  ADD    d=199 a=198 b=194 k=  0 x=    0
+ 473  MWR    d=  0 a=174 b=  0 k= 52 x=    2
+ 474  ADD    d=200 a=199 b=195 k=  0 x=    0
+ 475  MRD    d=175 a=  0 b=  0 k= 41 x=    2
+ 476  ADD    d=201 a=200 b=196 k=  0 x=    0
+ 477  MUL    d=202 a=201 b=  0 k=161 x=    9
+ 478  MUL    d=203 a= 35 b=  0 k=162 x=    7
+ 479  MUL    d=204 a=202 b=  0 k=163 x=    7
+ 480  MUL    d=205 a= 36 b=  0 k=164 x=    9
+ 481  MUL    d=208 a= 39 b=  0 k=165 x=    7
+ 482  MUL    d=209 a= 38 b=  0 k=166 x=    7
+ 483  ADD    d=206 a=203 b=204 k=  0 x=    0
+ 484  MUL    d=210 a= 37 b=  0 k=167 x=    7
+ 485  ADD    d=207 a=206 b=205 k=  0 x=    0
+ 486  MUL    d=211 a= 36 b=  0 k=168 x=    7
+ 487  MUL    d=212 a=207 b=  0 k=169 x=    7
+ 488  ADD    d=213 a=208 b=209 k=  0 x=    0
+ 489  ADD    d=214 a=213 b=210 k=  0 x=    0
+ 490  ADD    d=215 a=214 b=211 k=  0 x=    0
+ 491  ADD    d=216 a=215 b=212 k=  0 x=    0
+ 492  MUL    d=165 a=164 b=  0 k=139 x=    7
+ 493  MUL    d=166 a=159 b=  0 k=140 x=    7
+ 494  MUL    d=176 a=175 b=  0 k=139 x=    7
+ 495  MUL    d=177 a=170 b=  0 k=140 x=    7
+ 496  MUL    d=217 a= 38 b=  0 k=170 x=    7
+ 497  MUL    d=218 a=216 b=  0 k=171 x=    7
+ 498  MUL    d=219 a= 40 b=  0 k=172 x=    9
+ 499  ADD    d=167 a=165 b=166 k=  0 x=    0
+ 500  ADD    d=178 a=176 b=177 k=  0 x=    0
+ 501  ADD    d=220 a=217 b=218 k=  0 x=    0
+ 502  ADD    d=221 a=220 b=219 k=  0 x=    0
+ 503  MUL    d=222 a= 76 b=  0 k=173 x=    9
+ 504  MUL    d=223 a=167 b=  0 k=175 x=    9
+ 505  MUL    d=227 a= 77 b=  0 k=177 x=    9
+ 506  MUL    d=228 a=178 b=  0 k=178 x=    9
+ 507  MUL    d=224 a=221 b=  0 k=176 x=    9
+ 508  MUL    d=229 a=221 b=  0 k=179 x=    9
+ 509  ADD    d=225 a=222 b=223 k=  0 x=    0
+ 510  ADD    d=230 a=227 b=228 k=  0 x=    0
+ 511  MOV    d= 37 a= 36 b=  0 k=  0 x=    0
+ 512  MOV    d= 39 a= 38 b=  0 k=  0 x=    0
+ 513  ADD    d=226 a=225 b=224 k=  0 x=    0
+ 514  ADD    d=231 a=230 b=229 k=  0 x=    0
+ 515  MOV    d= 26 a= 82 b=  0 k=  0 x=    0
+ 516  MOV    d= 27 a= 87 b=  0 k=  0 x=    0
+ 517  MOV    d= 28 a= 92 b=  0 k=  0 x=    0
+ 518  MOV    d= 41 a=105 b=  0 k=  0 x=    0
+ 519  MOV    d= 42 a=110 b=  0 k=  0 x=    0
+ 520  MOV    d= 35 a=202 b=  0 k=  0 x=    0
+ 521  MOV    d= 36 a=207 b=  0 k=  0 x=    0
+ 522  MOV    d= 38 a=216 b=  0 k=  0 x=    0
+ 523  MOV    d= 40 a=221 b=  0 k=  0 x=    0
+ 524  MOV    d= 78 a=226 b=  0 k=  0 x=    0
  525  MOV    d= 79 a=231 b=  0 k=  0 x=    0
  526  JMP    d=  0 a=  0 b=  0 k=  0 x=  712
- 527  MUL    d= 80 a= 76 b=  0 k=109 x=    9
- 528  MUL    d= 81 a= 77 b=  0 k=110 x=    9
- 529  ADD    d= 82 a= 80 b= 81 k=  0 x=    0
- 530  MUL    d= 83 a= 26 b=  0 k=111 x=    7
- 531  MUL    d= 84 a= 82 b=  0 k=112 x=    7
- 532  MUL    d= 85 a= 27 b=  0 k=113 x=    9
- 533  ADD    d= 86 a= 83 b= 84 k=  0 x=    0
- 534  ADD    d= 87 a= 86 b= 85 k=  0 x=    0
- 535  MUL    d= 88 a= 27 b=  0 k=114 x=    7
- 536  MUL    d= 89 a= 87 b=  0 k=115 x=    7
- 537  MUL    d= 90 a= 28 b=  0 k=116 x=    9
- 538  ADD    d= 91 a= 88 b= 89 k=  0 x=    0
- 539  ADD    d= 92 a= 91 b= 90 k=  0 x=    0
- 540  MOV    d= 26 a= 82 b=  0 k=  0 x=    0
- 541  MOV    d= 27 a= 87 b=  0 k=  0 x=    0
- 542  MOV    d= 28 a= 92 b=  0 k=  0 x=    0
- 543  MRD    d= 93 a=  0 b=  0 k= 36 x=    2
- 544  MRD    d= 94 a=  0 b=  0 k= 37 x=    2
- 545  MRD    d= 95 a=  0 b=  0 k= 38 x=    2
- 546  MUL    d= 96 a= 93 b=  0 k=117 x=    9
- 547  ADD    d= 97 a= 92 b= 96 k=  0 x=    0
- 548  MWR    d=  0 a= 97 b=  0 k= 39 x=    2
- 549  MUL    d= 98 a= 94 b=  0 k=118 x=    9
- 550  MUL    d= 99 a= 93 b=  0 k=119 x=    9
- 551  ADD    d=100 a= 98 b= 99 k=  0 x=    0
- 552  MWR    d=  0 a=100 b=  0 k= 40 x=    2
- 553  MUL    d=101 a= 94 b=  0 k=120 x=    7
- 554  MUL    d=102 a= 93 b=  0 k=121 x=    7
- 555  ADD    d=103 a=101 b=102 k=  0 x=    0
- 556  MUL    d=104 a= 94 b=  0 k=122 x=    9
- 557  MUL    d=105 a=103 b=  0 k=123 x=    9
- 558  ADD    d=106 a=104 b=105 k=  0 x=    0
- 559  MWR    d=  0 a=106 b=  0 k= 41 x=    2
- 560  MUL    d=107 a= 95 b=  0 k=124 x=    7
- 561  MUL    d=108 a=103 b=  0 k=125 x=    7
- 562  ADD    d=109 a=107 b=108 k=  0 x=    0
- 563  MRD    d=110 a=  0 b=  0 k= 52 x=    2
- 564  MRD    d=111 a=  0 b=  0 k= 53 x=    2
- 565  MUL    d=112 a= 55 b=  0 k=165 x=    9
- 566  MUL    d=113 a=110 b=  0 k=166 x=    9
- 567  MUL    d=114 a=109 b=  0 k=167 x=    9
+ 527  MRD    d= 93 a=  0 b=  0 k= 36 x=    2
+ 528  MRD    d= 94 a=  0 b=  0 k= 37 x=    2
+ 529  MUL    d= 80 a= 76 b=  0 k=109 x=    9
+ 530  MUL    d= 81 a= 77 b=  0 k=110 x=    9
+ 531  MRD    d= 95 a=  0 b=  0 k= 38 x=    2
+ 532  ADD    d= 82 a= 80 b= 81 k=  0 x=    0
+ 533  MUL    d= 83 a= 26 b=  0 k=111 x=    7
+ 534  MUL    d= 84 a= 82 b=  0 k=112 x=    7
+ 535  MUL    d= 85 a= 27 b=  0 k=113 x=    9
+ 536  ADD    d= 86 a= 83 b= 84 k=  0 x=    0
+ 537  ADD    d= 87 a= 86 b= 85 k=  0 x=    0
+ 538  MUL    d=101 a= 94 b=  0 k=120 x=    7
+ 539  MUL    d=102 a= 93 b=  0 k=121 x=    7
+ 540  MUL    d= 88 a= 27 b=  0 k=114 x=    7
+ 541  MUL    d= 89 a= 87 b=  0 k=115 x=    7
+ 542  MUL    d= 90 a= 28 b=  0 k=116 x=    9
+ 543  MUL    d= 96 a= 93 b=  0 k=117 x=    9
+ 544  MUL    d= 98 a= 94 b=  0 k=118 x=    9
+ 545  MUL    d= 99 a= 93 b=  0 k=119 x=    9
+ 546  ADD    d=103 a=101 b=102 k=  0 x=    0
+ 547  ADD    d= 91 a= 88 b= 89 k=  0 x=    0
+ 548  MUL    d=104 a= 94 b=  0 k=122 x=    9
+ 549  MUL    d=105 a=103 b=  0 k=123 x=    9
+ 550  ADD    d= 92 a= 91 b= 90 k=  0 x=    0
+ 551  ADD    d= 97 a= 92 b= 96 k=  0 x=    0
+ 552  MWR    d=  0 a= 97 b=  0 k= 39 x=    2
+ 553  ADD    d=100 a= 98 b= 99 k=  0 x=    0
+ 554  MWR    d=  0 a=100 b=  0 k= 40 x=    2
+ 555  ADD    d=106 a=104 b=105 k=  0 x=    0
+ 556  MWR    d=  0 a=106 b=  0 k= 41 x=    2
+ 557  MRD    d=110 a=  0 b=  0 k= 52 x=    2
+ 558  MRD    d=111 a=  0 b=  0 k= 53 x=    2
+ 559  MUL    d=107 a= 95 b=  0 k=124 x=    7
+ 560  MUL    d=108 a=103 b=  0 k=125 x=    7
+ 561  ADD    d=109 a=107 b=108 k=  0 x=    0
+ 562  MUL    d=112 a= 55 b=  0 k=165 x=    9
+ 563  MUL    d=113 a=110 b=  0 k=166 x=    9
+ 564  MUL    d=114 a=109 b=  0 k=167 x=    9
+ 565  MUL    d=117 a= 56 b=  0 k=168 x=    9
+ 566  MUL    d=118 a=111 b=  0 k=169 x=    9
+ 567  MUL    d=119 a=109 b=  0 k=170 x=    9
  568  ADD    d=115 a=112 b=113 k=  0 x=    0
  569  ADD    d=116 a=115 b=114 k=  0 x=    0
- 570  MWR    d=  0 a=116 b=  0 k= 56 x=    2
- 571  MOV    d= 55 a=110 b=  0 k=  0 x=    0
- 572  MUL    d=117 a= 56 b=  0 k=168 x=    9
- 573  MUL    d=118 a=111 b=  0 k=169 x=    9
- 574  MUL    d=119 a=109 b=  0 k=170 x=    9
- 575  ADD    d=120 a=117 b=118 k=  0 x=    0
- 576  ADD    d=121 a=120 b=119 k=  0 x=    0
- 577  MWR    d=  0 a=121 b=  0 k= 58 x=    2
- 578  MOV    d= 56 a=111 b=  0 k=  0 x=    0
- 579  MRD    d=122 a=  0 b=  0 k= 57 x=    2
- 580  MRD    d=123 a=  0 b=  0 k= 59 x=    2
- 581  MUL    d=124 a= 57 b=  0 k=179 x=    9
- 582  MUL    d=125 a=122 b=  0 k=180 x=    9
- 583  MUL    d=126 a=109 b=  0 k=181 x=    9
- 584  ADD    d=127 a=124 b=125 k=  0 x=    0
- 585  ADD    d=128 a=127 b=126 k=  0 x=    0
- 586  MWR    d=  0 a=128 b=  0 k= 61 x=    2
- 587  MOV    d= 57 a=122 b=  0 k=  0 x=    0
- 588  MUL    d=129 a= 58 b=  0 k=182 x=    9
- 589  MUL    d=130 a=123 b=  0 k=183 x=    9
- 590  MUL    d=131 a=109 b=  0 k=184 x=    9
- 591  ADD    d=132 a=129 b=130 k=  0 x=    0
- 592  ADD    d=133 a=132 b=131 k=  0 x=    0
- 593  MWR    d=  0 a=133 b=  0 k= 62 x=    2
- 594  MOV    d= 58 a=123 b=  0 k=  0 x=    0
- 595  MRD    d=134 a=  0 b=  0 k= 42 x=    2
- 596  MRD    d=135 a=  0 b=  0 k= 43 x=    2
- 597  MRD    d=136 a=  0 b=  0 k= 44 x=    2
- 598  MRD    d=137 a=  0 b=  0 k= 45 x=    2
- 599  MRD    d=138 a=  0 b=  0 k= 46 x=    2
- 600  ADD    d=139 a=135 b=136 k=  0 x=    0
- 601  ADD    d=140 a=139 b=137 k=  0 x=    0
- 602  ADD    d=141 a=140 b=138 k=  0 x=    0
- 603  MUL    d=142 a=141 b=  0 k=143 x=    9
- 604  MUL    d=143 a=134 b=  0 k=147 x=    9
- 605  ADD    d=144 a=142 b=143 k=  0 x=    0
- 606  MRD    d=145 a=  0 b=  0 k= 55 x=    2
- 607  MUL    d=146 a=145 b=  0 k=175 x=    9
- 608  MUL    d=147 a=144 b=  0 k=176 x=    9
- 609  ADD    d=148 a=146 b=147 k=  0 x=    0
- 610  MWR    d=  0 a=148 b=  0 k= 60 x=    2
- 611  MUL    d=149 a=145 b=  0 k=177 x=    7
- 612  MUL    d=150 a=144 b=  0 k=178 x=    7
- 613  ADD    d=151 a=149 b=150 k=  0 x=    0
- 614  MRD    d=152 a=  0 b=  0 k= 47 x=    2
- 615  MRD    d=153 a=  0 b=  0 k= 48 x=    2
- 616  MRD    d=154 a=  0 b=  0 k= 49 x=    2
- 617  MRD    d=155 a=  0 b=  0 k= 50 x=    2
- 618  ADD    d=156 a=152 b=153 k=  0 x=    0
- 619  ADD    d=157 a=156 b=154 k=  0 x=    0
- 620  ADD    d=158 a=157 b=155 k=  0 x=    0
- 621  MUL    d=159 a=158 b=  0 k=156 x=    9
- 622  MUL    d=160 a=134 b=  0 k=160 x=    9
- 623  ADD    d=161 a=159 b=160 k=  0 x=    0
- 624  MRD    d=162 a=  0 b=  0 k= 51 x=    2
- 625  MUL    d=163 a=162 b=  0 k=161 x=    9
- 626  MUL    d=164 a=161 b=  0 k=162 x=    9
- 627  ADD    d=165 a=163 b=164 k=  0 x=    0
- 628  MWR    d=  0 a=165 b=  0 k= 54 x=    2
- 629  MUL    d=166 a=162 b=  0 k=163 x=    7
- 630  MUL    d=167 a=161 b=  0 k=164 x=    7
- 631  ADD    d=168 a=166 b=167 k=  0 x=    0
- 632  MUL    d=169 a= 29 b=  0 k=128 x=    7
- 633  MUL    d=170 a= 76 b=  0 k=129 x=    7
- 634  MUL    d=171 a= 30 b=  0 k=130 x=    9
- 635  ADD    d=172 a=169 b=170 k=  0 x=    0
- 636  ADD    d=173 a=172 b=171 k=  0 x=    0
- 637  MUL    d=174 a= 30 b=  0 k=131 x=    7
- 638  MUL    d=175 a=173 b=  0 k=132 x=    7
- 639  MUL    d=176 a= 31 b=  0 k=133 x=    9
- 640  ADD    d=177 a=174 b=175 k=  0 x=    0
- 641  ADD    d=178 a=177 b=176 k=  0 x=    0
- 642  MOV    d= 29 a= 76 b=  0 k=  0 x=    0
- 643  MOV    d= 30 a=173 b=  0 k=  0 x=    0
- 644  MOV    d= 31 a=178 b=  0 k=  0 x=    0
- 645  MUL    d=179 a= 32 b=  0 k=111 x=    7
- 646  MUL    d=180 a= 77 b=  0 k=112 x=    7
- 647  MUL    d=181 a= 33 b=  0 k=113 x=    9
- 648  ADD    d=182 a=179 b=180 k=  0 x=    0
- 649  ADD    d=183 a=182 b=181 k=  0 x=    0
- 650  MUL    d=184 a= 33 b=  0 k=114 x=    7
- 651  MUL    d=185 a=183 b=  0 k=115 x=    7
- 652  MUL    d=186 a= 34 b=  0 k=116 x=    9
- 653  ADD    d=187 a=184 b=185 k=  0 x=    0
- 654  ADD    d=188 a=187 b=186 k=  0 x=    0
- 655  MOV    d= 32 a= 77 b=  0 k=  0 x=    0
- 656  MOV    d= 33 a=183 b=  0 k=  0 x=    0
- 657  MOV    d= 34 a=188 b=  0 k=  0 x=    0
- 658  MUL    d=189 a=178 b=  0 k=148 x=    7
- 659  MUL    d=190 a=188 b=  0 k=149 x=    7
- 660  ADD    d=191 a=189 b=190 k=  0 x=    0
- 661  MUL    d=192 a=188 b=  0 k=136 x=    7
- 662  GSTEP  d=193 a=  0 b=  0 k=126 x=    0
- 663  ADD    d=194 a= 19 b=193 k=  0 x=    0
- 664  ANDM   d=195 a=194 b=  0 k= 23 x=    0
- 665  MOV    d= 19 a=195 b=  0 k=  0 x=    0
- 666  LWRAP  d=196 a= 19 b=  0 k=  0 x=    0
- 667  LDR    d=197 a=  0 b=  0 k=135 x=    0
- 668  SUB    d=198 a=  0 b=197 k=  0 x=    0
- 669  LDR    d=199 a=  0 b=  0 k=134 x=    0
- 670  MULV   d=200 a=196 b=199 k=  0 x=   19
- 671  SHL    d=201 a=198 b=  0 k=  3 x=    0
- 672  ADD    d=202 a=200 b=201 k=  0 x=    0
- 673  ALFOB  d=203 a=202 b=  0 k=  0 x=    0
- 674  MUL    d=204 a= 43 b=  0 k=137 x=    9
- 675  MUL    d=205 a= 44 b=  0 k=138 x=    9
- 676  ADD    d=206 a=204 b=205 k=  0 x=    0
- 677  ADD    d=207 a=206 b=191 k=  0 x=    0
- 678  MULV   d=208 a=207 b=203 k=  0 x=    9
- 679  MUL    d=209 a= 43 b=  0 k=139 x=    9
- 680  ADD    d=210 a=208 b=209 k=  0 x=    0
- 681  MOV    d= 43 a=210 b=  0 k=  0 x=    0
- 682  MULV   d=211 a= 43 b=203 k=  0 x=    9
- 683  MUL    d=212 a= 44 b=  0 k=141 x=    9
- 684  ADD    d=213 a=211 b=212 k=  0 x=    0
- 685  MOV    d= 44 a=213 b=  0 k=  0 x=    0
- 686  MUL    d=214 a= 49 b=  0 k=150 x=    9
- 687  MUL    d=215 a= 50 b=  0 k=151 x=    9
- 688  ADD    d=216 a=214 b=215 k=  0 x=    0
- 689  ADD    d=217 a=216 b=192 k=  0 x=    0
- 690  MULV   d=218 a=217 b=203 k=  0 x=    9
- 691  MUL    d=219 a= 49 b=  0 k=152 x=    9
- 692  ADD    d=220 a=218 b=219 k=  0 x=    0
- 693  MOV    d= 49 a=220 b=  0 k=  0 x=    0
- 694  MULV   d=221 a= 49 b=203 k=  0 x=    9
- 695  MUL    d=222 a= 50 b=  0 k=154 x=    9
- 696  ADD    d=223 a=221 b=222 k=  0 x=    0
- 697  MOV    d= 50 a=223 b=  0 k=  0 x=    0
- 698  MUL    d=224 a=178 b=  0 k=185 x=    9
- 699  MUL    d=225 a= 43 b=  0 k=186 x=    9
- 700  MUL    d=226 a=151 b=  0 k=187 x=    9
- 701  ADD    d=227 a=224 b=225 k=  0 x=    0
- 702  ADD    d=228 a=227 b=226 k=  0 x=    0
- 703  MOV    d= 78 a=228 b=  0 k=  0 x=    0
- 704  MUL    d=229 a=188 b=  0 k=171 x=    9
- 705  MUL    d=230 a= 77 b=  0 k=172 x=    9
- 706  MUL    d=231 a= 49 b=  0 k=173 x=    9
- 707  MUL    d=232 a=168 b=  0 k=174 x=    9
- 708  ADD    d=233 a=229 b=230 k=  0 x=    0
- 709  ADD    d=234 a=233 b=231 k=  0 x=    0
- 710  ADD    d=235 a=234 b=232 k=  0 x=    0
+ 570  ADD    d=120 a=117 b=118 k=  0 x=    0
+ 571  MWR    d=  0 a=116 b=  0 k= 56 x=    2
+ 572  ADD    d=121 a=120 b=119 k=  0 x=    0
+ 573  MWR    d=  0 a=121 b=  0 k= 58 x=    2
+ 574  MRD    d=122 a=  0 b=  0 k= 57 x=    2
+ 575  MRD    d=123 a=  0 b=  0 k= 59 x=    2
+ 576  MUL    d=124 a= 57 b=  0 k=179 x=    9
+ 577  MUL    d=125 a=122 b=  0 k=180 x=    9
+ 578  MUL    d=126 a=109 b=  0 k=181 x=    9
+ 579  MUL    d=129 a= 58 b=  0 k=182 x=    9
+ 580  MUL    d=130 a=123 b=  0 k=183 x=    9
+ 581  MUL    d=131 a=109 b=  0 k=184 x=    9
+ 582  ADD    d=127 a=124 b=125 k=  0 x=    0
+ 583  ADD    d=128 a=127 b=126 k=  0 x=    0
+ 584  ADD    d=132 a=129 b=130 k=  0 x=    0
+ 585  MWR    d=  0 a=128 b=  0 k= 61 x=    2
+ 586  ADD    d=133 a=132 b=131 k=  0 x=    0
+ 587  MWR    d=  0 a=133 b=  0 k= 62 x=    2
+ 588  MRD    d=134 a=  0 b=  0 k= 42 x=    2
+ 589  MRD    d=135 a=  0 b=  0 k= 43 x=    2
+ 590  MRD    d=136 a=  0 b=  0 k= 44 x=    2
+ 591  MRD    d=137 a=  0 b=  0 k= 45 x=    2
+ 592  MRD    d=138 a=  0 b=  0 k= 46 x=    2
+ 593  MRD    d=145 a=  0 b=  0 k= 55 x=    2
+ 594  ADD    d=139 a=135 b=136 k=  0 x=    0
+ 595  ADD    d=140 a=139 b=137 k=  0 x=    0
+ 596  ADD    d=141 a=140 b=138 k=  0 x=    0
+ 597  MUL    d=142 a=141 b=  0 k=143 x=    9
+ 598  MUL    d=143 a=134 b=  0 k=147 x=    9
+ 599  ADD    d=144 a=142 b=143 k=  0 x=    0
+ 600  MUL    d=146 a=145 b=  0 k=175 x=    9
+ 601  MUL    d=147 a=144 b=  0 k=176 x=    9
+ 602  ADD    d=148 a=146 b=147 k=  0 x=    0
+ 603  MWR    d=  0 a=148 b=  0 k= 60 x=    2
+ 604  MRD    d=152 a=  0 b=  0 k= 47 x=    2
+ 605  MRD    d=153 a=  0 b=  0 k= 48 x=    2
+ 606  MRD    d=154 a=  0 b=  0 k= 49 x=    2
+ 607  MRD    d=155 a=  0 b=  0 k= 50 x=    2
+ 608  MUL    d=169 a= 29 b=  0 k=128 x=    7
+ 609  MUL    d=170 a= 76 b=  0 k=129 x=    7
+ 610  MUL    d=179 a= 32 b=  0 k=111 x=    7
+ 611  MUL    d=180 a= 77 b=  0 k=112 x=    7
+ 612  MUL    d=171 a= 30 b=  0 k=130 x=    9
+ 613  MUL    d=181 a= 33 b=  0 k=113 x=    9
+ 614  MRD    d=162 a=  0 b=  0 k= 51 x=    2
+ 615  ADD    d=172 a=169 b=170 k=  0 x=    0
+ 616  ADD    d=182 a=179 b=180 k=  0 x=    0
+ 617  ADD    d=173 a=172 b=171 k=  0 x=    0
+ 618  ADD    d=183 a=182 b=181 k=  0 x=    0
+ 619  MUL    d=174 a= 30 b=  0 k=131 x=    7
+ 620  MUL    d=175 a=173 b=  0 k=132 x=    7
+ 621  MUL    d=184 a= 33 b=  0 k=114 x=    7
+ 622  MUL    d=185 a=183 b=  0 k=115 x=    7
+ 623  MUL    d=176 a= 31 b=  0 k=133 x=    9
+ 624  MUL    d=186 a= 34 b=  0 k=116 x=    9
+ 625  GSTEP  d=193 a=  0 b=  0 k=126 x=    0
+ 626  ADD    d=194 a= 19 b=193 k=  0 x=    0
+ 627  ANDM   d=195 a=194 b=  0 k= 23 x=    0
+ 628  ADD    d=177 a=174 b=175 k=  0 x=    0
+ 629  ADD    d=187 a=184 b=185 k=  0 x=    0
+ 630  MOV    d= 19 a=195 b=  0 k=  0 x=    0
+ 631  ADD    d=178 a=177 b=176 k=  0 x=    0
+ 632  ADD    d=188 a=187 b=186 k=  0 x=    0
+ 633  LWRAP  d=196 a= 19 b=  0 k=  0 x=    0
+ 634  LDR    d=199 a=  0 b=  0 k=134 x=    0
+ 635  ADD    d=156 a=152 b=153 k=  0 x=    0
+ 636  MUL    d=189 a=178 b=  0 k=148 x=    7
+ 637  MUL    d=190 a=188 b=  0 k=149 x=    7
+ 638  MULV   d=200 a=196 b=199 k=  0 x=   19
+ 639  MUL    d=204 a= 43 b=  0 k=137 x=    9
+ 640  MUL    d=205 a= 44 b=  0 k=138 x=    9
+ 641  MUL    d=214 a= 49 b=  0 k=150 x=    9
+ 642  MUL    d=215 a= 50 b=  0 k=151 x=    9
+ 643  ADD    d=157 a=156 b=154 k=  0 x=    0
+ 644  MUL    d=192 a=188 b=  0 k=136 x=    7
+ 645  LDR    d=197 a=  0 b=  0 k=135 x=    0
+ 646  ADD    d=158 a=157 b=155 k=  0 x=    0
+ 647  SUB    d=198 a=  0 b=197 k=  0 x=    0
+ 648  MUL    d=159 a=158 b=  0 k=156 x=    9
+ 649  MUL    d=160 a=134 b=  0 k=160 x=    9
+ 650  SHL    d=201 a=198 b=  0 k=  3 x=    0
+ 651  ADD    d=191 a=189 b=190 k=  0 x=    0
+ 652  ADD    d=202 a=200 b=201 k=  0 x=    0
+ 653  ADD    d=206 a=204 b=205 k=  0 x=    0
+ 654  ADD    d=216 a=214 b=215 k=  0 x=    0
+ 655  ALFOB  d=203 a=202 b=  0 k=  0 x=    0
+ 656  ADD    d=207 a=206 b=191 k=  0 x=    0
+ 657  ADD    d=217 a=216 b=192 k=  0 x=    0
+ 658  MULV   d=208 a=207 b=203 k=  0 x=    9
+ 659  MUL    d=209 a= 43 b=  0 k=139 x=    9
+ 660  MULV   d=218 a=217 b=203 k=  0 x=    9
+ 661  MUL    d=219 a= 49 b=  0 k=152 x=    9
+ 662  ADD    d=161 a=159 b=160 k=  0 x=    0
+ 663  MUL    d=149 a=145 b=  0 k=177 x=    7
+ 664  MUL    d=150 a=144 b=  0 k=178 x=    7
+ 665  MUL    d=166 a=162 b=  0 k=163 x=    7
+ 666  MUL    d=167 a=161 b=  0 k=164 x=    7
+ 667  ADD    d=210 a=208 b=209 k=  0 x=    0
+ 668  ADD    d=220 a=218 b=219 k=  0 x=    0
+ 669  MOV    d= 43 a=210 b=  0 k=  0 x=    0
+ 670  MOV    d= 49 a=220 b=  0 k=  0 x=    0
+ 671  MUL    d=229 a=188 b=  0 k=171 x=    9
+ 672  MUL    d=230 a= 77 b=  0 k=172 x=    9
+ 673  ADD    d=151 a=149 b=150 k=  0 x=    0
+ 674  ADD    d=168 a=166 b=167 k=  0 x=    0
+ 675  MUL    d=224 a=178 b=  0 k=185 x=    9
+ 676  MUL    d=225 a= 43 b=  0 k=186 x=    9
+ 677  MUL    d=231 a= 49 b=  0 k=173 x=    9
+ 678  MUL    d=163 a=162 b=  0 k=161 x=    9
+ 679  MUL    d=164 a=161 b=  0 k=162 x=    9
+ 680  MULV   d=211 a= 43 b=203 k=  0 x=    9
+ 681  MUL    d=212 a= 44 b=  0 k=141 x=    9
+ 682  MULV   d=221 a= 49 b=203 k=  0 x=    9
+ 683  MUL    d=222 a= 50 b=  0 k=154 x=    9
+ 684  MUL    d=226 a=151 b=  0 k=187 x=    9
+ 685  MUL    d=232 a=168 b=  0 k=174 x=    9
+ 686  ADD    d=233 a=229 b=230 k=  0 x=    0
+ 687  ADD    d=227 a=224 b=225 k=  0 x=    0
+ 688  ADD    d=234 a=233 b=231 k=  0 x=    0
+ 689  ADD    d=165 a=163 b=164 k=  0 x=    0
+ 690  ADD    d=213 a=211 b=212 k=  0 x=    0
+ 691  ADD    d=223 a=221 b=222 k=  0 x=    0
+ 692  ADD    d=228 a=227 b=226 k=  0 x=    0
+ 693  ADD    d=235 a=234 b=232 k=  0 x=    0
+ 694  MOV    d= 26 a= 82 b=  0 k=  0 x=    0
+ 695  MOV    d= 27 a= 87 b=  0 k=  0 x=    0
+ 696  MOV    d= 28 a= 92 b=  0 k=  0 x=    0
+ 697  MOV    d= 55 a=110 b=  0 k=  0 x=    0
+ 698  MOV    d= 56 a=111 b=  0 k=  0 x=    0
+ 699  MOV    d= 57 a=122 b=  0 k=  0 x=    0
+ 700  MOV    d= 58 a=123 b=  0 k=  0 x=    0
+ 701  MWR    d=  0 a=165 b=  0 k= 54 x=    2
+ 702  MOV    d= 29 a= 76 b=  0 k=  0 x=    0
+ 703  MOV    d= 30 a=173 b=  0 k=  0 x=    0
+ 704  MOV    d= 31 a=178 b=  0 k=  0 x=    0
+ 705  MOV    d= 32 a= 77 b=  0 k=  0 x=    0
+ 706  MOV    d= 33 a=183 b=  0 k=  0 x=    0
+ 707  MOV    d= 34 a=188 b=  0 k=  0 x=    0
+ 708  MOV    d= 44 a=213 b=  0 k=  0 x=    0
+ 709  MOV    d= 50 a=223 b=  0 k=  0 x=    0
+ 710  MOV    d= 78 a=228 b=  0 k=  0 x=    0
  711  MOV    d= 79 a=235 b=  0 k=  0 x=    0
- 712  MUL    d=257 a= 17 b=  0 k= 88 x=    9
- 713  LDC    d=258 a=  0 b=  0 k= 87 x=    0
- 714  ADD    d=259 a=257 b=258 k=  0 x=    0
- 715  MOV    d= 17 a=259 b=  0 k=  0 x=    0
- 716  MUL    d=260 a=  4 b=  0 k=  2 x=    7
- 717  MUL    d=261 a= 78 b=  0 k=  3 x=    7
- 718  MULV   d=262 a=261 b= 18 k=  0 x=    9
- 719  ADD    d=263 a=260 b=262 k=  0 x=    0
- 720  MUL    d=264 a=  5 b=  0 k=  5 x=    7
- 721  MUL    d=265 a= 79 b=  0 k=  6 x=    7
- 722  MULV   d=266 a=265 b= 18 k=  0 x=    9
- 723  ADD    d=267 a=264 b=266 k=  0 x=    0
- 724  GSTEP  d=268 a=  0 b=  0 k=  9 x=    0
- 725  ADD    d=269 a= 59 b=268 k=  0 x=    0
- 726  ANDM   d=270 a=269 b=  0 k= 23 x=    0
- 727  MOV    d= 59 a=270 b=  0 k=  0 x=    0
- 728  LWRAP  d=271 a= 59 b=  0 k=  0 x=    0
- 729  LDR    d=272 a=  0 b=  0 k= 26 x=    0
- 730  MULU   d=273 a=271 b=272 k=  0 x=    0
- 731  LSR    d=274 a=273 b=  0 k= 22 x=    0
- 732  ANDM   d=275 a=273 b=  0 k= 22 x=    0
- 733  LDI    d=276 a=  0 b=  0 k= 22 x=    1
- 734  SUB    d=277 a=276 b=275 k=  0 x=    0
- 735  MRD    d=278 a=274 b=  0 k=  9 x=    1
- 736  MRD    d=279 a=274 b=  1 k=  9 x=    1
- 737  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 738  MAC    d=  0 a=279 b=275 k=  0 x=    0
- 739  MAC    d=  0 a=278 b=277 k=  0 x=    0
- 740  ACCSH  d=280 a=  0 b=  0 k= 22 x=    0
- 741  LDC    d=281 a=  0 b=  0 k= 37 x=    0
- 742  LWRAP  d=282 a= 59 b=281 k=  0 x=    0
- 743  LDR    d=283 a=  0 b=  0 k= 40 x=    0
- 744  MULU   d=284 a=282 b=283 k=  0 x=    0
- 745  LSR    d=285 a=284 b=  0 k= 22 x=    0
- 746  ANDM   d=286 a=284 b=  0 k= 22 x=    0
- 747  LDI    d=287 a=  0 b=  0 k= 22 x=    1
- 748  SUB    d=288 a=287 b=286 k=  0 x=    0
- 749  MRD    d=289 a=285 b=  0 k= 14 x=    1
- 750  MRD    d=290 a=285 b=  1 k= 14 x=    1
- 751  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 752  MAC    d=  0 a=290 b=286 k=  0 x=    0
- 753  MAC    d=  0 a=289 b=288 k=  0 x=    0
- 754  ACCSH  d=291 a=  0 b=  0 k= 22 x=    0
- 755  LDC    d=292 a=  0 b=  0 k= 52 x=    0
- 756  LWRAP  d=293 a= 59 b=292 k=  0 x=    0
- 757  LDR    d=294 a=  0 b=  0 k= 55 x=    0
- 758  MULU   d=295 a=293 b=294 k=  0 x=    0
- 759  LSR    d=296 a=295 b=  0 k= 22 x=    0
- 760  ANDM   d=297 a=295 b=  0 k= 22 x=    0
- 761  LDI    d=298 a=  0 b=  0 k= 22 x=    1
- 762  SUB    d=299 a=298 b=297 k=  0 x=    0
- 763  MRD    d=300 a=296 b=  0 k= 19 x=    1
- 764  MRD    d=301 a=296 b=  1 k= 19 x=    1
- 765  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
- 766  MAC    d=  0 a=301 b=297 k=  0 x=    0
- 767  MAC    d=  0 a=300 b=299 k=  0 x=    0
- 768  ACCSH  d=302 a=  0 b=  0 k= 22 x=    0
- 769  MUL    d=303 a= 63 b=  0 k= 60 x=    7
- 770  MUL    d=304 a=267 b=  0 k= 61 x=    7
- 771  MUL    d=305 a= 64 b=  0 k= 62 x=    9
- 772  ADD    d=306 a=303 b=304 k=  0 x=    0
- 773  ADD    d=307 a=306 b=305 k=  0 x=    0
- 774  MUL    d=308 a= 64 b=  0 k= 63 x=    7
- 775  MUL    d=309 a=307 b=  0 k= 64 x=    7
- 776  MUL    d=310 a= 65 b=  0 k= 65 x=    9
- 777  ADD    d=311 a=308 b=309 k=  0 x=    0
- 778  ADD    d=312 a=311 b=310 k=  0 x=    0
- 779  MOV    d= 63 a=267 b=  0 k=  0 x=    0
- 780  MOV    d= 64 a=307 b=  0 k=  0 x=    0
- 781  MOV    d= 65 a=312 b=  0 k=  0 x=    0
- 782  MUL    d=313 a= 60 b=  0 k= 73 x=    7
- 783  MUL    d=314 a=263 b=  0 k= 74 x=    7
- 784  MUL    d=315 a= 61 b=  0 k= 75 x=    9
- 785  ADD    d=316 a=313 b=314 k=  0 x=    0
- 786  ADD    d=317 a=316 b=315 k=  0 x=    0
- 787  MUL    d=318 a= 61 b=  0 k= 76 x=    7
- 788  MUL    d=319 a=317 b=  0 k= 77 x=    7
- 789  MUL    d=320 a= 62 b=  0 k= 78 x=    9
- 790  ADD    d=321 a=318 b=319 k=  0 x=    0
- 791  ADD    d=322 a=321 b=320 k=  0 x=    0
- 792  MOV    d= 60 a=263 b=  0 k=  0 x=    0
- 793  MOV    d= 61 a=317 b=  0 k=  0 x=    0
- 794  MOV    d= 62 a=322 b=  0 k=  0 x=    0
- 795  MUL    d=323 a=291 b=  0 k= 66 x=    9
- 796  ADD    d=324 a=323 b=312 k=  0 x=    0
- 797  MWR    d=  0 a=324 b=  0 k= 22 x=    1
- 798  MUL    d=325 a=280 b=  0 k= 79 x=    9
- 799  MUL    d=326 a=312 b=  0 k= 80 x=    9
- 800  ADD    d=327 a=325 b=322 k=  0 x=    0
- 801  ADD    d=328 a=327 b=326 k=  0 x=    0
- 802  MWR    d=  0 a=328 b=  0 k= 27 x=    1
- 803  MUL    d=329 a=280 b=  0 k= 96 x=    9
- 804  MUL    d=330 a=302 b=  0 k= 97 x=    9
- 805  ADD    d=331 a=329 b=330 k=  0 x=    0
- 806  MUL    d=332 a=291 b=  0 k=105 x=    9
- 807  MUL    d=333 a=302 b=  0 k=106 x=    9
- 808  ADD    d=334 a=332 b=333 k=  0 x=    0
- 809  MUL    d=335 a= 16 b=  0 k= 12 x=    9
- 810  LDC    d=336 a=  0 b=  0 k= 11 x=    0
- 811  ADD    d=337 a=335 b=336 k=  0 x=    0
- 812  MOV    d= 16 a=337 b=  0 k=  0 x=    0
- 813  MUL    d=338 a=  3 b=  0 k= 17 x=    7
- 814  MUL    d=339 a=331 b=  0 k= 18 x=    7
- 815  MUL    d=340 a=334 b=  0 k= 19 x=    7
- 816  ADD    d=341 a=339 b=340 k=  0 x=    0
- 817  MULV   d=342 a=341 b= 17 k=  0 x=    9
- 818  ADD    d=343 a=338 b=342 k=  0 x=    0
- 819  MUL    d=344 a= 78 b=  0 k= 20 x=    7
- 820  MUL    d=345 a= 79 b=  0 k= 21 x=    7
- 821  ADD    d=346 a=344 b=345 k=  0 x=    0
- 822  MULV   d=347 a=346 b= 18 k=  0 x=    9
- 823  ADD    d=348 a=343 b=347 k=  0 x=    0
- 824  MUL    d=349 a= 66 b=  0 k= 45 x=    7
- 825  MUL    d=350 a=348 b=  0 k= 46 x=    7
- 826  MUL    d=351 a= 67 b=  0 k= 47 x=    9
- 827  ADD    d=352 a=349 b=350 k=  0 x=    0
- 828  ADD    d=353 a=352 b=351 k=  0 x=    0
- 829  MUL    d=354 a= 67 b=  0 k= 48 x=    7
- 830  MUL    d=355 a=353 b=  0 k= 49 x=    7
- 831  MUL    d=356 a= 68 b=  0 k= 50 x=    9
- 832  ADD    d=357 a=354 b=355 k=  0 x=    0
- 833  ADD    d=358 a=357 b=356 k=  0 x=    0
- 834  MOV    d= 66 a=348 b=  0 k=  0 x=    0
- 835  MOV    d= 67 a=353 b=  0 k=  0 x=    0
- 836  MOV    d= 68 a=358 b=  0 k=  0 x=    0
- 837  MRD    d=359 a=  0 b=  0 k= 11 x=    0
- 838  MUL    d=360 a=359 b=  0 k= 41 x=    9
- 839  MRD    d=361 a=  0 b=  0 k=  8 x=    0
- 840  MUL    d=362 a=361 b=  0 k= 42 x=    9
- 841  ADD    d=363 a=360 b=362 k=  0 x=    0
- 842  MWR    d=  0 a=363 b=  0 k= 16 x=    0
- 843  MRD    d=364 a=  0 b=  0 k=  9 x=    0
- 844  MUL    d=365 a=364 b=  0 k= 51 x=    9
- 845  ADD    d=366 a=365 b=358 k=  0 x=    0
- 846  MWR    d=  0 a=366 b=  0 k= 17 x=    0
- 847  MRD    d=367 a=  0 b=  0 k= 17 x=    0
- 848  MUL    d=368 a=367 b=  0 k= 43 x=    7
- 849  MRD    d=369 a=  0 b=  0 k=  8 x=    0
- 850  MUL    d=370 a=369 b=  0 k= 44 x=    7
- 851  ADD    d=371 a=368 b=370 k=  0 x=    0
- 852  MRD    d=372 a=  0 b=  0 k= 13 x=    0
- 853  MUL    d=373 a=372 b=  0 k= 58 x=    7
- 854  MUL    d=374 a=371 b=  0 k= 59 x=    7
- 855  ADD    d=375 a=373 b=374 k=  0 x=    0
- 856  MRD    d=376 a=  0 b=  0 k= 19 x=    0
- 857  MUL    d=377 a=376 b=  0 k= 56 x=    9
- 858  MUL    d=378 a=371 b=  0 k= 57 x=    9
- 859  ADD    d=379 a=377 b=378 k=  0 x=    0
- 860  MWR    d=  0 a=379 b=  0 k= 21 x=    0
- 861  MUL    d=380 a= 69 b=  0 k= 89 x=    9
- 862  MRD    d=381 a=  0 b=  0 k= 12 x=    0
- 863  MUL    d=382 a=381 b=  0 k= 90 x=    9
- 864  MUL    d=383 a=375 b=  0 k= 91 x=    9
- 865  ADD    d=384 a=380 b=382 k=  0 x=    0
- 866  ADD    d=385 a=384 b=383 k=  0 x=    0
- 867  MWR    d=  0 a=385 b=  0 k= 31 x=    0
- 868  MRD    d=386 a=  0 b=  0 k= 12 x=    0
- 869  MOV    d= 69 a=386 b=  0 k=  0 x=    0
- 870  MUL    d=387 a= 70 b=  0 k= 92 x=    9
- 871  MRD    d=388 a=  0 b=  0 k= 28 x=    0
- 872  MUL    d=389 a=388 b=  0 k= 93 x=    9
- 873  MUL    d=390 a=375 b=  0 k= 94 x=    9
- 874  ADD    d=391 a=387 b=389 k=  0 x=    0
- 875  ADD    d=392 a=391 b=390 k=  0 x=    0
- 876  MWR    d=  0 a=392 b=  0 k= 33 x=    0
- 877  MRD    d=393 a=  0 b=  0 k= 28 x=    0
- 878  MOV    d= 70 a=393 b=  0 k=  0 x=    0
- 879  MUL    d=394 a= 71 b=  0 k= 98 x=    9
- 880  MRD    d=395 a=  0 b=  0 k= 30 x=    0
- 881  MUL    d=396 a=395 b=  0 k= 99 x=    9
- 882  MUL    d=397 a=375 b=  0 k=100 x=    9
- 883  ADD    d=398 a=394 b=396 k=  0 x=    0
- 884  ADD    d=399 a=398 b=397 k=  0 x=    0
- 885  MWR    d=  0 a=399 b=  0 k= 35 x=    0
- 886  MRD    d=400 a=  0 b=  0 k= 33 x=    0
- 887  MOV    d= 71 a=400 b=  0 k=  0 x=    0
- 888  MUL    d=401 a= 72 b=  0 k=101 x=    9
- 889  MRD    d=402 a=  0 b=  0 k= 32 x=    0
- 890  MUL    d=403 a=402 b=  0 k=102 x=    9
- 891  MUL    d=404 a=375 b=  0 k=103 x=    9
- 892  ADD    d=405 a=401 b=403 k=  0 x=    0
- 893  ADD    d=406 a=405 b=404 k=  0 x=    0
- 894  MWR    d=  0 a=406 b=  0 k= 36 x=    0
- 895  MRD    d=407 a=  0 b=  0 k= 34 x=    0
- 896  MOV    d= 72 a=407 b=  0 k=  0 x=    0
- 897  MRD    d=408 a=  0 b=  0 k=  0 x=    0
- 898  MRD    d=409 a=  0 b=  0 k=  1 x=    0
- 899  MRD    d=410 a=  0 b=  0 k=  2 x=    0
- 900  MRD    d=411 a=  0 b=  0 k=  3 x=    0
- 901  ADD    d=412 a=408 b=409 k=  0 x=    0
- 902  ADD    d=413 a=412 b=410 k=  0 x=    0
- 903  ADD    d=414 a=413 b=411 k=  0 x=    0
- 904  MUL    d=415 a=414 b=  0 k= 28 x=    9
- 905  MRD    d=416 a=  0 b=  0 k= 63 x=    0
- 906  MUL    d=417 a=416 b=  0 k= 27 x=    9
- 907  ADD    d=418 a=415 b=417 k=  0 x=    0
- 908  MRD    d=419 a=  0 b=  0 k= 18 x=    0
- 909  MUL    d=420 a=419 b=  0 k= 69 x=    9
- 910  MUL    d=421 a=418 b=  0 k= 70 x=    9
- 911  ADD    d=422 a=420 b=421 k=  0 x=    0
- 912  MWR    d=  0 a=422 b=  0 k= 24 x=    0
- 913  MRD    d=423 a=  0 b=  0 k= 18 x=    0
- 914  MUL    d=424 a=423 b=  0 k= 71 x=    7
- 915  MUL    d=425 a=418 b=  0 k= 72 x=    7
- 916  ADD    d=426 a=424 b=425 k=  0 x=    0
- 917  MRD    d=427 a=  0 b=  0 k=  4 x=    0
- 918  MRD    d=428 a=  0 b=  0 k=  5 x=    0
- 919  MRD    d=429 a=  0 b=  0 k=  6 x=    0
- 920  MRD    d=430 a=  0 b=  0 k=  7 x=    0
- 921  ADD    d=431 a=427 b=428 k=  0 x=    0
- 922  ADD    d=432 a=431 b=429 k=  0 x=    0
- 923  ADD    d=433 a=432 b=430 k=  0 x=    0
- 924  MUL    d=434 a=433 b=  0 k= 33 x=    9
- 925  MRD    d=435 a=  0 b=  0 k= 63 x=    0
- 926  MUL    d=436 a=435 b=  0 k= 32 x=    9
- 927  ADD    d=437 a=434 b=436 k=  0 x=    0
- 928  MRD    d=438 a=  0 b=  0 k= 18 x=    0
- 929  MUL    d=439 a=438 b=  0 k= 81 x=    9
- 930  MUL    d=440 a=437 b=  0 k= 82 x=    9
- 931  ADD    d=441 a=439 b=440 k=  0 x=    0
- 932  MWR    d=  0 a=441 b=  0 k= 24 x=    0
- 933  MRD    d=442 a=  0 b=  0 k= 18 x=    0
- 934  MUL    d=443 a=442 b=  0 k= 83 x=    7
- 935  MUL    d=444 a=437 b=  0 k= 84 x=    7
- 936  ADD    d=445 a=443 b=444 k=  0 x=    0
- 937  MUL    d=446 a=  1 b=  0 k=190 x=    7
- 938  MUL    d=447 a=  2 b=  0 k=  1 x=    7
- 939  MULV   d=448 a=426 b= 16 k=  0 x=    9
- 940  MUL    d=449 a=331 b=  0 k= 23 x=    9
- 941  MULV   d=450 a=449 b= 17 k=  0 x=    9
- 942  ADD    d=451 a=448 b=450 k=  0 x=    0
- 943  MUL    d=452 a= 78 b=  0 k= 24 x=    9
- 944  MULV   d=453 a=452 b= 18 k=  0 x=    9
- 945  ADD    d=454 a=451 b=453 k=  0 x=    0
- 946  ADD    d=455 a=446 b=454 k=  0 x=    0
- 947  MOV    d=  8 a=455 b=  0 k=  0 x=    0
- 948  MULV   d=456 a=445 b= 16 k=  0 x=    9
- 949  MUL    d=457 a=334 b=  0 k= 14 x=    9
- 950  MULV   d=458 a=457 b= 17 k=  0 x=    9
- 951  ADD    d=459 a=456 b=458 k=  0 x=    0
- 952  MUL    d=460 a= 79 b=  0 k= 15 x=    9
- 953  MULV   d=461 a=460 b= 18 k=  0 x=    9
- 954  ADD    d=462 a=459 b=461 k=  0 x=    0
- 955  ADD    d=463 a=447 b=462 k=  0 x=    0
+ 712  GSTEP  d=268 a=  0 b=  0 k=  9 x=    0
+ 713  ADD    d=269 a= 59 b=268 k=  0 x=    0
+ 714  ANDM   d=270 a=269 b=  0 k= 23 x=    0
+ 715  MOV    d= 59 a=270 b=  0 k=  0 x=    0
+ 716  LWRAP  d=271 a= 59 b=  0 k=  0 x=    0
+ 717  LDR    d=272 a=  0 b=  0 k= 26 x=    0
+ 718  MULU   d=273 a=271 b=272 k=  0 x=    0
+ 719  LSR    d=274 a=273 b=  0 k= 22 x=    0
+ 720  MRD    d=278 a=274 b=  0 k=  9 x=    1
+ 721  MRD    d=279 a=274 b=  1 k=  9 x=    1
+ 722  LDC    d=281 a=  0 b=  0 k= 37 x=    0
+ 723  LWRAP  d=282 a= 59 b=281 k=  0 x=    0
+ 724  LDR    d=283 a=  0 b=  0 k= 40 x=    0
+ 725  MULU   d=284 a=282 b=283 k=  0 x=    0
+ 726  LSR    d=285 a=284 b=  0 k= 22 x=    0
+ 727  MRD    d=289 a=285 b=  0 k= 14 x=    1
+ 728  MRD    d=290 a=285 b=  1 k= 14 x=    1
+ 729  LDC    d=292 a=  0 b=  0 k= 52 x=    0
+ 730  LWRAP  d=293 a= 59 b=292 k=  0 x=    0
+ 731  LDR    d=294 a=  0 b=  0 k= 55 x=    0
+ 732  MULU   d=295 a=293 b=294 k=  0 x=    0
+ 733  LSR    d=296 a=295 b=  0 k= 22 x=    0
+ 734  MRD    d=300 a=296 b=  0 k= 19 x=    1
+ 735  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+ 736  ANDM   d=275 a=273 b=  0 k= 22 x=    0
+ 737  MAC    d=  0 a=279 b=275 k=  0 x=    0
+ 738  MUL    d=265 a= 79 b=  0 k=  6 x=    7
+ 739  LDI    d=276 a=  0 b=  0 k= 22 x=    1
+ 740  SUB    d=277 a=276 b=275 k=  0 x=    0
+ 741  MAC    d=  0 a=278 b=277 k=  0 x=    0
+ 742  MUL    d=261 a= 78 b=  0 k=  3 x=    7
+ 743  MUL    d=264 a=  5 b=  0 k=  5 x=    7
+ 744  MULV   d=266 a=265 b= 18 k=  0 x=    9
+ 745  ACCSH  d=280 a=  0 b=  0 k= 22 x=    0
+ 746  MUL    d=260 a=  4 b=  0 k=  2 x=    7
+ 747  MULV   d=262 a=261 b= 18 k=  0 x=    9
+ 748  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+ 749  ADD    d=267 a=264 b=266 k=  0 x=    0
+ 750  MRD    d=301 a=296 b=  1 k= 19 x=    1
+ 751  MUL    d=303 a= 63 b=  0 k= 60 x=    7
+ 752  MUL    d=304 a=267 b=  0 k= 61 x=    7
+ 753  ANDM   d=286 a=284 b=  0 k= 22 x=    0
+ 754  MUL    d=305 a= 64 b=  0 k= 62 x=    9
+ 755  ADD    d=263 a=260 b=262 k=  0 x=    0
+ 756  MAC    d=  0 a=290 b=286 k=  0 x=    0
+ 757  MUL    d=313 a= 60 b=  0 k= 73 x=    7
+ 758  MUL    d=314 a=263 b=  0 k= 74 x=    7
+ 759  LDI    d=287 a=  0 b=  0 k= 22 x=    1
+ 760  ADD    d=306 a=303 b=304 k=  0 x=    0
+ 761  MUL    d=315 a= 61 b=  0 k= 75 x=    9
+ 762  SUB    d=288 a=287 b=286 k=  0 x=    0
+ 763  ADD    d=307 a=306 b=305 k=  0 x=    0
+ 764  MAC    d=  0 a=289 b=288 k=  0 x=    0
+ 765  MUL    d=308 a= 64 b=  0 k= 63 x=    7
+ 766  MUL    d=309 a=307 b=  0 k= 64 x=    7
+ 767  MUL    d=310 a= 65 b=  0 k= 65 x=    9
+ 768  ADD    d=316 a=313 b=314 k=  0 x=    0
+ 769  ADD    d=317 a=316 b=315 k=  0 x=    0
+ 770  MUL    d=318 a= 61 b=  0 k= 76 x=    7
+ 771  MUL    d=319 a=317 b=  0 k= 77 x=    7
+ 772  ACCSH  d=291 a=  0 b=  0 k= 22 x=    0
+ 773  ADD    d=311 a=308 b=309 k=  0 x=    0
+ 774  MUL    d=320 a= 62 b=  0 k= 78 x=    9
+ 775  ADD    d=312 a=311 b=310 k=  0 x=    0
+ 776  MUL    d=323 a=291 b=  0 k= 66 x=    9
+ 777  MUL    d=325 a=280 b=  0 k= 79 x=    9
+ 778  MUL    d=326 a=312 b=  0 k= 80 x=    9
+ 779  ADD    d=321 a=318 b=319 k=  0 x=    0
+ 780  ADD    d=322 a=321 b=320 k=  0 x=    0
+ 781  ADD    d=324 a=323 b=312 k=  0 x=    0
+ 782  ADD    d=327 a=325 b=322 k=  0 x=    0
+ 783  MWR    d=  0 a=324 b=  0 k= 22 x=    1
+ 784  ADD    d=328 a=327 b=326 k=  0 x=    0
+ 785  MWR    d=  0 a=328 b=  0 k= 27 x=    1
+ 786  MRD    d=359 a=  0 b=  0 k= 11 x=    0
+ 787  MRD    d=361 a=  0 b=  0 k=  8 x=    0
+ 788  MACZ   d=  0 a=  0 b=  0 k=  0 x=    0
+ 789  ANDM   d=297 a=295 b=  0 k= 22 x=    0
+ 790  MAC    d=  0 a=301 b=297 k=  0 x=    0
+ 791  LDI    d=298 a=  0 b=  0 k= 22 x=    1
+ 792  SUB    d=299 a=298 b=297 k=  0 x=    0
+ 793  MAC    d=  0 a=300 b=299 k=  0 x=    0
+ 794  ACCSH  d=302 a=  0 b=  0 k= 22 x=    0
+ 795  MUL    d=329 a=280 b=  0 k= 96 x=    9
+ 796  MUL    d=330 a=302 b=  0 k= 97 x=    9
+ 797  MUL    d=332 a=291 b=  0 k=105 x=    9
+ 798  MUL    d=333 a=302 b=  0 k=106 x=    9
+ 799  MUL    d=360 a=359 b=  0 k= 41 x=    9
+ 800  MUL    d=362 a=361 b=  0 k= 42 x=    9
+ 801  MUL    d=257 a= 17 b=  0 k= 88 x=    9
+ 802  ADD    d=331 a=329 b=330 k=  0 x=    0
+ 803  ADD    d=334 a=332 b=333 k=  0 x=    0
+ 804  MUL    d=339 a=331 b=  0 k= 18 x=    7
+ 805  MUL    d=340 a=334 b=  0 k= 19 x=    7
+ 806  MUL    d=344 a= 78 b=  0 k= 20 x=    7
+ 807  MUL    d=345 a= 79 b=  0 k= 21 x=    7
+ 808  ADD    d=363 a=360 b=362 k=  0 x=    0
+ 809  LDC    d=258 a=  0 b=  0 k= 87 x=    0
+ 810  MWR    d=  0 a=363 b=  0 k= 16 x=    0
+ 811  ADD    d=259 a=257 b=258 k=  0 x=    0
+ 812  MRD    d=364 a=  0 b=  0 k=  9 x=    0
+ 813  MOV    d= 17 a=259 b=  0 k=  0 x=    0
+ 814  ADD    d=341 a=339 b=340 k=  0 x=    0
+ 815  MUL    d=338 a=  3 b=  0 k= 17 x=    7
+ 816  MULV   d=342 a=341 b= 17 k=  0 x=    9
+ 817  ADD    d=346 a=344 b=345 k=  0 x=    0
+ 818  MULV   d=347 a=346 b= 18 k=  0 x=    9
+ 819  ADD    d=343 a=338 b=342 k=  0 x=    0
+ 820  ADD    d=348 a=343 b=347 k=  0 x=    0
+ 821  MUL    d=349 a= 66 b=  0 k= 45 x=    7
+ 822  MUL    d=350 a=348 b=  0 k= 46 x=    7
+ 823  MUL    d=351 a= 67 b=  0 k= 47 x=    9
+ 824  ADD    d=352 a=349 b=350 k=  0 x=    0
+ 825  ADD    d=353 a=352 b=351 k=  0 x=    0
+ 826  MUL    d=354 a= 67 b=  0 k= 48 x=    7
+ 827  MUL    d=355 a=353 b=  0 k= 49 x=    7
+ 828  MUL    d=356 a= 68 b=  0 k= 50 x=    9
+ 829  MUL    d=365 a=364 b=  0 k= 51 x=    9
+ 830  ADD    d=357 a=354 b=355 k=  0 x=    0
+ 831  ADD    d=358 a=357 b=356 k=  0 x=    0
+ 832  ADD    d=366 a=365 b=358 k=  0 x=    0
+ 833  MWR    d=  0 a=366 b=  0 k= 17 x=    0
+ 834  MRD    d=367 a=  0 b=  0 k= 17 x=    0
+ 835  MRD    d=369 a=  0 b=  0 k=  8 x=    0
+ 836  MRD    d=372 a=  0 b=  0 k= 13 x=    0
+ 837  MRD    d=376 a=  0 b=  0 k= 19 x=    0
+ 838  MUL    d=368 a=367 b=  0 k= 43 x=    7
+ 839  MUL    d=370 a=369 b=  0 k= 44 x=    7
+ 840  ADD    d=371 a=368 b=370 k=  0 x=    0
+ 841  MUL    d=377 a=376 b=  0 k= 56 x=    9
+ 842  MUL    d=378 a=371 b=  0 k= 57 x=    9
+ 843  ADD    d=379 a=377 b=378 k=  0 x=    0
+ 844  MWR    d=  0 a=379 b=  0 k= 21 x=    0
+ 845  MRD    d=381 a=  0 b=  0 k= 12 x=    0
+ 846  MUL    d=373 a=372 b=  0 k= 58 x=    7
+ 847  MUL    d=374 a=371 b=  0 k= 59 x=    7
+ 848  ADD    d=375 a=373 b=374 k=  0 x=    0
+ 849  MUL    d=380 a= 69 b=  0 k= 89 x=    9
+ 850  MUL    d=382 a=381 b=  0 k= 90 x=    9
+ 851  MUL    d=383 a=375 b=  0 k= 91 x=    9
+ 852  ADD    d=384 a=380 b=382 k=  0 x=    0
+ 853  ADD    d=385 a=384 b=383 k=  0 x=    0
+ 854  MWR    d=  0 a=385 b=  0 k= 31 x=    0
+ 855  MRD    d=386 a=  0 b=  0 k= 12 x=    0
+ 856  MRD    d=388 a=  0 b=  0 k= 28 x=    0
+ 857  MUL    d=387 a= 70 b=  0 k= 92 x=    9
+ 858  MUL    d=389 a=388 b=  0 k= 93 x=    9
+ 859  MUL    d=390 a=375 b=  0 k= 94 x=    9
+ 860  ADD    d=391 a=387 b=389 k=  0 x=    0
+ 861  ADD    d=392 a=391 b=390 k=  0 x=    0
+ 862  MWR    d=  0 a=392 b=  0 k= 33 x=    0
+ 863  MRD    d=393 a=  0 b=  0 k= 28 x=    0
+ 864  MRD    d=395 a=  0 b=  0 k= 30 x=    0
+ 865  MUL    d=394 a= 71 b=  0 k= 98 x=    9
+ 866  MUL    d=396 a=395 b=  0 k= 99 x=    9
+ 867  MUL    d=397 a=375 b=  0 k=100 x=    9
+ 868  ADD    d=398 a=394 b=396 k=  0 x=    0
+ 869  ADD    d=399 a=398 b=397 k=  0 x=    0
+ 870  MWR    d=  0 a=399 b=  0 k= 35 x=    0
+ 871  MRD    d=400 a=  0 b=  0 k= 33 x=    0
+ 872  MRD    d=402 a=  0 b=  0 k= 32 x=    0
+ 873  MUL    d=401 a= 72 b=  0 k=101 x=    9
+ 874  MUL    d=403 a=402 b=  0 k=102 x=    9
+ 875  MUL    d=404 a=375 b=  0 k=103 x=    9
+ 876  ADD    d=405 a=401 b=403 k=  0 x=    0
+ 877  ADD    d=406 a=405 b=404 k=  0 x=    0
+ 878  MWR    d=  0 a=406 b=  0 k= 36 x=    0
+ 879  MRD    d=407 a=  0 b=  0 k= 34 x=    0
+ 880  MRD    d=408 a=  0 b=  0 k=  0 x=    0
+ 881  MRD    d=409 a=  0 b=  0 k=  1 x=    0
+ 882  MRD    d=410 a=  0 b=  0 k=  2 x=    0
+ 883  MRD    d=411 a=  0 b=  0 k=  3 x=    0
+ 884  MRD    d=416 a=  0 b=  0 k= 63 x=    0
+ 885  MRD    d=419 a=  0 b=  0 k= 18 x=    0
+ 886  ADD    d=412 a=408 b=409 k=  0 x=    0
+ 887  ADD    d=413 a=412 b=410 k=  0 x=    0
+ 888  ADD    d=414 a=413 b=411 k=  0 x=    0
+ 889  MUL    d=415 a=414 b=  0 k= 28 x=    9
+ 890  MUL    d=417 a=416 b=  0 k= 27 x=    9
+ 891  ADD    d=418 a=415 b=417 k=  0 x=    0
+ 892  MUL    d=420 a=419 b=  0 k= 69 x=    9
+ 893  MUL    d=421 a=418 b=  0 k= 70 x=    9
+ 894  ADD    d=422 a=420 b=421 k=  0 x=    0
+ 895  MWR    d=  0 a=422 b=  0 k= 24 x=    0
+ 896  MRD    d=423 a=  0 b=  0 k= 18 x=    0
+ 897  MRD    d=427 a=  0 b=  0 k=  4 x=    0
+ 898  MRD    d=428 a=  0 b=  0 k=  5 x=    0
+ 899  MRD    d=429 a=  0 b=  0 k=  6 x=    0
+ 900  MRD    d=430 a=  0 b=  0 k=  7 x=    0
+ 901  MRD    d=435 a=  0 b=  0 k= 63 x=    0
+ 902  MRD    d=438 a=  0 b=  0 k= 18 x=    0
+ 903  ADD    d=431 a=427 b=428 k=  0 x=    0
+ 904  ADD    d=432 a=431 b=429 k=  0 x=    0
+ 905  ADD    d=433 a=432 b=430 k=  0 x=    0
+ 906  MUL    d=434 a=433 b=  0 k= 33 x=    9
+ 907  MUL    d=436 a=435 b=  0 k= 32 x=    9
+ 908  ADD    d=437 a=434 b=436 k=  0 x=    0
+ 909  MUL    d=439 a=438 b=  0 k= 81 x=    9
+ 910  MUL    d=440 a=437 b=  0 k= 82 x=    9
+ 911  ADD    d=441 a=439 b=440 k=  0 x=    0
+ 912  MWR    d=  0 a=441 b=  0 k= 24 x=    0
+ 913  MRD    d=442 a=  0 b=  0 k= 18 x=    0
+ 914  MUL    d=335 a= 16 b=  0 k= 12 x=    9
+ 915  MUL    d=424 a=423 b=  0 k= 71 x=    7
+ 916  MUL    d=425 a=418 b=  0 k= 72 x=    7
+ 917  MUL    d=443 a=442 b=  0 k= 83 x=    7
+ 918  MUL    d=444 a=437 b=  0 k= 84 x=    7
+ 919  MUL    d=449 a=331 b=  0 k= 23 x=    9
+ 920  MUL    d=457 a=334 b=  0 k= 14 x=    9
+ 921  LDC    d=336 a=  0 b=  0 k= 11 x=    0
+ 922  MUL    d=452 a= 78 b=  0 k= 24 x=    9
+ 923  MUL    d=460 a= 79 b=  0 k= 15 x=    9
+ 924  ADD    d=337 a=335 b=336 k=  0 x=    0
+ 925  MOV    d= 16 a=337 b=  0 k=  0 x=    0
+ 926  ADD    d=426 a=424 b=425 k=  0 x=    0
+ 927  ADD    d=445 a=443 b=444 k=  0 x=    0
+ 928  MULV   d=448 a=426 b= 16 k=  0 x=    9
+ 929  MULV   d=450 a=449 b= 17 k=  0 x=    9
+ 930  MULV   d=456 a=445 b= 16 k=  0 x=    9
+ 931  MULV   d=458 a=457 b= 17 k=  0 x=    9
+ 932  MULV   d=453 a=452 b= 18 k=  0 x=    9
+ 933  MULV   d=461 a=460 b= 18 k=  0 x=    9
+ 934  MUL    d=446 a=  1 b=  0 k=190 x=    7
+ 935  MUL    d=447 a=  2 b=  0 k=  1 x=    7
+ 936  ADD    d=451 a=448 b=450 k=  0 x=    0
+ 937  ADD    d=459 a=456 b=458 k=  0 x=    0
+ 938  ADD    d=454 a=451 b=453 k=  0 x=    0
+ 939  ADD    d=462 a=459 b=461 k=  0 x=    0
+ 940  ADD    d=455 a=446 b=454 k=  0 x=    0
+ 941  ADD    d=463 a=447 b=462 k=  0 x=    0
+ 942  MOV    d= 63 a=267 b=  0 k=  0 x=    0
+ 943  MOV    d= 64 a=307 b=  0 k=  0 x=    0
+ 944  MOV    d= 65 a=312 b=  0 k=  0 x=    0
+ 945  MOV    d= 60 a=263 b=  0 k=  0 x=    0
+ 946  MOV    d= 61 a=317 b=  0 k=  0 x=    0
+ 947  MOV    d= 62 a=322 b=  0 k=  0 x=    0
+ 948  MOV    d= 66 a=348 b=  0 k=  0 x=    0
+ 949  MOV    d= 67 a=353 b=  0 k=  0 x=    0
+ 950  MOV    d= 68 a=358 b=  0 k=  0 x=    0
+ 951  MOV    d= 69 a=386 b=  0 k=  0 x=    0
+ 952  MOV    d= 70 a=393 b=  0 k=  0 x=    0
+ 953  MOV    d= 71 a=400 b=  0 k=  0 x=    0
+ 954  MOV    d= 72 a=407 b=  0 k=  0 x=    0
+ 955  MOV    d=  8 a=455 b=  0 k=  0 x=    0
  956  MOV    d=  9 a=463 b=  0 k=  0 x=    0
  957  END    d=  0 a=  0 b=  0 k=  0 x=    0

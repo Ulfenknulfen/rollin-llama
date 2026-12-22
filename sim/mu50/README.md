@@ -28,3 +28,12 @@ effects code statement by statement in a small DSL and assembles it
 Bit-exact against the model, the model's buses in: the GM test, the stress
 test, and 240 s through every reverb and chorus type and all four variation
 variants. Per sample: 465-474 instructions, 43-46 delay reads, 13-15 writes.
+
+`tb_meg` (`make meg`): hdl/mu50/swp00_meg.sv, the microcode engine, against
+the model (the model's buses in). The delay memory answers like the PSRAM:
+one access at a time, 14 clocks each. A write-through cache (1 K words per
+buffer, filled by writes and read misses) takes the PSRAM accesses from 56 to
+18-35 per sample; mkmeg.py list-schedules each block so reads issue early.
+Bit-exact: the GM test (760,000 samples) and 1,300,000 samples of fx3
+(reverb, chorus and variation types of all four variants). Frame: 981 clocks
+average, 1350 max (budget at 64.512 MHz: 1463).

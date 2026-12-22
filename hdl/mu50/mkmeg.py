@@ -370,9 +370,86 @@ def build():
     p.mov(R_OUT_L, p.add(dl, p.add(p.add(p.m9v(rev_out_l, s['rev_vol']), p.m9v(p.m9(cho_out_l, 0x17), s['cho_vol'])), p.m9v(p.m9(var_out_l, 0x18), s['var_vol']))))
     p.mov(R_OUT_R, p.add(dr, p.add(p.add(p.m9v(rev_out_r, s['rev_vol']), p.m9v(p.m9(cho_out_r, 0x0e), s['cho_vol'])), p.m9v(p.m9(var_out_r, 0x0f), s['var_vol']))))
     p.emit('END')
+    if os.environ.get('NOSCHED') is None:
+        # jumps keep their label name in the note until fixed up
+        for at, lab in p.fix: p.code[at][6] = lab
+        p.code, p.labels = schedule(p.code, p.labels)
+        p.fix = [(i, c[6]) for i, c in enumerate(p.code) if OPS[c[0]] in ('JEQ', 'JMP')]
     for at, lab in p.fix:
         p.code[at][5] = p.labels[lab]
     return p
+
+
+def reads_writes(c):
+    """registers (and the accumulator 'acc', memory order 'mem') an op reads and writes"""
+    op, d, a, b, k, x, _ = c
+    n = OPS[op]
+    rd, wr = set(), set()
+    uses_a = n not in ('NOP', 'LDC', 'LDI', 'GSTEP', 'LDR', 'MACZ', 'ACCSH', 'JEQ', 'JMP', 'END')
+    uses_b = n in ('MULV', 'ADD', 'SUB', 'LWRAP', 'MULU', 'MAC')
+    if uses_a: rd.add(a)
+    if uses_b: rd.add(b)
+    if n in ('MACZ',): wr.add('acc')
+    if n == 'MAC': rd.add('acc'); wr.add('acc')
+    if n == 'ACCSH': rd.add('acc')
+    if n in ('MRD', 'MWR'): rd.add('mem'); wr.add('mem')
+    if n not in ('NOP', 'MACZ', 'MAC', 'MWR', 'JEQ', 'JMP', 'END') and d != 0: wr.add(d)
+    rd.discard(0)
+    return rd, wr
+
+
+LAT = {'MUL': 4, 'MULV': 4, 'MULU': 4, 'MAC': 4, 'MACZ': 4, 'MRD': 16}
+
+
+def schedule(code, labels):
+    """list-schedule each basic block: reads early, keeping every dependence
+    (register, accumulator, memory order); jumps, labels and END stay put"""
+    cuts = sorted(set([0, len(code)] + list(labels.values()) +
+                      [i + 1 for i, c in enumerate(code) if OPS[c[0]] in ('JEQ', 'JMP', 'END')]))
+    out = []
+    remap = {}
+    start = {}
+    for lo, hi in zip(cuts, cuts[1:]):
+        start[lo] = len(out)
+        blk = list(range(lo, hi))
+        tail = [i for i in blk if OPS[code[i][0]] in ('JEQ', 'JMP', 'END')]
+        body = [i for i in blk if i not in tail]
+        # dependences: an op depends on the last writer of what it reads (RAW),
+        # the readers since the last write of what it writes (WAR) and the last writer (WAW)
+        deps = {i: set() for i in body}
+        last_w, readers = {}, {}
+        for i in body:
+            rd, wr = reads_writes(code[i])
+            for r in rd:
+                if r in last_w: deps[i].add(last_w[r])
+            for r in wr:
+                if r in last_w: deps[i].add(last_w[r])
+                for j in readers.get(r, ()):
+                    if j != i: deps[i].add(j)
+            for r in rd: readers.setdefault(r, set()).add(i)
+            for r in wr: last_w[r] = i; readers[r] = set()
+        succ = {i: [] for i in body}
+        for i in body:
+            for j in deps[i]: succ[j].append(i)
+        prio = {}
+        for i in reversed(body):
+            prio[i] = LAT.get(OPS[code[i][0]], 1) + max((prio[j] for j in succ[i]), default=0)
+        left = {i: len(deps[i]) for i in body}
+        ready = [i for i in body if left[i] == 0]
+        order = []
+        while ready:
+            ready.sort(key=lambda i: (-prio[i], i))
+            i = ready.pop(0)
+            order.append(i)
+            for j in succ[i]:
+                left[j] -= 1
+                if left[j] == 0: ready.append(j)
+        assert len(order) == len(body)
+        for i in order + tail:
+            remap[i] = len(out)
+            out.append(code[i])
+    newlabels = {n: start.get(v, len(out)) for n, v in labels.items()}
+    return out, newlabels
 
 
 def word(c):

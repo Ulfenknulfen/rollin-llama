@@ -10,3 +10,10 @@ obj_awm/Vswp00_awm: $(AWM_SRCS) tb_awm.cpp swp00_model.cpp swp00_model.h mame_sh
 	verilator --cc --exe --build -j 2 -O3 --public-flat-rw -Wno-fatal -Wno-WIDTH --top-module swp00_awm -Mdir obj_awm \
 	  -CFLAGS "-O2 -std=c++17 -I$(CURDIR)" $(AWM_SRCS) tb_awm.cpp swp00_model.cpp -o Vswp00_awm > build_awm.log 2>&1 || (tail -30 build_awm.log; false)
 awm: obj_awm/Vswp00_awm
+
+MEG_SRCS = ../../hdl/mu50/swp00_meg.sv
+obj_meg/Vswp00_meg: $(MEG_SRCS) tb_meg.cpp swp00_model.cpp swp00_model.h mame_shim.h ../../hdl/mu50/meg_ucode.hex
+	verilator --cc --exe --build -j 2 -O3 -Wno-fatal -Wno-WIDTH --top-module swp00_meg -Mdir obj_meg \
+	  -GUCODE='"$(CURDIR)/../../hdl/mu50/meg_ucode.hex"' \
+	  -CFLAGS "-O2 -std=c++17 -I$(CURDIR)" $(MEG_SRCS) tb_meg.cpp swp00_model.cpp -o Vswp00_meg > build_meg.log 2>&1 || (tail -30 build_meg.log; false)
+meg: obj_meg/Vswp00_meg
