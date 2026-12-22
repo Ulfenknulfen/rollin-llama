@@ -120,7 +120,6 @@ static int led_now(uint16_t rgb[3])
         { STATUS_PERSONA_OPL3,     1, { LED_SKY } },
         { STATUS_PERSONA_OPL3_DMX, 1, { LED_VIOLET } },
         { STATUS_PERSONA_FB01,     1, { LED_WINE } },
-        { STATUS_PERSONA_JV880,    0, { LED_GREEN } },
     };
     static const uint8_t white[3] = { LED_WHITE };
     const uint8_t *pal = white;

@@ -10,7 +10,7 @@ export const DISPLAY_BYTES = 147;
 export const TEXT_MS = 5000;             // how long a text message stays at least
 const CG = 80, ON = 144;
 // persona kinds (persona_select.h PSEL_KIND_*)
-export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi', 8: 'fb01', 9: 'jv880' })[kind] ?? null;
+export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi', 8: 'fb01' })[kind] ?? null;
 
 export class DisplayState {
   constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.peak = Array(16).fill(0);
@@ -178,13 +178,11 @@ const SC55M = { x: 52, y: 24, w: 7.4, h: 3.1 };     // its level meter
 const MT32 = { w: 132, h: 19, bg: '#9ccc3c', lit: '#13220a', unlit: 'rgba(20, 40, 0, .07)', fields: [[6, 6, 0, 20, null]] };
 // the FB-01's 1 x 16 are the two lines of a 2 x 8 controller
 const FB01 = { w: 108, h: 19, bg: '#7d1010', lit: '#ffb09a', unlit: 'rgba(255, 150, 130, .06)', fields: [[6, 6, 0, 8, null], [54, 6, 40, 8, null]] };
-// the JV-880's 2 x 24, green on dark grey like the original's backlit panel
-const JV880 = { w: 156, h: 26, bg: '#1d2a1c', lit: '#9ef07a', unlit: 'rgba(158, 240, 122, .05)', fields: [[6, 4, 0, 24, null], [6, 14, 40, 24, null]] };
-const OFF = { fb01: '#3a0c0c', sc55: '#4a3216', mt32: '#39451f', jv880: '#121812' };
+const OFF = { fb01: '#3a0c0c', sc55: '#4a3216', mt32: '#39451f' };
 
 export function drawDisplay(canvas, s) {
   if (s.type === 'midi') return s.kind === 4 ? drawMu(canvas, s) : drawChannels(canvas, s);
-  const type = s.type, L = type === 'mt32' ? MT32 : type === 'fb01' ? FB01 : type === 'jv880' ? JV880 : SC55;
+  const type = s.type, L = type === 'mt32' ? MT32 : type === 'fb01' ? FB01 : SC55;
   // whole device pixels per dot, at least as many as the page shows
   const k = Math.max(2, Math.ceil((canvas.clientWidth || 2 * L.w) * (globalThis.devicePixelRatio || 1) / L.w));
   if (canvas.width !== L.w * k || canvas.height !== L.h * k) { canvas.width = L.w * k; canvas.height = L.h * k; }

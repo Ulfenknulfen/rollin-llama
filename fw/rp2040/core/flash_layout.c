@@ -95,12 +95,11 @@ int rl_manifest_load(void)
      * not cover every persona leaves the whole map off. */
     for (int p = 0; p < n_personas; p++) {
         personas[p].ps_base_valid = 0; personas[p].ps_base_hw = 0;
-        personas[p].ps_ext_hw = 0; personas[p].ps_volatile = 0;
         personas[p].hash_cold = personas[p].hash_warm = 0;
     }
     uint8_t rt[16 + RL_MAX_PERSONAS * 24];
     hal_flash_read(RL_RES_TBL_OFF, rt, sizeof rt);
-    if (rd32(rt) == RL_RES_TBL_MAGIC && rd32(rt + 4) >= 1 && rd32(rt + 4) <= 3 &&
+    if (rd32(rt) == RL_RES_TBL_MAGIC && (rd32(rt + 4) == 1 || rd32(rt + 4) == 2) &&
         rd32(rt + 8) >= (uint32_t)n_personas && rd32(rt + 8) <= RL_MAX_PERSONAS) {
         int ok = 1;
         for (int p = 0; p < n_personas; p++) {
@@ -108,9 +107,6 @@ int rl_manifest_load(void)
             uint32_t b = rd32(e);
             if (b & 0xFFFFu || b >= 0x800000u) { ok = 0; break; }
             personas[p].ps_base_hw = b;
-            uint32_t x = rd32(e + 4);
-            personas[p].ps_ext_hw = x & 0x7FFFFFFFu;
-            personas[p].ps_volatile = rd32(rt + 4) >= 3 && (x >> 31);
             uint64_t hc = 0, hw = 0;
             for (int i = 7; i >= 0; i--) { hc = (hc << 8) | e[8 + i]; hw = (hw << 8) | e[16 + i]; }
             personas[p].hash_cold = hc;

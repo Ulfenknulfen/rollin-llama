@@ -123,9 +123,7 @@ int main(void)
     expect("OPL3_DMX-violet-double-midi", 24, 0, 60, 3, 0, STATUS_RUNNING);
     if (pat_bits != 0x360 || pat_nbits != 10 || pat_unit != 100) { printf("FAIL opl3dmx-pattern\n"); failures++; }
 
-    status_persona_running(STATUS_PERSONA_JV880);
-    steady("JV880-green", 0, 16, 0, STATUS_RUNNING);
-    status_persona_running(10);                        // unrecognized manifest name (PSEL_KIND_UNKNOWN)
+    status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 36, 16, 8, STATUS_RUNNING);
     status_persona_running(STATUS_PERSONA_FB01);
     expect("FB01-wine-double-midi", 12, 1, 1, 3, 0, STATUS_RUNNING);

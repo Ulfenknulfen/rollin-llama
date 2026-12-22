@@ -38,7 +38,7 @@ static void put(int i, uint8_t v)
 
 static uint32_t pt_all(void)             // every block of it this persona sends
 {
-    return (kind == PSEL_KIND_FB01 || kind == PSEL_KIND_JV880) ? 0 : lcd == LCD_HD44780 ? (1u << 19) - 1 : kind == PSEL_KIND_GS2K ? (1u << (DISPLAY_PARTS / 7)) - 1 : lcd == LCD_SED1200 ? 0x0F : 0;
+    return kind == PSEL_KIND_FB01 ? 0 : lcd == LCD_HD44780 ? (1u << 19) - 1 : kind == PSEL_KIND_GS2K ? (1u << (DISPLAY_PARTS / 7)) - 1 : lcd == LCD_SED1200 ? 0x0F : 0;
 }
 
 static void ptput(int i, uint8_t v)
@@ -72,13 +72,13 @@ static void midi_defaults(void)
 void display_reset(int k)
 {
     kind = k;
-    lcd = (k == PSEL_KIND_SC55MK1 || k == PSEL_KIND_MK2 || k == PSEL_KIND_FB01 || k == PSEL_KIND_JV880) ? LCD_HD44780
+    lcd = (k == PSEL_KIND_SC55MK1 || k == PSEL_KIND_MK2 || k == PSEL_KIND_FB01) ? LCD_HD44780
         : (k == PSEL_KIND_MT32 || k == PSEL_KIND_CM32L)  ? LCD_SED1200
         : (k == PSEL_KIND_GS2K || k == PSEL_KIND_BB_BTS || k == PSEL_KIND_OPL3) ? LCD_MIDI : LCD_NONE;
     memset(st, 0, sizeof st);
     memset(pt, 0, sizeof pt); pt_dirty = pt_all();
     memset(voice_of, 0xFF, sizeof voice_of);
-    if (lcd == LCD_HD44780 && k != PSEL_KIND_FB01 && k != PSEL_KIND_JV880) parts_defaults();
+    if (lcd == LCD_HD44780 && k != PSEL_KIND_FB01) parts_defaults();
     if (lcd == LCD_MIDI) midi_defaults(); else memset(st, ' ', DISPLAY_CG);
     struck = 0;
     addr = cg_addr = to_cg = two_lines = back = fifo_n = 0;
@@ -279,7 +279,7 @@ static void mt32_text(const uint8_t *b, uint16_t n)
 void display_midi(const uint8_t *b, uint16_t n)
 {
     if (lcd == LCD_SED1200) { mt32_text(b, n); return; }
-    if (lcd == LCD_HD44780) { if (kind != PSEL_KIND_FB01 && kind != PSEL_KIND_JV880) parts_midi(b, n); return; }
+    if (lcd == LCD_HD44780) { if (kind != PSEL_KIND_FB01) parts_midi(b, n); return; }
     if (lcd != LCD_MIDI || n < 2) return;
     if (b[0] == 0xF0) { midi_sysex(b, n); return; }
     int c = b[0] & 15, o = 8 * c, d1 = b[1] & 127, d2 = n > 2 ? b[2] & 127 : 0;

@@ -68,16 +68,6 @@ export function extractOriginals(personaId, images) {
       if (byHw(0x700000)) out['fb01_rom.bin'] = byHw(0x700000);
       break;
     }
-    case 'jv880': {                       // image 0: waverom1, waverom2 (descrambled), rom2
-      const ps = byHw(0x000000);
-      if (ps) {
-        out['jv880_waverom1.bin'] = scrambleWave(slice(ps, 0, 0x200000));
-        out['jv880_waverom2.bin'] = scrambleWave(slice(ps, 0x200000, 0x400000));
-        out['jv880_rom2.bin'] = slice(ps, 0x400000, 0x440000);
-      }
-      if (byHw(0x700000)) out['jv880_rom1.bin'] = byHw(0x700000);
-      break;
-    }
     case 'mt32': {
       const sdram = byHw(0x000000), ctl = byHw(0x700000);
       if (sdram) out['MT32_PCM.ROM'] = unshufflePcm(sdram);
@@ -135,12 +125,6 @@ export function filePlan(personaId, rec = null) {
   switch (personaId) {
     case 'FB01': return {
       'fb01_rom.bin': { parts: [{ hw: 0x700000, off: 0, len: 32768 }], xform: 'raw' },
-    };
-    case 'jv880': return {
-      'jv880_rom1.bin':     { parts: [{ hw: 0x700000, off: 0, len: 32768 }], xform: 'raw' },
-      'jv880_rom2.bin':     { parts: [{ hw: 0x000000, off: 0x400000, len: 0x40000 }], xform: 'raw' },
-      'jv880_waverom1.bin': { parts: [{ hw: 0x000000, off: 0x000000, len: 0x200000 }], xform: 'scramble' },
-      'jv880_waverom2.bin': { parts: [{ hw: 0x000000, off: 0x200000, len: 0x200000 }], xform: 'scramble' },
     };
     case 'mt32': return {
       'MT32_CONTROL.ROM': { parts: [{ hw: 0x700000, off: 0, len: 65536 }], xform: 'raw' },

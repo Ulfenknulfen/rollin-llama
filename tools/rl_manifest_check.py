@@ -41,13 +41,12 @@ CODEC_NAME = {0: 'stored', 1: 'deflate', 2: 'lz4'}
 
 # (name, offset, slot) of the v8 map; keep in step with tools/rl_mkflash.py
 SLOTS = [('mt32 bit',   0x030000, 0x1C0000), ('cm32l bit',  0x1F0000, 0x1C0000),
-         ('jv880 bit',  0x3B0000, 0x1C0000), ('mk2 bit',    0x570000, 0x1C0000),
+         ('sc55mk1 bit',  0x3B0000, 0x1C0000), ('mk2 bit',    0x570000, 0x1C0000),
          ('mt32 data',  0x730000, 0x090000), ('cm32l data', 0x7C0000, 0x090000),
-         ('jv880 rom1', 0x850000, 0x008000), ('fb01 rom',   0xB98000, 0x008000), ('gs2k bit',   0xBA0000, 0x1C0000),
+         ('sc55mk1 data',  0x850000, 0x348000), ('fb01 rom',   0xB98000, 0x008000), ('gs2k bit',   0xBA0000, 0x1C0000),
          ('gs2k ctl',   0xD60000, 0x038000), ('bb bit',     0xD98000, 0x188000),
          ('mk2 roms',   0xF20000, 0x010000), ('opl3 dmx',   0xF30000, 0x002000),
-         ('mk2 upper',  0x1000000, 0x380000), ('gs2k samples', 0x1380000, 0x800000),
-         ('jv880 upper', 0x1B80000, 0x480000)]
+         ('mk2 upper',  0x1000000, 0x380000), ('gs2k samples', 0x1380000, 0x800000)]
 FW_TABLE_HW = 0xFF0000      # an image the firmware reads itself (gs2k control tables): never pushed
 
 def u32(b, o): return struct.unpack_from('<I', b, o)[0]
@@ -79,19 +78,17 @@ def main():
     # resident map (RLRM @0x020400): per-persona PSRAM base + cold/warm hashes
     rt = img[0x020400:0x020400 + 16 + MAX_PERSONAS * 24]
     res_base = None                     # per persona, for the PSRAM layout check below
-    volatile = set()                    # RLRM fmt 3: personas allowed to overlap
     if u32(rt, 0) == 0x4D524C52:
         rfmt, rn = u32(rt, 4), u32(rt, 8)
         print(f"resident map fmt {rfmt}, {rn} persona(s):")
-        if rfmt not in (1, 2, 3): bad(f"resident map fmt {rfmt}: the firmware knows 1 to 3")
+        if rfmt not in (1, 2): bad(f"resident map fmt {rfmt}: the firmware knows 1 and 2")
         if rn != n: bad(f"resident map covers {rn} personas, manifest has {n}")
         top = 0
         res_base = []
         for i in range(min(rn, MAX_PERSONAS)):
             b, e, hc, hw = struct.unpack_from('<IIQQ', rt, 16 + i * 24)
             res_base.append(b)
-            if rfmt >= 3 and e >> 31: volatile.add(i); e &= 0x7FFFFFFF
-            print(f"      [{i}] base 0x{b:06X} extent 0x{e:06X}  cold {hc:016x}  warm {hw:016x}{'  volatile' if i in volatile else ''}")
+            print(f"      [{i}] base 0x{b:06X} extent 0x{e:06X}  cold {hc:016x}  warm {hw:016x}")
             if b & 0xFFFF: bad(f"resident base 0x{b:X} not a 64 K-halfword multiple")
             top = max(top, b + e)
         if top > 0x800000: bad(f"resident map top 0x{top:X} exceeds the 16 MB PSRAM")
@@ -219,10 +216,7 @@ def main():
         for a_, (lo, ln, p, nm, i, off) in enumerate(rows):
             for lo2, ln2, p2, nm2, i2, off2 in rows[a_ + 1:]:
                 if lo2 * 2 < lo * 2 + ln and lo * 2 < lo2 * 2 + ln2 and (lo, ln, off) != (lo2, ln2, off2):
-                    if p in volatile or p2 in volatile:
-                        print(f"  note: {nm} image{i} and {nm2} image{i2} overlap (volatile: the firmware fills them solo)")
-                    else:
-                        bad(f"PSRAM overlap: {nm} image{i} and {nm2} image{i2}")
+                    bad(f"PSRAM overlap: {nm} image{i} and {nm2} image{i2}")
         used = sum(ln for (lo, ln, off) in {(r[0], r[1], r[5]) for r in rows})
         print(f"  used {used / 1024:,.1f} KiB, free {(16 << 10) - used / 1024:,.1f} KiB of 16,384")
 

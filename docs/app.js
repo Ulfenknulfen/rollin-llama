@@ -550,7 +550,7 @@ let lcdTimer = null, lcdDrawn = 0;
 function lcdWanted() {
   return personaKnown && personaSupported && !picoboot && !document.hidden &&
          (persona.state === PSTATE_RUNNING || persona.state === PSTATE_STARTING) &&
-         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01', 'jv880'].includes(buttonId(persona.id));
+         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01'].includes(buttonId(persona.id));
 }
 async function lcdAsk(n) {
   try { (await midiOut('persona-status'))?.send(DISPLAY_SYX(n)); } catch (e) { /* no MIDI */ }
@@ -618,7 +618,7 @@ function onLcd() {
     if (type === 'midi') { $('lcd').setAttribute('aria-label', `${tr('MIDI channel')} ${lcd.sel + 1}: ${lcd.channel(lcd.sel).name}`); return; }
     const own = type === 'sc55' && lcd.partFields(lcd.part);
     if (own) { $('lcd').setAttribute('aria-label', `${tr('Part')} ${lcd.part + 1}: ${own.name}`); return; }
-    $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.cleanText() ?? lcd.text(0, 20) : type === 'jv880' ? lcd.text(0, 24) + ' ' + lcd.text(40, 24) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
+    $('lcd').setAttribute('aria-label', type === 'mt32' ? lcd.cleanText() ?? lcd.text(0, 20) : lcd.text(0, 3) + ' ' + lcd.text(3, 16));
   });
 }
 
