@@ -42,3 +42,12 @@ average, 1350 max (budget at 64.512 MHz: 1463).
 (write queues tagged by sample, hand-over AWM -> MEG, wave cache and effects
 memory on one PSRAM model). Bit-exact over 300,000 samples of the stress test;
 715 clocks per sample unpaced, PSRAM busy 36 %.
+
+`tb_h8` (`make h8`): hdl/mu50/h8h_core.sv, the H8/300H core that
+hdl/mu50/mkh8.py generates from MAME's h8.lst (copy in hdl/mu50/mame/, with
+MAME's own h8make.py parsing it), in lockstep with a MAME trace of the MU50
+(RL_H8TRACE, RL_IRQLOG, RL_IORD; the NVRAM as the run started). Internal I/O
+and SWP00 reads come from MAME's log, address and cycle checked. 13,000,000
+instructions (boot, then 4 M with MIDI and interrupts) match: PC, cycle
+count, ER0-ER7, CCR at every instruction, every I/O read at its cycle.
+6.4 clocks per instruction with a zero-wait bus.

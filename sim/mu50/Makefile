@@ -24,3 +24,9 @@ obj_swp/Vswp00: $(SWP_SRCS) tb_swp.cpp swp00_model.cpp swp00_model.h mame_shim.h
 	  -GUCODE='"$(CURDIR)/../../hdl/mu50/meg_ucode.hex"' \
 	  -CFLAGS "-O2 -std=c++17 -I$(CURDIR)" $(SWP_SRCS) tb_swp.cpp swp00_model.cpp -o Vswp00 > build_swp.log 2>&1 || (tail -30 build_swp.log; false)
 swp: obj_swp/Vswp00
+
+H8_SRCS = ../../hdl/mu50/h8h_core.sv
+obj_h8/Vh8h_core: $(H8_SRCS) ../../hdl/mu50/h8h_core_body.svh ../../hdl/mu50/h8h_helpers.svh tb_h8.cpp
+	verilator --cc --exe --build -j 2 -O2 -Wno-fatal -Wno-WIDTH --top-module h8h_core -Mdir obj_h8 -I../../hdl/mu50 \
+	  -CFLAGS "-O2 -std=c++17" $(H8_SRCS) tb_h8.cpp -o Vh8h_core > build_h8.log 2>&1 || (tail -30 build_h8.log; false)
+h8: obj_h8/Vh8h_core

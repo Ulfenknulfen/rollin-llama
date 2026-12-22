@@ -1,3 +1,82 @@
+diff --git a/src/devices/cpu/h8/h8.cpp b/src/devices/cpu/h8/h8.cpp
+index 7364933d..c3b9c939 100644
+--- a/src/devices/cpu/h8/h8.cpp
++++ b/src/devices/cpu/h8/h8.cpp
+@@ -21,6 +21,16 @@
+ 
+ #include "emu.h"
+ #include "h8.h"
++#include <map>
++#include <string>
++// (ref/mu50) per-handler execution counts, printed at exit with RL_H8COUNT set
++extern long rl_ninst;
++unsigned long *rl_hreg(const char *name)
++{
++	static std::map<std::string, unsigned long> *m = nullptr;
++	if(!m) { m = new std::map<std::string, unsigned long>; atexit([] { if(getenv("RL_H8COUNT")) for(auto &e : *m) if(e.second) fprintf(stderr, "RLH8 %s %lu\n", e.first.c_str(), e.second); }); }
++	return &(*m)[name];
++}
+ #include "h8_dma.h"
+ #include "h8_dtc.h"
+ #include "h8_port.h"
+@@ -360,6 +370,14 @@ void h8_device::execute_run()
+ 		while(m_icount > m_bcount) {
+ 			if(m_inst_state < 0x10000) {
+ 				m_PPC = m_NPC;
++				{ // (ref/mu50) RL_H8TRACE: pc, cycles, ER0-7, CCR per instruction
++					static FILE *tf = getenv("RL_H8TRACE") ? fopen(getenv("RL_H8TRACE"), "wb") : nullptr;
++					static long tn = getenv("RL_H8TRACE_N") ? atol(getenv("RL_H8TRACE_N")) : 2000000;
++					rl_ninst++;
++					static long tskip = getenv("RL_H8TRACE_SKIP") ? atol(getenv("RL_H8TRACE_SKIP")) : 0;
++					if(tf && tn > 0 && rl_ninst > tskip) { tn--; u32 rec[12]; rec[0] = m_NPC; u64 c = total_cycles(); rec[1] = u32(c); rec[2] = u32(c >> 32);
++						for(int i = 0; i < 8; i++) rec[3 + i] = m_R[i] | (m_R[i + 8] << 16); rec[11] = m_CCR; fwrite(rec, 4, 12, tf); if(!tn) fflush(tf); }
++				}
+ 				if(debugger_enabled())
+ 					debugger_instruction_hook(m_NPC);
+ 			}
+@@ -540,8 +558,10 @@ bool h8_device::exr_in_stack() const
+ 	return false;
+ }
+ 
++long rl_ninst;
+ void h8_device::take_interrupt()
+ {
++	{ static FILE *f = getenv("RL_IRQLOG") ? fopen(getenv("RL_IRQLOG"), "wb") : nullptr; if(f) { u32 r[2] = { u32(rl_ninst), u32(m_irq_vector) }; fwrite(r, 4, 2, f); fflush(f); } }
+ 	m_inst_state = STATE_IRQ;
+ 	m_taken_irq_vector = m_irq_vector;
+ 	m_taken_irq_level = m_irq_level;
+diff --git a/src/devices/cpu/h8/h8.h b/src/devices/cpu/h8/h8.h
+index 84e4228b..f01a024f 100644
+--- a/src/devices/cpu/h8/h8.h
++++ b/src/devices/cpu/h8/h8.h
+@@ -12,6 +12,7 @@
+ #define MAME_CPU_H8_H8_H
+ 
+ #pragma once
++unsigned long *rl_hreg(const char *name);
+ 
+ class h8gen_dma_device;
+ class h8_dtc_device;
+diff --git a/src/devices/cpu/h8/h8make.py b/src/devices/cpu/h8/h8make.py
+index 728dadc5..e45f750b 100644
+--- a/src/devices/cpu/h8/h8make.py
++++ b/src/devices/cpu/h8/h8make.py
+@@ -65,6 +65,7 @@ def has_eat(ins):
+ def save_full_one(f, t, name, source):
+     print("void %s::%s_full()" % (t, name), file=f)
+     print("{", file=f)
++    print("\t{ static unsigned long *rlc = rl_hreg(\"%s\"); ++*rlc; }" % name, file=f)
+     substate = 1
+     for line in source:
+         if has_memory(line):
+@@ -91,6 +92,7 @@ def save_partial_one(f, t, name, source):
+     print("{", file=f)
+     print("switch(m_inst_substate) {", file=f)
+     print("case 0:", file=f)
++    print("\t{ static unsigned long *rlc = rl_hreg(\"%s\"); ++*rlc; }" % name, file=f)
+     substate = 1
+     for line in source:
+         if has_memory(line):
 diff --git a/src/devices/sound/swp00.cpp b/src/devices/sound/swp00.cpp
 index b7de14cf..58b48ba4 100644
 --- a/src/devices/sound/swp00.cpp
@@ -67,10 +146,10 @@ index ceb983ac..2698592c 100644
  
  	void map(address_map &map) ATTR_COLD;
 diff --git a/src/mame/yamaha/ymmu50.cpp b/src/mame/yamaha/ymmu50.cpp
-index 2646d49f..8c4690b2 100644
+index 2646d49f..0e39715b 100644
 --- a/src/mame/yamaha/ymmu50.cpp
 +++ b/src/mame/yamaha/ymmu50.cpp
-@@ -117,12 +117,48 @@ private:
+@@ -117,12 +117,54 @@ private:
  	void mu50_map(address_map &map) ATTR_COLD;
  
  	virtual void machine_start() override ATTR_COLD;
@@ -101,6 +180,12 @@ index 2646d49f..8c4690b2 100644
 +	}
 +	if (getenv("RL_SWPRD")) {
 +		m_mu50cpu->space(AS_PROGRAM).install_read_tap(0x400000, 0x4007ff, "rlswpr", [](offs_t a, u16 &d, u16 m) { static unsigned cnt[0x800]; static bool reg = false; if (!reg) { reg = true; atexit([] { for (int i = 0; i < 0x800; i++) if (cnt[i]) fprintf(stderr, "RLSWPRD %03x %u\n", i, cnt[i]); }); } if (m & 0xff00) cnt[a & 0x7fe]++; if (m & 0xff) cnt[(a & 0x7fe) | 1]++; });
++	}
++	if (getenv("RL_IORD")) {
++		static FILE *rf = fopen(getenv("RL_IORD"), "wb");
++		auto hook = [this](offs_t a, u16 &d, u16 m) { u32 r[4]; u64 c = m_mu50cpu->total_cycles(); r[0] = u32(c); r[1] = u32(c >> 32); r[2] = a; r[3] = d | (u32(m) << 16); fwrite(r, 4, 4, rf); };
++		m_mu50cpu->space(AS_PROGRAM).install_read_tap(0xffff00, 0xffffff, "rliord", hook);
++		m_mu50cpu->space(AS_PROGRAM).install_read_tap(0x400000, 0x4007ff, "rliord2", hook);
 +	}
 +	if (getenv("RL_IOLOG")) {
 +		auto &sp = m_mu50cpu->space(AS_PROGRAM);

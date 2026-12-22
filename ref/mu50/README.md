@@ -36,3 +36,8 @@ Measured with every reverb, chorus and variation type: delay offsets up to
 55,073 (reverb), 30,516 (chorus), 62,194 (variation); MAME's rings are 128 K,
 32 K and 128 K words. Internal I/O the v1.05 program uses: ITU channels 0-4,
 SCI0 and SCI1, ports 4/6/9/A/B/C, A/D, bus and interrupt controller; no DMA.
+- `RL_H8TRACE=file`, `RL_H8TRACE_N`, `RL_H8TRACE_SKIP`: per instruction start
+  PC, total cycles, ER0-ER7, CCR (48 bytes); `RL_IRQLOG=file`: the instruction
+  count and vector of every interrupt taken; `RL_IORD=file`: every read of
+  internal I/O (0xffff00..) and the SWP00 with its cycle. `RL_H8COUNT=1`:
+  executions per instruction handler, at exit.

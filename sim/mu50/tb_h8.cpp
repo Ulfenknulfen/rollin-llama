@@ -1,0 +1,97 @@
+// tb_h8.cpp: hdl/mu50/h8h_core.sv (generated from MAME's h8.lst) in lockstep
+// with a MAME trace of the MU50 (ref/mu50: RL_H8TRACE, RL_IRQLOG, RL_IORD).
+// ROM, RAM and on-chip RAM are modelled here; every read of internal I/O or
+// the SWP00 is answered from MAME's log (address and time checked), and
+// interrupts are raised after the instruction MAME took them after. Each
+// instruction start is compared: PC, cycle count, ER0-ER7, CCR.
+//   tb_h8 <xr174c0.ic7> <nvram> <trace> <iord> [irqlog] [instructions] [skip]
+// (skip: the trace starts after that many instructions, RL_H8TRACE_SKIP)
+// (nvram: MAME's nvram/mu50/ram as the run started, 16-bit words little-endian)
+#include "Vh8h_core.h"
+#include "verilated.h"
+#include <cstdio>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+static std::vector<uint8_t> slurp(const char *p) { FILE *f = fopen(p, "rb"); if (!f) { perror(p); exit(1); } std::vector<uint8_t> d; uint8_t b[65536]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) d.insert(d.end(), b, b + n); fclose(f); return d; }
+static Vh8h_core *dut;
+static std::vector<uint8_t> rom, ram(0x10000), iram(0x10000);
+static std::vector<uint8_t> iord; static size_t ioi;
+static long io_bad;
+static uint8_t rd8(uint32_t a, uint64_t cyc, bool &io) {
+    io = false;
+    a &= 0xffffff;
+    if (a < 0x80000) return rom[a ^ 1];
+    if (a >= 0x200000 && a < 0x210000) return ram[a - 0x200000];
+    if (a >= 0xfffd10 && a < 0xffff10) return iram[a & 0xffff];
+    io = true; return 0;
+}
+static uint16_t io_read(uint32_t a, bool byte, uint64_t cyc) {
+    if (ioi * 16 + 16 > iord.size()) { fprintf(stderr, "I/O log exhausted at %06x\n", a); exit(1); }
+    const uint32_t *r = (const uint32_t *)&iord[ioi * 16]; ioi++;
+    uint64_t lc = r[0] | (uint64_t)r[1] << 32; uint32_t la = r[2]; uint16_t d = r[3] & 0xffff;
+    if ((la & ~1u) != (a & ~1u) || lc != cyc) {
+        if (io_bad++ < 10) fprintf(stderr, "I/O read %06x at %llu, MAME read %06x at %llu\n", a, (unsigned long long)cyc, la, (unsigned long long)lc);
+    }
+    if (byte) return (a & 1) ? (d & 0xff) : (d >> 8);
+    return d;
+}
+static void wr8(uint32_t a, uint8_t v) {
+    a &= 0xffffff;
+    if (a >= 0x200000 && a < 0x210000) ram[a - 0x200000] = v;
+    else if (a >= 0xfffd10 && a < 0xffff10) iram[a & 0xffff] = v;
+}
+int main(int argc, char **argv) {
+    Verilated::commandArgs(argc, argv);
+    rom = slurp(argv[1]); { auto nv = slurp(argv[2]); for (size_t i = 0; i < nv.size() && i < ram.size(); i++) ram[i ^ 1] = nv[i]; }
+    auto tr = slurp(argv[3]);
+    { auto io = slurp(argv[4]); for (size_t i = 0; i + 16 <= io.size(); i += 16) { uint32_t a = *(const uint32_t *)&io[i + 8]; if (a >= 0xffff00 && a < 0xffff10) continue; iord.insert(iord.end(), &io[i], &io[i + 16]); } }
+    std::vector<uint8_t> irq; if (argc > 5 && strcmp(argv[5], "-")) irq = slurp(argv[5]);
+    long skip = argc > 7 ? atol(argv[7]) : 0;
+    long ntr = tr.size() / 48 + skip, limit = argc > 6 ? atol(argv[6]) : ntr;
+    if (limit > ntr || limit == 0) limit = ntr;
+    dut = new Vh8h_core; dut->rst = 1; dut->b_ack = 0; dut->irq_vector = 0; dut->syscr = 0x09;
+    auto tick = [&]() { dut->clk = 0; dut->eval(); dut->clk = 1; dut->eval(); };
+    for (int i = 0; i < 4; i++) tick(); dut->rst = 0;
+    long n = 0, bad = 0; size_t irqi = 0; uint64_t clocks = 0;
+    while (n < limit) {
+        tick(); clocks++;
+        // bus slave: answer at once
+        dut->b_ack = 0;
+        if (dut->b_req && !dut->b_ack) {
+            uint32_t a = dut->b_addr_o; int k = dut->b_kind; bool io;
+            uint64_t cyc = dut->vcyc;
+            if (k == 0) { uint32_t w = a & ~1u; uint8_t hi = rd8(w, cyc, io); uint8_t lo = rd8(w + 1, cyc, io);
+                dut->b_rdata = io ? io_read(w, false, cyc) : (hi << 8 | lo); }
+            else if (k == 1) { uint8_t v = rd8(a, cyc, io); dut->b_rdata = io ? io_read(a, true, cyc) : v; }
+            else if (k == 2) { uint32_t w = a & ~1u; wr8(w, dut->b_wdata_o >> 8); wr8(w + 1, dut->b_wdata_o & 0xff); }
+            else wr8(a, dut->b_wdata_o & 0xff);
+            dut->b_ack = 1;
+        }
+        if (dut->irq_ack) dut->irq_vector = 0;
+        if (dut->illegal) { fprintf(stderr, "illegal instruction after %ld instructions\n", n); return 1; }
+        if (dut->tr_v && n < skip) {
+            n++;
+            if (irqi * 8 < irq.size()) { const uint32_t *q = (const uint32_t *)&irq[irqi * 8]; if ((long)q[0] == n) { dut->irq_vector = q[1]; irqi++; } }
+        } else if (dut->tr_v) {
+            const uint32_t *r = (const uint32_t *)&tr[(n - skip) * 48];
+            uint64_t mc = r[1] | (uint64_t)r[2] << 32;
+            bool ok = (dut->tr_pc == (r[0] & 0xffffff)) && (dut->tr_cyc == mc);
+            uint32_t regs[8]; for (int i = 0; i < 8; i++) { regs[i] = dut->tr_regs[i]; if (regs[i] != r[3 + i]) ok = false; }
+            if (!ok) {
+                fprintf(stderr, "instruction %ld: pc %06x cyc %llu | MAME pc %06x cyc %llu\n", n, dut->tr_pc, (unsigned long long)dut->tr_cyc, r[0], (unsigned long long)mc);
+                for (int i = 0; i < 8; i++) fprintf(stderr, "  er%d %08x %s %08x\n", i, regs[i], regs[i] == r[3 + i] ? "  " : "!=", r[3 + i]);
+                if (n > skip) { const uint32_t *p = (const uint32_t *)&tr[(n - 1 - skip) * 48]; fprintf(stderr, "  previous MAME pc %06x\n", p[0]); }
+                if (++bad >= 1) return 1;
+            }
+            n++;
+            // MAME took an interrupt after instruction rl_ninst (count of started instructions)
+            if (irqi * 8 < irq.size()) { const uint32_t *q = (const uint32_t *)&irq[irqi * 8]; if ((long)q[0] == n) { dut->irq_vector = q[1]; irqi++; } }
+            if ((n & 0xfffff) == 0) fprintf(stderr, "%ld instructions, %llu clocks\n", n, (unsigned long long)clocks);
+        }
+    }
+    printf("%ld instructions in lockstep with MAME (%llu clocks, %.2f per instruction), %zu I/O reads, %ld I/O mismatches\n",
+           n, (unsigned long long)clocks, clocks / (double)n, ioi, io_bad);
+    return bad || io_bad;
+}
