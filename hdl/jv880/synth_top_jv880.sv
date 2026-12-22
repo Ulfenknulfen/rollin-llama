@@ -11,8 +11,8 @@
 //   - PCM time: each frame adds (cycles * 25) / 29 of the CPU's cycles
 //     (pcm.cpp: pcm.cycles += mcu_jv880 ? (cycles * 25) / 29 : cycles), so
 //     the pacing compares the CPU's count with that sum, not pcm_cycles
-// Acceptance pacing only (overlap = 0): the PCM catches up while the CPU
-// stalls at its step boundary, as on the mk2.
+// overlap = 0: the PCM catches up while the CPU stalls at its step boundary
+// (bit-exact against Nuked); overlap = 1: real time, as synth_top_mk2.
 // =============================================================================
 (* keep_hierarchy = "yes" *)
 module synth_top_jv880 (
@@ -35,6 +35,10 @@ module synth_top_jv880 (
     input  logic        enc_dir,
 
     input  logic        pace_stall,
+    // real-time mode (the card's live play): the CPU runs on while the PCM
+    // catches up and PCM writes queue, as synth_top_mk2's overlap; 0 is the
+    // lockstep pacing the simulation compares against Nuked with
+    input  logic        overlap,
 
     // CPU external memory (ROM1/ROM2/SRAM/NVRAM/card RAM)
     output logic        mem_req,
@@ -152,11 +156,29 @@ module synth_top_jv880 (
 
     wire need_tick = ($signed(dbg_cycles[31:0] - jv_pcm_cycles[31:0]) > 32'sd0);
 
-    assign cpu_stall = need_tick || p_busy || ga_wr || pace_stall;
+    assign cpu_stall = (overlap ? 1'b0 : (need_tick || p_busy || ga_wr)) || pace_stall;
+
+    // ---- PCM write queue (overlap mode; synth_top_mk2's) ----
+    logic [13:0] wq [0:15];
+    logic [3:0]  wq_w, wq_r;
+    wire wq_empty = (wq_w == wq_r);
+    wire wq_full  = (wq_w + 4'd1 == wq_r);
+    wire wq_push  = overlap && pcm_sel && c_we && !pcm_ack_r && !wq_full;
+    wire wq_pop   = !wq_empty && !p_busy;
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin wq_w <= '0; wq_r <= '0; end
+        else begin
+            if (wq_push) begin wq[wq_w] <= {c_addr[5:0], c_wdata}; wq_w <= wq_w + 4'd1; end
+            if (wq_pop) wq_r <= wq_r + 4'd1;
+        end
+    end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) pcm_ack_r <= 1'b0;
-        else        pcm_ack_r <= pcm_sel && !pcm_ack_r && !need_tick && !p_busy;
+        else if (overlap && c_we)
+            pcm_ack_r <= pcm_sel && !pcm_ack_r && !wq_full;
+        else
+            pcm_ack_r <= pcm_sel && !pcm_ack_r && !need_tick && !p_busy && wq_empty;
     end
     assign c_ack   = pcm_sel ? pcm_ack_r : mem_ack;
     assign c_rdata = pcm_sel ? p_rdata   : mem_rdata;
@@ -166,8 +188,14 @@ module synth_top_jv880 (
         p_addr  = c_addr[5:0];
         p_wdata = c_wdata;
         if (p_busy)                        p_cmd = 2'd0;
+        else if (!wq_empty) begin
+            p_cmd   = 2'd1;
+            p_addr  = wq[wq_r][13:8];
+            p_wdata = wq[wq_r][7:0];
+        end
         else if (need_tick)                p_cmd = 2'd3;
-        else if (pcm_sel && !pcm_ack_r)    p_cmd = c_we ? 2'd1 : 2'd2;
+        else if (pcm_sel && !pcm_ack_r
+                 && !(overlap && c_we))    p_cmd = c_we ? 2'd1 : 2'd2;
     end
 
     assign samp_tick = p_done && (samp_n != 2'd0);
