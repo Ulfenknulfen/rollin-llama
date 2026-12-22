@@ -1,0 +1,2783 @@
+     0  ILL      -     ZERO  ZERO  00000000 illegal instruction
+nop:
+     1  BUS      PIR   PC    ZERO  0000000c fetch
+     2  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32ih_r32l:
+     3  BUS      PIR   PC    ZERO  0000000c fetch
+     4  RD32     TMP2  IR1   ZERO  00000004 
+     5  BUS      -     TMP2  ZERO  00000000 
+     6  SHL      TMP1  BUSD  IMM   00000010 
+     7  ADD      T0    TMP2  IMM   00000002 
+     8  BUS      -     T0    ZERO  00000000 
+     9  OR       TMP1  TMP1  BUSD  00000000 
+    10  NZV      -     TMP1  ZERO  00000002 
+    11  WR32     -     IR1   TMP1  00000000 
+    12  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32l_r32ih:
+    13  BUS      PIR   PC    ZERO  0000000c fetch
+    14  RD32     TMP2  IR1   ZERO  00000004 
+    15  RD32     TMP1  IR1   ZERO  00000000 
+    16  NZV      -     TMP1  ZERO  00000002 
+    17  SHR      T0    TMP1  IMM   00000010 
+    18  BUS      -     TMP2  T0    00000002 
+    19  ADD      T0    TMP2  IMM   00000002 
+    20  BUS      -     T0    TMP1  00000002 
+    21  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_abs16_r32l:
+    22  BUS      IR2   PC    ZERO  00000004 read
+    23  BUS      PIR   PC    ZERO  0000000c fetch
+    24  S16      TMP2  IR2   ZERO  00000000 
+    25  BUS      -     TMP2  ZERO  00000000 
+    26  SHL      TMP1  BUSD  IMM   00000010 
+    27  ADD      T0    TMP2  IMM   00000002 
+    28  BUS      -     T0    ZERO  00000000 
+    29  OR       TMP1  TMP1  BUSD  00000000 
+    30  NZV      -     TMP1  ZERO  00000002 
+    31  WR32     -     IR1   TMP1  00000000 
+    32  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_abs32_r32l:
+    33  BUS      IR2   PC    ZERO  00000004 read
+    34  BUS      IR3   PC    ZERO  00000004 read
+    35  BUS      PIR   PC    ZERO  0000000c fetch
+    36  SHL      T0    IR2   IMM   00000010 
+    37  OR       TMP2  T0    IR3   00000000 
+    38  BUS      -     TMP2  ZERO  00000000 
+    39  SHL      TMP1  BUSD  IMM   00000010 
+    40  ADD      T1    TMP2  IMM   00000002 
+    41  BUS      -     T1    ZERO  00000000 
+    42  OR       TMP1  TMP1  BUSD  00000000 
+    43  NZV      -     TMP1  ZERO  00000002 
+    44  WR32     -     IR1   TMP1  00000000 
+    45  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32l_abs16:
+    46  BUS      IR2   PC    ZERO  00000004 read
+    47  BUS      PIR   PC    ZERO  0000000c fetch
+    48  RD32     TMP1  IR1   ZERO  00000000 
+    49  S16      TMP2  IR2   ZERO  00000000 
+    50  NZV      -     TMP1  ZERO  00000002 
+    51  SHR      T0    TMP1  IMM   00000010 
+    52  BUS      -     TMP2  T0    00000002 
+    53  ADD      T0    TMP2  IMM   00000002 
+    54  BUS      -     T0    TMP1  00000002 
+    55  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32l_abs32:
+    56  BUS      IR2   PC    ZERO  00000004 read
+    57  BUS      IR3   PC    ZERO  00000004 read
+    58  BUS      PIR   PC    ZERO  0000000c fetch
+    59  RD32     TMP1  IR1   ZERO  00000000 
+    60  SHL      T0    IR2   IMM   00000010 
+    61  OR       TMP2  T0    IR3   00000000 
+    62  NZV      -     TMP1  ZERO  00000002 
+    63  SHR      T1    TMP1  IMM   00000010 
+    64  BUS      -     TMP2  T1    00000002 
+    65  ADD      T1    TMP2  IMM   00000002 
+    66  BUS      -     T1    TMP1  00000002 
+    67  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32ph_r32l:
+    68  BUS      PIR   PC    ZERO  0000000c fetch
+    69  VCY      -     ZERO  ZERO  00000002 
+    70  RD32     TMP2  IR1   ZERO  00000004 
+    71  BUS      -     TMP2  ZERO  00000000 
+    72  SHL      TMP1  BUSD  IMM   00000010 
+    73  ADD      T0    TMP2  IMM   00000002 
+    74  BUS      -     T0    ZERO  00000000 
+    75  OR       TMP1  TMP1  BUSD  00000000 
+    76  ADD      TMP2  TMP2  IMM   00000004 
+    77  WR32     -     IR1   TMP2  00000004 
+    78  NZV      -     TMP1  ZERO  00000002 
+    79  WR32     -     IR1   TMP1  00000000 
+    80  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32l_pr32h:
+    81  BUS      PIR   PC    ZERO  0000000c fetch
+    82  VCY      -     ZERO  ZERO  00000002 
+    83  RD32     TMP1  IR1   ZERO  00000000 
+    84  RD32     TMP2  IR1   ZERO  00000004 
+    85  SUB      TMP2  TMP2  IMM   00000004 
+    86  WR32     -     IR1   TMP2  00000004 
+    87  NZV      -     TMP1  ZERO  00000002 
+    88  SHR      T0    TMP1  IMM   00000010 
+    89  BUS      -     TMP2  T0    00000002 
+    90  ADD      T0    TMP2  IMM   00000002 
+    91  BUS      -     T0    TMP1  00000002 
+    92  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32d16h_r32l:
+    93  BUS      IR2   PC    ZERO  00000004 read
+    94  BUS      PIR   PC    ZERO  0000000c fetch
+    95  RD32     T0    IR1   ZERO  00000004 
+    96  S16      T1    IR2   ZERO  00000000 
+    97  ADD      TMP1  T0    T1    00000000 
+    98  BUS      -     TMP1  ZERO  00000000 
+    99  SHL      TMP2  BUSD  IMM   00000010 
+   100  ADD      T2    TMP1  IMM   00000002 
+   101  BUS      -     T2    ZERO  00000000 
+   102  OR       TMP2  TMP2  BUSD  00000000 
+   103  NZV      -     TMP2  ZERO  00000002 
+   104  WR32     -     IR1   TMP2  00000000 
+   105  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32l_r32d16h:
+   106  BUS      IR2   PC    ZERO  00000004 read
+   107  BUS      PIR   PC    ZERO  0000000c fetch
+   108  RD32     T0    IR1   ZERO  00000004 
+   109  S16      T1    IR2   ZERO  00000000 
+   110  ADD      TMP1  T0    T1    00000000 
+   111  RD32     TMP2  IR1   ZERO  00000000 
+   112  NZV      -     TMP2  ZERO  00000002 
+   113  SHR      T2    TMP2  IMM   00000010 
+   114  BUS      -     TMP1  T2    00000002 
+   115  ADD      T2    TMP1  IMM   00000002 
+   116  BUS      -     T2    TMP2  00000002 
+   117  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32d32hh_r32l:
+   118  BUS      IR3   PC    ZERO  00000004 read
+   119  BUS      IR4   PC    ZERO  00000004 read
+   120  BUS      PIR   PC    ZERO  0000000c fetch
+   121  RD32     T0    IR1   ZERO  00000004 
+   122  SHL      T1    IR3   IMM   00000010 
+   123  ADD      T2    T0    T1    00000000 
+   124  ADD      TMP1  T2    IR4   00000000 
+   125  BUS      -     TMP1  ZERO  00000000 
+   126  SHL      TMP2  BUSD  IMM   00000010 
+   127  ADD      T1    TMP1  IMM   00000002 
+   128  BUS      -     T1    ZERO  00000000 
+   129  OR       TMP2  TMP2  BUSD  00000000 
+   130  NZV      -     TMP2  ZERO  00000002 
+   131  WR32     -     IR2   TMP2  00000000 
+   132  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32l_r32d32hh:
+   133  BUS      IR3   PC    ZERO  00000004 read
+   134  BUS      IR4   PC    ZERO  00000004 read
+   135  BUS      PIR   PC    ZERO  0000000c fetch
+   136  RD32     T0    IR1   ZERO  00000004 
+   137  SHL      T1    IR3   IMM   00000010 
+   138  ADD      T2    T0    T1    00000000 
+   139  ADD      TMP1  T2    IR4   00000000 
+   140  RD32     TMP2  IR2   ZERO  00000000 
+   141  NZV      -     TMP2  ZERO  00000002 
+   142  SHR      T1    TMP2  IMM   00000010 
+   143  BUS      -     TMP1  T1    00000002 
+   144  ADD      T1    TMP1  IMM   00000002 
+   145  BUS      -     T1    TMP2  00000002 
+   146  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ldc_w_r32ih_ccr:
+   147  BUS      PIR   PC    ZERO  0000000c fetch
+   148  RD32     TMP1  IR1   ZERO  00000004 
+   149  BUS      -     TMP1  ZERO  00000000 
+   150  SHR      CCR   BUSD  IMM   00000008 
+   151  FILT     -     ZERO  ZERO  00000000 
+   152  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+stc_w_ccr_r32ih:
+   153  BUS      PIR   PC    ZERO  0000000c fetch
+   154  RD32     TMP1  IR1   ZERO  00000004 
+   155  SHL      T0    CCR   IMM   00000008 
+   156  OR       T1    T0    CCR   00000000 
+   157  BUS      -     TMP1  T1    00000002 
+   158  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ldc_w_abs16_ccr:
+   159  BUS      IR2   PC    ZERO  00000004 read
+   160  BUS      PIR   PC    ZERO  0000000c fetch
+   161  S16      TMP1  IR2   ZERO  00000000 
+   162  BUS      -     TMP1  ZERO  00000000 
+   163  SHR      CCR   BUSD  IMM   00000008 
+   164  FILT     -     ZERO  ZERO  00000000 
+   165  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+ldc_w_abs32_ccr:
+   166  BUS      IR2   PC    ZERO  00000004 read
+   167  BUS      IR3   PC    ZERO  00000004 read
+   168  BUS      PIR   PC    ZERO  0000000c fetch
+   169  SHL      T0    IR2   IMM   00000010 
+   170  OR       TMP1  T0    IR3   00000000 
+   171  BUS      -     TMP1  ZERO  00000000 
+   172  SHR      CCR   BUSD  IMM   00000008 
+   173  FILT     -     ZERO  ZERO  00000000 
+   174  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+stc_w_ccr_abs16:
+   175  BUS      IR2   PC    ZERO  00000004 read
+   176  BUS      PIR   PC    ZERO  0000000c fetch
+   177  S16      TMP1  IR2   ZERO  00000000 
+   178  SHL      T0    CCR   IMM   00000008 
+   179  OR       T1    T0    CCR   00000000 
+   180  BUS      -     TMP1  T1    00000002 
+   181  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+stc_w_ccr_abs32:
+   182  BUS      IR2   PC    ZERO  00000004 read
+   183  BUS      IR3   PC    ZERO  00000004 read
+   184  BUS      PIR   PC    ZERO  0000000c fetch
+   185  SHL      T0    IR2   IMM   00000010 
+   186  OR       TMP1  T0    IR3   00000000 
+   187  SHL      T1    CCR   IMM   00000008 
+   188  OR       T0    T1    CCR   00000000 
+   189  BUS      -     TMP1  T0    00000002 
+   190  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ldc_w_r32ph_ccr:
+   191  BUS      PIR   PC    ZERO  0000000c fetch
+   192  VCY      -     ZERO  ZERO  00000002 
+   193  RD32     TMP1  IR1   ZERO  00000004 
+   194  ADD      T0    TMP1  IMM   00000002 
+   195  WR32     -     IR1   T0    00000004 
+   196  BUS      -     TMP1  ZERO  00000000 
+   197  SHR      CCR   BUSD  IMM   00000008 
+   198  FILT     -     ZERO  ZERO  00000000 
+   199  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+stc_w_ccr_pr32h:
+   200  BUS      PIR   PC    ZERO  0000000c fetch
+   201  VCY      -     ZERO  ZERO  00000002 
+   202  RD32     T0    IR1   ZERO  00000004 
+   203  SUB      TMP1  T0    IMM   00000002 
+   204  WR32     -     IR1   TMP1  00000004 
+   205  SHL      T1    CCR   IMM   00000008 
+   206  OR       T0    T1    CCR   00000000 
+   207  BUS      -     TMP1  T0    00000002 
+   208  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ldc_w_r32d16h_ccr:
+   209  BUS      IR2   PC    ZERO  00000004 read
+   210  BUS      PIR   PC    ZERO  0000000c fetch
+   211  RD32     T0    IR1   ZERO  00000004 
+   212  S16      T1    IR2   ZERO  00000000 
+   213  ADD      TMP1  T0    T1    00000000 
+   214  BUS      -     TMP1  ZERO  00000000 
+   215  SHR      CCR   BUSD  IMM   00000008 
+   216  FILT     -     ZERO  ZERO  00000000 
+   217  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+stc_w_ccr_r32d16h:
+   218  BUS      IR2   PC    ZERO  00000004 read
+   219  BUS      PIR   PC    ZERO  0000000c fetch
+   220  RD32     T0    IR1   ZERO  00000004 
+   221  S16      T1    IR2   ZERO  00000000 
+   222  ADD      TMP1  T0    T1    00000000 
+   223  SHL      T2    CCR   IMM   00000008 
+   224  OR       T1    T2    CCR   00000000 
+   225  BUS      -     TMP1  T1    00000002 
+   226  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ldc_w_r32d32hh_ccr:
+   227  BUS      IR3   PC    ZERO  00000004 read
+   228  BUS      IR4   PC    ZERO  00000004 read
+   229  BUS      PIR   PC    ZERO  0000000c fetch
+   230  RD32     T0    IR1   ZERO  00000004 
+   231  SHL      T1    IR3   IMM   00000010 
+   232  ADD      T2    T0    T1    00000000 
+   233  ADD      TMP1  T2    IR4   00000000 
+   234  BUS      -     TMP1  ZERO  00000000 
+   235  SHR      CCR   BUSD  IMM   00000008 
+   236  FILT     -     ZERO  ZERO  00000000 
+   237  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+stc_w_ccr_r32d32hh:
+   238  BUS      IR3   PC    ZERO  00000004 read
+   239  BUS      IR4   PC    ZERO  00000004 read
+   240  BUS      PIR   PC    ZERO  0000000c fetch
+   241  RD32     T0    IR1   ZERO  00000004 
+   242  SHL      T1    IR3   IMM   00000010 
+   243  ADD      T2    T0    T1    00000000 
+   244  ADD      TMP1  T2    IR4   00000000 
+   245  SHL      T1    CCR   IMM   00000008 
+   246  OR       T2    T1    CCR   00000000 
+   247  BUS      -     TMP1  T2    00000002 
+   248  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mulxs_b_r8h_r16l:
+   249  BUS      PIR   PC    ZERO  0000000c fetch
+   250  RD16     T0    IR1   ZERO  00000000 
+   251  S8       T1    T0    ZERO  00000000 
+   252  RD8      T0    IR1   ZERO  00000004 
+   253  S8       T2    T0    ZERO  00000000 
+   254  MUL      TMP1  T1    T2    00000000 
+   255  NZV      -     TMP1  ZERO  00000003 
+   256  WR16     -     IR1   TMP1  00000000 
+   257  VCY      -     ZERO  ZERO  0000000c 
+   258  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mulxs_w_r16h_r32l:
+   259  BUS      PIR   PC    ZERO  0000000c fetch
+   260  RD32     T0    IR1   ZERO  00000000 
+   261  S16      T1    T0    ZERO  00000000 
+   262  RD16     T0    IR1   ZERO  00000004 
+   263  S16      T2    T0    ZERO  00000000 
+   264  MUL      TMP1  T1    T2    00000000 
+   265  NZV      -     TMP1  ZERO  00000004 
+   266  WR32     -     IR1   TMP1  00000000 
+   267  VCY      -     ZERO  ZERO  00000014 
+   268  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+divxs_b_r8h_r16l:
+   269  BUS      PIR   PC    ZERO  0000000c fetch
+   270  VCY      -     ZERO  ZERO  0000000c 
+   271  RD16     T0    IR1   ZERO  00000000 
+   272  S16      TMP1  T0    ZERO  00000000 
+   273  RD8      T1    IR1   ZERO  00000004 
+   274  S8       TMP2  T1    ZERO  00000000 
+   275  AND      CCR   CCR   IMM   fffffff3 
+   276  DIVS     -     TMP1  TMP2  00000000 
+   277  LNOT     T0    TMP2  ZERO  00000000 
+   278  BZ       -     T0    ZERO  00000119 
+   279  OR       CCR   CCR   IMM   00000004 
+   280  J        -     ZERO  ZERO  00000132 
+   281  AND      T0    TMP2  IMM   80000000 
+   282  BZ       -     T0    ZERO  00000123 
+   283  AND      T0    TMP1  IMM   80000000 
+   284  BZ       -     T0    ZERO  00000120 
+   285  MOV      Q     DQ    ZERO  00000000 
+   286  NEG      R     DR    ZERO  00000000 
+   287  J        -     ZERO  ZERO  00000122 
+   288  NEG      Q     DQ    ZERO  00000000 
+   289  MOV      R     DR    ZERO  00000000 
+   290  J        -     ZERO  ZERO  0000012a 
+   291  AND      T0    TMP1  IMM   80000000 
+   292  BZ       -     T0    ZERO  00000128 
+   293  NEG      Q     DQ    ZERO  00000000 
+   294  NEG      R     DR    ZERO  00000000 
+   295  J        -     ZERO  ZERO  0000012a 
+   296  MOV      Q     DQ    ZERO  00000000 
+   297  MOV      R     DR    ZERO  00000000 
+   298  SLT      T0    Q     IMM   00000000 
+   299  BZ       -     T0    ZERO  0000012d 
+   300  OR       CCR   CCR   IMM   00000008 
+   301  AND      T0    Q     IMM   000000ff 
+   302  AND      T1    R     IMM   000000ff 
+   303  SHL      T2    T1    IMM   00000008 
+   304  OR       T1    T0    T2    00000000 
+   305  WR16     -     IR1   T1    00000000 
+   306  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+divxs_w_r16h_r32l:
+   307  BUS      PIR   PC    ZERO  0000000c fetch
+   308  VCY      -     ZERO  ZERO  00000014 
+   309  RD32     TMP1  IR1   ZERO  00000000 
+   310  RD16     T0    IR1   ZERO  00000004 
+   311  S16      TMP2  T0    ZERO  00000000 
+   312  AND      CCR   CCR   IMM   fffffff3 
+   313  DIVS     -     TMP1  TMP2  00000000 
+   314  LNOT     T1    TMP2  ZERO  00000000 
+   315  BZ       -     T1    ZERO  0000013e 
+   316  OR       CCR   CCR   IMM   00000004 
+   317  J        -     ZERO  ZERO  00000157 
+   318  AND      T1    TMP2  IMM   80000000 
+   319  BZ       -     T1    ZERO  00000148 
+   320  AND      T1    TMP1  IMM   80000000 
+   321  BZ       -     T1    ZERO  00000145 
+   322  MOV      Q     DQ    ZERO  00000000 
+   323  NEG      R     DR    ZERO  00000000 
+   324  J        -     ZERO  ZERO  00000147 
+   325  NEG      Q     DQ    ZERO  00000000 
+   326  MOV      R     DR    ZERO  00000000 
+   327  J        -     ZERO  ZERO  0000014f 
+   328  AND      T1    TMP1  IMM   80000000 
+   329  BZ       -     T1    ZERO  0000014d 
+   330  NEG      Q     DQ    ZERO  00000000 
+   331  NEG      R     DR    ZERO  00000000 
+   332  J        -     ZERO  ZERO  0000014f 
+   333  MOV      Q     DQ    ZERO  00000000 
+   334  MOV      R     DR    ZERO  00000000 
+   335  SLT      T1    Q     IMM   00000000 
+   336  BZ       -     T1    ZERO  00000152 
+   337  OR       CCR   CCR   IMM   00000008 
+   338  AND      T1    Q     IMM   0000ffff 
+   339  AND      T0    R     IMM   0000ffff 
+   340  SHL      T2    T0    IMM   00000010 
+   341  OR       T0    T1    T2    00000000 
+   342  WR32     -     IR1   T0    00000000 
+   343  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+or_l_r32h_r32l:
+   344  RD32     T0    IR1   ZERO  00000004 
+   345  RD32     T1    IR1   ZERO  00000000 
+   346  OR       TMP1  T0    T1    00000000 
+   347  NZV      -     TMP1  ZERO  00000002 
+   348  WR32     -     IR1   TMP1  00000000 
+   349  BUS      PIR   PC    ZERO  0000000c fetch
+   350  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+xor_l_r32h_r32l:
+   351  RD32     T0    IR1   ZERO  00000004 
+   352  RD32     T1    IR1   ZERO  00000000 
+   353  XOR      TMP1  T0    T1    00000000 
+   354  NZV      -     TMP1  ZERO  00000002 
+   355  WR32     -     IR1   TMP1  00000000 
+   356  BUS      PIR   PC    ZERO  0000000c fetch
+   357  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+and_l_r32h_r32l:
+   358  RD32     T0    IR1   ZERO  00000004 
+   359  RD32     T1    IR1   ZERO  00000000 
+   360  AND      TMP1  T0    T1    00000000 
+   361  NZV      -     TMP1  ZERO  00000002 
+   362  WR32     -     IR1   TMP1  00000000 
+   363  BUS      PIR   PC    ZERO  0000000c fetch
+   364  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+stc_ccr_r8l:
+   365  WR8      -     IR0   CCR   00000000 
+   366  BUS      PIR   PC    ZERO  0000000c fetch
+   367  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ldc_r8l_ccr:
+   368  RD8      CCR   IR0   ZERO  00000000 
+   369  FILT     -     ZERO  ZERO  00000000 
+   370  BUS      PIR   PC    ZERO  0000000c fetch
+   371  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+orc_imm8_ccr:
+   372  OR       CCR   CCR   IR0   00000000 
+   373  FILT     -     ZERO  ZERO  00000000 
+   374  BUS      PIR   PC    ZERO  0000000c fetch
+   375  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+xorc_imm8_ccr:
+   376  XOR      CCR   CCR   IR0   00000000 
+   377  FILT     -     ZERO  ZERO  00000000 
+   378  BUS      PIR   PC    ZERO  0000000c fetch
+   379  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+andc_imm8_ccr:
+   380  AND      CCR   CCR   IR0   00000000 
+   381  FILT     -     ZERO  ZERO  00000000 
+   382  BUS      PIR   PC    ZERO  0000000c fetch
+   383  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+ldc_imm8_ccr:
+   384  MOV      CCR   IR0   ZERO  00000000 
+   385  FILT     -     ZERO  ZERO  00000000 
+   386  BUS      PIR   PC    ZERO  0000000c fetch
+   387  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+add_b_r8h_r8l:
+   388  RD8      T0    IR0   ZERO  00000000 
+   389  RD8      T1    IR0   ZERO  00000004 
+   390  HELP     T2    T0    T1    05000000 
+   391  WR8      -     IR0   T2    00000000 
+   392  BUS      PIR   PC    ZERO  0000000c fetch
+   393  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+add_w_r16h_r16l:
+   394  RD16     T0    IR0   ZERO  00000000 
+   395  RD16     T1    IR0   ZERO  00000004 
+   396  HELP     T2    T0    T1    06000000 
+   397  WR16     -     IR0   T2    00000000 
+   398  BUS      PIR   PC    ZERO  0000000c fetch
+   399  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+inc_b_one_r8l:
+   400  RD8      T0    IR0   ZERO  00000000 
+   401  HELP     T1    T0    IMM   02000001 
+   402  WR8      -     IR0   T1    00000000 
+   403  BUS      PIR   PC    ZERO  0000000c fetch
+   404  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+add_l_r32h_r32l:
+   405  RD32     T0    IR0   ZERO  00000000 
+   406  RD32     T1    IR0   ZERO  00000004 
+   407  HELP     T2    T0    T1    07000000 
+   408  WR32     -     IR0   T2    00000000 
+   409  BUS      PIR   PC    ZERO  0000000c fetch
+   410  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+adds_l_one_r32l:
+   411  RD32     T0    IR0   ZERO  00000000 
+   412  ADD      T1    T0    IMM   00000001 
+   413  WR32     -     IR0   T1    00000000 
+   414  BUS      PIR   PC    ZERO  0000000c fetch
+   415  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+inc_w_one_r16l:
+   416  RD16     T0    IR0   ZERO  00000000 
+   417  HELP     T1    T0    IMM   03000001 
+   418  WR16     -     IR0   T1    00000000 
+   419  BUS      PIR   PC    ZERO  0000000c fetch
+   420  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+inc_l_one_r32l:
+   421  RD32     T0    IR0   ZERO  00000000 
+   422  HELP     T1    T0    IMM   04000001 
+   423  WR32     -     IR0   T1    00000000 
+   424  BUS      PIR   PC    ZERO  0000000c fetch
+   425  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+adds_l_two_r32l:
+   426  RD32     T0    IR0   ZERO  00000000 
+   427  ADD      T1    T0    IMM   00000002 
+   428  WR32     -     IR0   T1    00000000 
+   429  BUS      PIR   PC    ZERO  0000000c fetch
+   430  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+adds_l_four_r32l:
+   431  RD32     T0    IR0   ZERO  00000000 
+   432  ADD      T1    T0    IMM   00000004 
+   433  WR32     -     IR0   T1    00000000 
+   434  BUS      PIR   PC    ZERO  0000000c fetch
+   435  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+inc_w_two_r16l:
+   436  RD16     T0    IR0   ZERO  00000000 
+   437  HELP     T1    T0    IMM   03000002 
+   438  WR16     -     IR0   T1    00000000 
+   439  BUS      PIR   PC    ZERO  0000000c fetch
+   440  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+inc_l_two_r32l:
+   441  RD32     T0    IR0   ZERO  00000000 
+   442  HELP     T1    T0    IMM   04000002 
+   443  WR32     -     IR0   T1    00000000 
+   444  BUS      PIR   PC    ZERO  0000000c fetch
+   445  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8h_r8l:
+   446  RD8      TMP1  IR0   ZERO  00000004 
+   447  NZV      -     TMP1  ZERO  00000000 
+   448  WR8      -     IR0   TMP1  00000000 
+   449  BUS      PIR   PC    ZERO  0000000c fetch
+   450  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r16h_r16l:
+   451  RD16     TMP1  IR0   ZERO  00000004 
+   452  NZV      -     TMP1  ZERO  00000001 
+   453  WR16     -     IR0   TMP1  00000000 
+   454  BUS      PIR   PC    ZERO  0000000c fetch
+   455  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+addx_b_r8h_r8l:
+   456  RD8      T0    IR0   ZERO  00000000 
+   457  RD8      T1    IR0   ZERO  00000004 
+   458  HELP     T2    T0    T1    00000000 
+   459  WR8      -     IR0   T2    00000000 
+   460  BUS      PIR   PC    ZERO  0000000c fetch
+   461  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+daa_b_r8l:
+   462  RD8      TMP1  IR0   ZERO  00000000 
+   463  MOV      TMP2  IMM   ZERO  00000000 
+   464  AND      T0    CCR   IMM   00000001 
+   465  BZ       -     T0    ZERO  000001e8 
+   466  AND      T0    CCR   IMM   00000020 
+   467  LAND     T1    IMM   T0    00000001 
+   468  BZ       -     T1    ZERO  000001dd 
+   469  AND      T1    TMP1  IMM   000000f0 
+   470  LEU      T0    T1    IMM   00000030 
+   471  AND      T1    TMP1  IMM   0000000f 
+   472  LEU      T2    T1    IMM   00000003 
+   473  LAND     T1    T0    T2    00000000 
+   474  BZ       -     T1    ZERO  000001dc 
+   475  MOV      TMP2  IMM   ZERO  00000066 
+   476  J        -     ZERO  ZERO  000001e7 
+   477  AND      T1    TMP1  IMM   000000f0 
+   478  LEU      T2    T1    IMM   00000020 
+   479  BZ       -     T2    ZERO  000001e7 
+   480  AND      T2    TMP1  IMM   0000000f 
+   481  LEU      T1    T2    IMM   00000009 
+   482  BZ       -     T1    ZERO  000001e5 
+   483  MOV      T2    IMM   ZERO  00000060 
+   484  J        -     ZERO  ZERO  000001e6 
+   485  MOV      T2    IMM   ZERO  00000066 
+   486  MOV      TMP2  T2    ZERO  00000000 
+   487  J        -     ZERO  ZERO  00000208 
+   488  AND      T2    CCR   IMM   00000020 
+   489  LAND     T1    IMM   T2    00000001 
+   490  BZ       -     T1    ZERO  000001f6 
+   491  AND      T1    TMP1  IMM   0000000f 
+   492  LEU      T2    T1    IMM   00000003 
+   493  BZ       -     T2    ZERO  000001f5 
+   494  AND      T2    TMP1  IMM   000000f0 
+   495  LEU      T1    T2    IMM   00000090 
+   496  BZ       -     T1    ZERO  000001f3 
+   497  MOV      T2    IMM   ZERO  00000006 
+   498  J        -     ZERO  ZERO  000001f4 
+   499  MOV      T2    IMM   ZERO  00000066 
+   500  MOV      TMP2  T2    ZERO  00000000 
+   501  J        -     ZERO  ZERO  00000208 
+   502  AND      T2    TMP1  IMM   0000000f 
+   503  LEU      T1    T2    IMM   00000009 
+   504  BZ       -     T1    ZERO  00000201 
+   505  AND      T1    TMP1  IMM   000000f0 
+   506  LEU      T2    T1    IMM   00000090 
+   507  BZ       -     T2    ZERO  000001fe 
+   508  MOV      T1    IMM   ZERO  00000000 
+   509  J        -     ZERO  ZERO  000001ff 
+   510  MOV      T1    IMM   ZERO  00000060 
+   511  MOV      TMP2  T1    ZERO  00000000 
+   512  J        -     ZERO  ZERO  00000208 
+   513  AND      T1    TMP1  IMM   000000f0 
+   514  LEU      T2    T1    IMM   00000080 
+   515  BZ       -     T2    ZERO  00000206 
+   516  MOV      T1    IMM   ZERO  00000006 
+   517  J        -     ZERO  ZERO  00000207 
+   518  MOV      T1    IMM   ZERO  00000066 
+   519  MOV      TMP2  T1    ZERO  00000000 
+   520  HELP     T1    TMP1  TMP2  05000000 
+   521  WR8      -     IR0   T1    00000000 
+   522  BUS      PIR   PC    ZERO  0000000c fetch
+   523  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_r32h_r32l:
+   524  RD32     TMP1  IR0   ZERO  00000004 
+   525  NZV      -     TMP1  ZERO  00000002 
+   526  WR32     -     IR0   TMP1  00000000 
+   527  BUS      PIR   PC    ZERO  0000000c fetch
+   528  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shll_b_r8l:
+   529  RD8      T0    IR0   ZERO  00000000 
+   530  HELP     T1    T0    IMM   14000000 
+   531  WR8      -     IR0   T1    00000000 
+   532  BUS      PIR   PC    ZERO  0000000c fetch
+   533  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shll_w_r16l:
+   534  RD16     T0    IR0   ZERO  00000000 
+   535  HELP     T1    T0    IMM   15000000 
+   536  WR16     -     IR0   T1    00000000 
+   537  BUS      PIR   PC    ZERO  0000000c fetch
+   538  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shll_l_r32l:
+   539  RD32     T0    IR0   ZERO  00000000 
+   540  HELP     T1    T0    IMM   16000000 
+   541  WR32     -     IR0   T1    00000000 
+   542  BUS      PIR   PC    ZERO  0000000c fetch
+   543  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shal_b_r8l:
+   544  RD8      T0    IR0   ZERO  00000000 
+   545  HELP     T1    T0    IMM   0e000000 
+   546  WR8      -     IR0   T1    00000000 
+   547  BUS      PIR   PC    ZERO  0000000c fetch
+   548  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shal_w_r16l:
+   549  RD16     T0    IR0   ZERO  00000000 
+   550  HELP     T1    T0    IMM   0f000000 
+   551  WR16     -     IR0   T1    00000000 
+   552  BUS      PIR   PC    ZERO  0000000c fetch
+   553  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shal_l_r32l:
+   554  RD32     T0    IR0   ZERO  00000000 
+   555  HELP     T1    T0    IMM   10000000 
+   556  WR32     -     IR0   T1    00000000 
+   557  BUS      PIR   PC    ZERO  0000000c fetch
+   558  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shlr_b_r8l:
+   559  RD8      T0    IR0   ZERO  00000000 
+   560  HELP     T1    T0    IMM   17000000 
+   561  WR8      -     IR0   T1    00000000 
+   562  BUS      PIR   PC    ZERO  0000000c fetch
+   563  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shlr_w_r16l:
+   564  RD16     T0    IR0   ZERO  00000000 
+   565  HELP     T1    T0    IMM   18000000 
+   566  WR16     -     IR0   T1    00000000 
+   567  BUS      PIR   PC    ZERO  0000000c fetch
+   568  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shlr_l_r32l:
+   569  RD32     T0    IR0   ZERO  00000000 
+   570  HELP     T1    T0    IMM   19000000 
+   571  WR32     -     IR0   T1    00000000 
+   572  BUS      PIR   PC    ZERO  0000000c fetch
+   573  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shar_b_r8l:
+   574  RD8      T0    IR0   ZERO  00000000 
+   575  HELP     T1    T0    IMM   11000000 
+   576  WR8      -     IR0   T1    00000000 
+   577  BUS      PIR   PC    ZERO  0000000c fetch
+   578  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shar_w_r16l:
+   579  RD16     T0    IR0   ZERO  00000000 
+   580  HELP     T1    T0    IMM   12000000 
+   581  WR16     -     IR0   T1    00000000 
+   582  BUS      PIR   PC    ZERO  0000000c fetch
+   583  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+shar_l_r32l:
+   584  RD32     T0    IR0   ZERO  00000000 
+   585  HELP     T1    T0    IMM   13000000 
+   586  WR32     -     IR0   T1    00000000 
+   587  BUS      PIR   PC    ZERO  0000000c fetch
+   588  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotxl_b_r8l:
+   589  RD8      T0    IR0   ZERO  00000000 
+   590  HELP     T1    T0    IMM   20000000 
+   591  WR8      -     IR0   T1    00000000 
+   592  BUS      PIR   PC    ZERO  0000000c fetch
+   593  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotxl_w_r16l:
+   594  RD16     T0    IR0   ZERO  00000000 
+   595  HELP     T1    T0    IMM   21000000 
+   596  WR16     -     IR0   T1    00000000 
+   597  BUS      PIR   PC    ZERO  0000000c fetch
+   598  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotxl_l_r32l:
+   599  RD32     T0    IR0   ZERO  00000000 
+   600  HELP     T1    T0    IMM   22000000 
+   601  WR32     -     IR0   T1    00000000 
+   602  BUS      PIR   PC    ZERO  0000000c fetch
+   603  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotl_b_r8l:
+   604  RD8      T0    IR0   ZERO  00000000 
+   605  HELP     T1    T0    IMM   1a000000 
+   606  WR8      -     IR0   T1    00000000 
+   607  BUS      PIR   PC    ZERO  0000000c fetch
+   608  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotl_w_r16l:
+   609  RD16     T0    IR0   ZERO  00000000 
+   610  HELP     T1    T0    IMM   1b000000 
+   611  WR16     -     IR0   T1    00000000 
+   612  BUS      PIR   PC    ZERO  0000000c fetch
+   613  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotl_l_r32l:
+   614  RD32     T0    IR0   ZERO  00000000 
+   615  HELP     T1    T0    IMM   1c000000 
+   616  WR32     -     IR0   T1    00000000 
+   617  BUS      PIR   PC    ZERO  0000000c fetch
+   618  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotxr_b_r8l:
+   619  RD8      T0    IR0   ZERO  00000000 
+   620  HELP     T1    T0    IMM   23000000 
+   621  WR8      -     IR0   T1    00000000 
+   622  BUS      PIR   PC    ZERO  0000000c fetch
+   623  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotxr_w_r16l:
+   624  RD16     T0    IR0   ZERO  00000000 
+   625  HELP     T1    T0    IMM   24000000 
+   626  WR16     -     IR0   T1    00000000 
+   627  BUS      PIR   PC    ZERO  0000000c fetch
+   628  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotxr_l_r32l:
+   629  RD32     T0    IR0   ZERO  00000000 
+   630  HELP     T1    T0    IMM   25000000 
+   631  WR32     -     IR0   T1    00000000 
+   632  BUS      PIR   PC    ZERO  0000000c fetch
+   633  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotr_b_r8l:
+   634  RD8      T0    IR0   ZERO  00000000 
+   635  HELP     T1    T0    IMM   1d000000 
+   636  WR8      -     IR0   T1    00000000 
+   637  BUS      PIR   PC    ZERO  0000000c fetch
+   638  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotr_w_r16l:
+   639  RD16     T0    IR0   ZERO  00000000 
+   640  HELP     T1    T0    IMM   1e000000 
+   641  WR16     -     IR0   T1    00000000 
+   642  BUS      PIR   PC    ZERO  0000000c fetch
+   643  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rotr_l_r32l:
+   644  RD32     T0    IR0   ZERO  00000000 
+   645  HELP     T1    T0    IMM   1f000000 
+   646  WR32     -     IR0   T1    00000000 
+   647  BUS      PIR   PC    ZERO  0000000c fetch
+   648  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+or_b_r8h_r8l:
+   649  RD8      T0    IR0   ZERO  00000004 
+   650  RD8      T1    IR0   ZERO  00000000 
+   651  OR       TMP1  T0    T1    00000000 
+   652  NZV      -     TMP1  ZERO  00000000 
+   653  WR8      -     IR0   TMP1  00000000 
+   654  BUS      PIR   PC    ZERO  0000000c fetch
+   655  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+xor_b_r8h_r8l:
+   656  RD8      T0    IR0   ZERO  00000004 
+   657  RD8      T1    IR0   ZERO  00000000 
+   658  XOR      TMP1  T0    T1    00000000 
+   659  NZV      -     TMP1  ZERO  00000000 
+   660  WR8      -     IR0   TMP1  00000000 
+   661  BUS      PIR   PC    ZERO  0000000c fetch
+   662  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+and_b_r8h_r8l:
+   663  RD8      T0    IR0   ZERO  00000004 
+   664  RD8      T1    IR0   ZERO  00000000 
+   665  AND      TMP1  T0    T1    00000000 
+   666  NZV      -     TMP1  ZERO  00000000 
+   667  WR8      -     IR0   TMP1  00000000 
+   668  BUS      PIR   PC    ZERO  0000000c fetch
+   669  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+not_b_r8l:
+   670  RD8      T0    IR0   ZERO  00000000 
+   671  NOT      TMP1  T0    ZERO  00000000 
+   672  NZV      -     TMP1  ZERO  00000000 
+   673  WR8      -     IR0   TMP1  00000000 
+   674  BUS      PIR   PC    ZERO  0000000c fetch
+   675  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+not_w_r16l:
+   676  RD16     T0    IR0   ZERO  00000000 
+   677  NOT      TMP1  T0    ZERO  00000000 
+   678  NZV      -     TMP1  ZERO  00000001 
+   679  WR16     -     IR0   TMP1  00000000 
+   680  BUS      PIR   PC    ZERO  0000000c fetch
+   681  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+not_l_r32l:
+   682  RD32     T0    IR0   ZERO  00000000 
+   683  NOT      TMP1  T0    ZERO  00000000 
+   684  NZV      -     TMP1  ZERO  00000002 
+   685  WR32     -     IR0   TMP1  00000000 
+   686  BUS      PIR   PC    ZERO  0000000c fetch
+   687  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+extu_w_r16l:
+   688  RD16     T0    IR0   ZERO  00000000 
+   689  U8       TMP1  T0    ZERO  00000000 
+   690  NZV      -     TMP1  ZERO  00000001 
+   691  WR16     -     IR0   TMP1  00000000 
+   692  BUS      PIR   PC    ZERO  0000000c fetch
+   693  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+extu_l_r32l:
+   694  RD32     T0    IR0   ZERO  00000000 
+   695  U16      TMP1  T0    ZERO  00000000 
+   696  NZV      -     TMP1  ZERO  00000002 
+   697  WR32     -     IR0   TMP1  00000000 
+   698  BUS      PIR   PC    ZERO  0000000c fetch
+   699  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+neg_b_r8l:
+   700  RD8      T0    IR0   ZERO  00000000 
+   701  HELP     T1    IMM   T0    0b000000 
+   702  WR8      -     IR0   T1    00000000 
+   703  BUS      PIR   PC    ZERO  0000000c fetch
+   704  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+neg_w_r16l:
+   705  RD16     T0    IR0   ZERO  00000000 
+   706  HELP     T1    IMM   T0    0c000000 
+   707  WR16     -     IR0   T1    00000000 
+   708  BUS      PIR   PC    ZERO  0000000c fetch
+   709  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+neg_l_r32l:
+   710  RD32     T0    IR0   ZERO  00000000 
+   711  HELP     T1    IMM   T0    0d000000 
+   712  WR32     -     IR0   T1    00000000 
+   713  BUS      PIR   PC    ZERO  0000000c fetch
+   714  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+exts_w_r16l:
+   715  RD16     T0    IR0   ZERO  00000000 
+   716  S8       TMP1  T0    ZERO  00000000 
+   717  NZV      -     TMP1  ZERO  00000001 
+   718  WR16     -     IR0   TMP1  00000000 
+   719  BUS      PIR   PC    ZERO  0000000c fetch
+   720  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+exts_l_r32l:
+   721  RD32     T0    IR0   ZERO  00000000 
+   722  S16      TMP1  T0    ZERO  00000000 
+   723  NZV      -     TMP1  ZERO  00000002 
+   724  WR32     -     IR0   TMP1  00000000 
+   725  BUS      PIR   PC    ZERO  0000000c fetch
+   726  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+sub_b_r8h_r8l:
+   727  RD8      T0    IR0   ZERO  00000000 
+   728  RD8      T1    IR0   ZERO  00000004 
+   729  HELP     T2    T0    T1    0b000000 
+   730  WR8      -     IR0   T2    00000000 
+   731  BUS      PIR   PC    ZERO  0000000c fetch
+   732  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+sub_w_r16h_r16l:
+   733  RD16     T0    IR0   ZERO  00000000 
+   734  RD16     T1    IR0   ZERO  00000004 
+   735  HELP     T2    T0    T1    0c000000 
+   736  WR16     -     IR0   T2    00000000 
+   737  BUS      PIR   PC    ZERO  0000000c fetch
+   738  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+dec_b_one_r8l:
+   739  RD8      T0    IR0   ZERO  00000000 
+   740  HELP     T1    T0    IMM   08000001 
+   741  WR8      -     IR0   T1    00000000 
+   742  BUS      PIR   PC    ZERO  0000000c fetch
+   743  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+sub_l_r32h_r32l:
+   744  RD32     T0    IR0   ZERO  00000000 
+   745  RD32     T1    IR0   ZERO  00000004 
+   746  HELP     T2    T0    T1    0d000000 
+   747  WR32     -     IR0   T2    00000000 
+   748  BUS      PIR   PC    ZERO  0000000c fetch
+   749  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+subs_l_one_r32l:
+   750  RD32     T0    IR0   ZERO  00000000 
+   751  SUB      T1    T0    IMM   00000001 
+   752  WR32     -     IR0   T1    00000000 
+   753  BUS      PIR   PC    ZERO  0000000c fetch
+   754  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+dec_w_one_r16l:
+   755  RD16     T0    IR0   ZERO  00000000 
+   756  HELP     T1    T0    IMM   09000001 
+   757  WR16     -     IR0   T1    00000000 
+   758  BUS      PIR   PC    ZERO  0000000c fetch
+   759  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+dec_l_one_r32l:
+   760  RD32     T0    IR0   ZERO  00000000 
+   761  HELP     T1    T0    IMM   0a000001 
+   762  WR32     -     IR0   T1    00000000 
+   763  BUS      PIR   PC    ZERO  0000000c fetch
+   764  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+subs_l_two_r32l:
+   765  RD32     T0    IR0   ZERO  00000000 
+   766  SUB      T1    T0    IMM   00000002 
+   767  WR32     -     IR0   T1    00000000 
+   768  BUS      PIR   PC    ZERO  0000000c fetch
+   769  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+subs_l_four_r32l:
+   770  RD32     T0    IR0   ZERO  00000000 
+   771  SUB      T1    T0    IMM   00000004 
+   772  WR32     -     IR0   T1    00000000 
+   773  BUS      PIR   PC    ZERO  0000000c fetch
+   774  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+dec_w_two_r16l:
+   775  RD16     T0    IR0   ZERO  00000000 
+   776  HELP     T1    T0    IMM   09000002 
+   777  WR16     -     IR0   T1    00000000 
+   778  BUS      PIR   PC    ZERO  0000000c fetch
+   779  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+dec_l_two_r32l:
+   780  RD32     T0    IR0   ZERO  00000000 
+   781  HELP     T1    T0    IMM   0a000002 
+   782  WR32     -     IR0   T1    00000000 
+   783  BUS      PIR   PC    ZERO  0000000c fetch
+   784  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+cmp_b_r8h_r8l:
+   785  RD8      T0    IR0   ZERO  00000000 
+   786  RD8      T1    IR0   ZERO  00000004 
+   787  HELP     -     T0    T1    0b000000 
+   788  BUS      PIR   PC    ZERO  0000000c fetch
+   789  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+cmp_w_r16h_r16l:
+   790  RD16     T0    IR0   ZERO  00000000 
+   791  RD16     T1    IR0   ZERO  00000004 
+   792  HELP     -     T0    T1    0c000000 
+   793  BUS      PIR   PC    ZERO  0000000c fetch
+   794  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+subx_b_r8h_r8l:
+   795  RD8      T0    IR0   ZERO  00000000 
+   796  RD8      T1    IR0   ZERO  00000004 
+   797  HELP     T2    T0    T1    01000000 
+   798  WR8      -     IR0   T2    00000000 
+   799  BUS      PIR   PC    ZERO  0000000c fetch
+   800  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+das_b_r8l:
+   801  RD8      TMP1  IR0   ZERO  00000000 
+   802  MOV      TMP2  IMM   ZERO  00000000 
+   803  AND      T0    CCR   IMM   00000001 
+   804  BZ       -     T0    ZERO  00000338 
+   805  AND      T0    CCR   IMM   00000020 
+   806  LAND     T1    IMM   T0    00000001 
+   807  BZ       -     T1    ZERO  00000330 
+   808  AND      T1    TMP1  IMM   000000f0 
+   809  GEU      T0    T1    IMM   00000060 
+   810  AND      T1    TMP1  IMM   0000000f 
+   811  GEU      T2    T1    IMM   00000006 
+   812  LAND     T1    T0    T2    00000000 
+   813  BZ       -     T1    ZERO  0000032f 
+   814  MOV      TMP2  IMM   ZERO  0000009a 
+   815  J        -     ZERO  ZERO  00000337 
+   816  AND      T1    TMP1  IMM   000000f0 
+   817  GEU      T2    T1    IMM   00000070 
+   818  AND      T1    TMP1  IMM   0000000f 
+   819  LEU      T0    T1    IMM   00000009 
+   820  LAND     T1    T2    T0    00000000 
+   821  BZ       -     T1    ZERO  00000337 
+   822  MOV      TMP2  IMM   ZERO  000000a0 
+   823  J        -     ZERO  ZERO  00000342 
+   824  AND      T1    CCR   IMM   00000020 
+   825  LAND     T0    IMM   T1    00000001 
+   826  BZ       -     T0    ZERO  00000342 
+   827  AND      T0    TMP1  IMM   000000f0 
+   828  LEU      T1    T0    IMM   00000080 
+   829  AND      T0    TMP1  IMM   0000000f 
+   830  GEU      T2    T0    IMM   00000006 
+   831  LAND     T0    T1    T2    00000000 
+   832  BZ       -     T0    ZERO  00000342 
+   833  MOV      TMP2  IMM   ZERO  000000fa 
+   834  HELP     T0    TMP1  TMP2  05000000 
+   835  WR8      -     IR0   T0    00000000 
+   836  BUS      PIR   PC    ZERO  0000000c fetch
+   837  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+cmp_l_r32h_r32l:
+   838  RD32     T0    IR0   ZERO  00000000 
+   839  RD32     T1    IR0   ZERO  00000004 
+   840  HELP     -     T0    T1    0d000000 
+   841  BUS      PIR   PC    ZERO  0000000c fetch
+   842  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_abs8_r8u:
+   843  BUS      PIR   PC    ZERO  0000000c fetch
+   844  OR       T0    IMM   IR0   ffffff00 
+   845  BUS      TMP1  T0    ZERO  00000001 read
+   846  NZV      -     TMP1  ZERO  00000000 
+   847  WR8      -     IR0   TMP1  00000008 
+   848  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8u_abs8:
+   849  BUS      PIR   PC    ZERO  0000000c fetch
+   850  RD8      TMP1  IR0   ZERO  00000008 
+   851  NZV      -     TMP1  ZERO  00000000 
+   852  OR       T0    IMM   IR0   ffffff00 
+   853  BUS      -     T0    TMP1  00000003 
+   854  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bt_rel8:
+   855  S8       T0    IR0   ZERO  00000000 
+   856  ADD      TMP1  PC    T0    00000000 
+   857  BUS      PIR   PC    ZERO  0000000c fetch
+   858  BUS      TMP2  TMP1  ZERO  00000000 read
+   859  AND      NPC   TMP1  IMM   00ffffff 
+   860  ADD      PC    TMP1  IMM   00000002 
+   861  MOV      PIR   TMP2  ZERO  00000000 
+   862  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bf_rel8:
+   863  S8       T0    IR0   ZERO  00000000 
+   864  ADD      TMP1  PC    T0    00000000 
+   865  BUS      PIR   PC    ZERO  0000000c fetch
+   866  BUS      TMP2  TMP1  ZERO  00000000 read
+   867  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bhi_rel8:
+   868  S8       T0    IR0   ZERO  00000000 
+   869  ADD      TMP1  PC    T0    00000000 
+   870  BUS      PIR   PC    ZERO  0000000c fetch
+   871  BUS      TMP2  TMP1  ZERO  00000000 read
+   872  AND      T1    CCR   IMM   00000005 
+   873  LNOT     T0    T1    ZERO  00000000 
+   874  BZ       -     T0    ZERO  0000036e 
+   875  AND      NPC   TMP1  IMM   00ffffff 
+   876  ADD      PC    TMP1  IMM   00000002 
+   877  MOV      PIR   TMP2  ZERO  00000000 
+   878  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bls_rel8:
+   879  S8       T0    IR0   ZERO  00000000 
+   880  ADD      TMP1  PC    T0    00000000 
+   881  BUS      PIR   PC    ZERO  0000000c fetch
+   882  BUS      TMP2  TMP1  ZERO  00000000 read
+   883  AND      T1    CCR   IMM   00000005 
+   884  BZ       -     T1    ZERO  00000378 
+   885  AND      NPC   TMP1  IMM   00ffffff 
+   886  ADD      PC    TMP1  IMM   00000002 
+   887  MOV      PIR   TMP2  ZERO  00000000 
+   888  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bcc_rel8:
+   889  S8       T0    IR0   ZERO  00000000 
+   890  ADD      TMP1  PC    T0    00000000 
+   891  BUS      PIR   PC    ZERO  0000000c fetch
+   892  BUS      TMP2  TMP1  ZERO  00000000 read
+   893  AND      T1    CCR   IMM   00000001 
+   894  LNOT     T0    T1    ZERO  00000000 
+   895  BZ       -     T0    ZERO  00000383 
+   896  AND      NPC   TMP1  IMM   00ffffff 
+   897  ADD      PC    TMP1  IMM   00000002 
+   898  MOV      PIR   TMP2  ZERO  00000000 
+   899  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bcs_rel8:
+   900  S8       T0    IR0   ZERO  00000000 
+   901  ADD      TMP1  PC    T0    00000000 
+   902  BUS      PIR   PC    ZERO  0000000c fetch
+   903  BUS      TMP2  TMP1  ZERO  00000000 read
+   904  AND      T1    CCR   IMM   00000001 
+   905  BZ       -     T1    ZERO  0000038d 
+   906  AND      NPC   TMP1  IMM   00ffffff 
+   907  ADD      PC    TMP1  IMM   00000002 
+   908  MOV      PIR   TMP2  ZERO  00000000 
+   909  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bne_rel8:
+   910  S8       T0    IR0   ZERO  00000000 
+   911  ADD      TMP1  PC    T0    00000000 
+   912  BUS      PIR   PC    ZERO  0000000c fetch
+   913  BUS      TMP2  TMP1  ZERO  00000000 read
+   914  AND      T1    CCR   IMM   00000004 
+   915  LNOT     T0    T1    ZERO  00000000 
+   916  BZ       -     T0    ZERO  00000398 
+   917  AND      NPC   TMP1  IMM   00ffffff 
+   918  ADD      PC    TMP1  IMM   00000002 
+   919  MOV      PIR   TMP2  ZERO  00000000 
+   920  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+beq_rel8:
+   921  S8       T0    IR0   ZERO  00000000 
+   922  ADD      TMP1  PC    T0    00000000 
+   923  BUS      PIR   PC    ZERO  0000000c fetch
+   924  BUS      TMP2  TMP1  ZERO  00000000 read
+   925  AND      T1    CCR   IMM   00000004 
+   926  BZ       -     T1    ZERO  000003a2 
+   927  AND      NPC   TMP1  IMM   00ffffff 
+   928  ADD      PC    TMP1  IMM   00000002 
+   929  MOV      PIR   TMP2  ZERO  00000000 
+   930  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bvc_rel8:
+   931  S8       T0    IR0   ZERO  00000000 
+   932  ADD      TMP1  PC    T0    00000000 
+   933  BUS      PIR   PC    ZERO  0000000c fetch
+   934  BUS      TMP2  TMP1  ZERO  00000000 read
+   935  AND      T1    CCR   IMM   00000002 
+   936  LNOT     T0    T1    ZERO  00000000 
+   937  BZ       -     T0    ZERO  000003ad 
+   938  AND      NPC   TMP1  IMM   00ffffff 
+   939  ADD      PC    TMP1  IMM   00000002 
+   940  MOV      PIR   TMP2  ZERO  00000000 
+   941  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bvs_rel8:
+   942  S8       T0    IR0   ZERO  00000000 
+   943  ADD      TMP1  PC    T0    00000000 
+   944  BUS      PIR   PC    ZERO  0000000c fetch
+   945  BUS      TMP2  TMP1  ZERO  00000000 read
+   946  AND      T1    CCR   IMM   00000002 
+   947  BZ       -     T1    ZERO  000003b7 
+   948  AND      NPC   TMP1  IMM   00ffffff 
+   949  ADD      PC    TMP1  IMM   00000002 
+   950  MOV      PIR   TMP2  ZERO  00000000 
+   951  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bpl_rel8:
+   952  S8       T0    IR0   ZERO  00000000 
+   953  ADD      TMP1  PC    T0    00000000 
+   954  BUS      PIR   PC    ZERO  0000000c fetch
+   955  BUS      TMP2  TMP1  ZERO  00000000 read
+   956  AND      T1    CCR   IMM   00000008 
+   957  LNOT     T0    T1    ZERO  00000000 
+   958  BZ       -     T0    ZERO  000003c2 
+   959  AND      NPC   TMP1  IMM   00ffffff 
+   960  ADD      PC    TMP1  IMM   00000002 
+   961  MOV      PIR   TMP2  ZERO  00000000 
+   962  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bmi_rel8:
+   963  S8       T0    IR0   ZERO  00000000 
+   964  ADD      TMP1  PC    T0    00000000 
+   965  BUS      PIR   PC    ZERO  0000000c fetch
+   966  BUS      TMP2  TMP1  ZERO  00000000 read
+   967  AND      T1    CCR   IMM   00000008 
+   968  BZ       -     T1    ZERO  000003cc 
+   969  AND      NPC   TMP1  IMM   00ffffff 
+   970  ADD      PC    TMP1  IMM   00000002 
+   971  MOV      PIR   TMP2  ZERO  00000000 
+   972  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bge_rel8:
+   973  S8       T0    IR0   ZERO  00000000 
+   974  ADD      TMP1  PC    T0    00000000 
+   975  BUS      PIR   PC    ZERO  0000000c fetch
+   976  BUS      TMP2  TMP1  ZERO  00000000 read
+   977  AND      T1    CCR   IMM   0000000a 
+   978  EQ       T0    T1    IMM   00000008 
+   979  AND      T1    CCR   IMM   0000000a 
+   980  EQ       T2    T1    IMM   00000002 
+   981  LOR      T1    T0    T2    00000000 
+   982  LNOT     T2    T1    ZERO  00000000 
+   983  BZ       -     T2    ZERO  000003db 
+   984  AND      NPC   TMP1  IMM   00ffffff 
+   985  ADD      PC    TMP1  IMM   00000002 
+   986  MOV      PIR   TMP2  ZERO  00000000 
+   987  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+blt_rel8:
+   988  S8       T0    IR0   ZERO  00000000 
+   989  ADD      TMP1  PC    T0    00000000 
+   990  BUS      PIR   PC    ZERO  0000000c fetch
+   991  BUS      TMP2  TMP1  ZERO  00000000 read
+   992  AND      T1    CCR   IMM   0000000a 
+   993  EQ       T0    T1    IMM   00000008 
+   994  AND      T1    CCR   IMM   0000000a 
+   995  EQ       T2    T1    IMM   00000002 
+   996  LOR      T1    T0    T2    00000000 
+   997  BZ       -     T1    ZERO  000003e9 
+   998  AND      NPC   TMP1  IMM   00ffffff 
+   999  ADD      PC    TMP1  IMM   00000002 
+  1000  MOV      PIR   TMP2  ZERO  00000000 
+  1001  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bgt_rel8:
+  1002  S8       T0    IR0   ZERO  00000000 
+  1003  ADD      TMP1  PC    T0    00000000 
+  1004  BUS      PIR   PC    ZERO  0000000c fetch
+  1005  BUS      TMP2  TMP1  ZERO  00000000 read
+  1006  AND      T1    CCR   IMM   00000004 
+  1007  AND      T0    CCR   IMM   0000000a 
+  1008  EQ       T2    T0    IMM   00000008 
+  1009  LOR      T0    T1    T2    00000000 
+  1010  AND      T2    CCR   IMM   0000000a 
+  1011  EQ       T1    T2    IMM   00000002 
+  1012  LOR      T2    T0    T1    00000000 
+  1013  LNOT     T1    T2    ZERO  00000000 
+  1014  BZ       -     T1    ZERO  000003fa 
+  1015  AND      NPC   TMP1  IMM   00ffffff 
+  1016  ADD      PC    TMP1  IMM   00000002 
+  1017  MOV      PIR   TMP2  ZERO  00000000 
+  1018  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ble_rel8:
+  1019  S8       T0    IR0   ZERO  00000000 
+  1020  ADD      TMP1  PC    T0    00000000 
+  1021  BUS      PIR   PC    ZERO  0000000c fetch
+  1022  BUS      TMP2  TMP1  ZERO  00000000 read
+  1023  AND      T1    CCR   IMM   00000004 
+  1024  AND      T0    CCR   IMM   0000000a 
+  1025  EQ       T2    T0    IMM   00000008 
+  1026  LOR      T0    T1    T2    00000000 
+  1027  AND      T2    CCR   IMM   0000000a 
+  1028  EQ       T1    T2    IMM   00000002 
+  1029  LOR      T2    T0    T1    00000000 
+  1030  BZ       -     T2    ZERO  0000040a 
+  1031  AND      NPC   TMP1  IMM   00ffffff 
+  1032  ADD      PC    TMP1  IMM   00000002 
+  1033  MOV      PIR   TMP2  ZERO  00000000 
+  1034  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mulxu_b_r8h_r16l:
+  1035  BUS      PIR   PC    ZERO  0000000c fetch
+  1036  RD16     T0    IR0   ZERO  00000000 
+  1037  U8       T1    T0    ZERO  00000000 
+  1038  RD8      T0    IR0   ZERO  00000004 
+  1039  MUL      T2    T1    T0    00000000 
+  1040  WR16     -     IR0   T2    00000000 
+  1041  VCY      -     ZERO  ZERO  0000000c 
+  1042  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+divxu_b_r8h_r16l:
+  1043  BUS      PIR   PC    ZERO  0000000c fetch
+  1044  VCY      -     ZERO  ZERO  0000000c 
+  1045  RD16     TMP1  IR0   ZERO  00000000 
+  1046  RD8      TMP2  IR0   ZERO  00000004 
+  1047  AND      CCR   CCR   IMM   fffffff3 
+  1048  AND      T0    TMP2  IMM   00000080 
+  1049  BZ       -     T0    ZERO  0000041b 
+  1050  OR       CCR   CCR   IMM   00000008 
+  1051  DIVU     -     TMP1  TMP2  00000000 
+  1052  LNOT     T0    TMP2  ZERO  00000000 
+  1053  BZ       -     T0    ZERO  00000420 
+  1054  OR       CCR   CCR   IMM   00000004 
+  1055  J        -     ZERO  ZERO  00000427 
+  1056  MOV      Q     DQ    ZERO  00000000 
+  1057  MOV      R     DR    ZERO  00000000 
+  1058  AND      T0    Q     IMM   000000ff 
+  1059  AND      T1    R     IMM   000000ff 
+  1060  SHL      T2    T1    IMM   00000008 
+  1061  OR       T1    T0    T2    00000000 
+  1062  WR16     -     IR0   T1    00000000 
+  1063  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mulxu_w_r16h_r32l:
+  1064  BUS      PIR   PC    ZERO  0000000c fetch
+  1065  RD32     T0    IR0   ZERO  00000000 
+  1066  U16      T1    T0    ZERO  00000000 
+  1067  RD16     T0    IR0   ZERO  00000004 
+  1068  MUL      T2    T1    T0    00000000 
+  1069  WR32     -     IR0   T2    00000000 
+  1070  VCY      -     ZERO  ZERO  00000014 
+  1071  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+divxu_w_r16h_r32l:
+  1072  BUS      PIR   PC    ZERO  0000000c fetch
+  1073  VCY      -     ZERO  ZERO  0000000c 
+  1074  RD32     TMP1  IR0   ZERO  00000000 
+  1075  RD16     TMP2  IR0   ZERO  00000004 
+  1076  AND      CCR   CCR   IMM   fffffff3 
+  1077  AND      T0    TMP2  IMM   00000080 
+  1078  BZ       -     T0    ZERO  00000438 
+  1079  OR       CCR   CCR   IMM   00000008 
+  1080  DIVU     -     TMP1  TMP2  00000000 
+  1081  LNOT     T0    TMP2  ZERO  00000000 
+  1082  BZ       -     T0    ZERO  0000043d 
+  1083  OR       CCR   CCR   IMM   00000004 
+  1084  J        -     ZERO  ZERO  00000444 
+  1085  MOV      Q     DQ    ZERO  00000000 
+  1086  MOV      R     DR    ZERO  00000000 
+  1087  AND      T0    Q     IMM   0000ffff 
+  1088  AND      T1    R     IMM   0000ffff 
+  1089  SHL      T2    T1    IMM   00000010 
+  1090  OR       T1    T0    T2    00000000 
+  1091  WR32     -     IR0   T1    00000000 
+  1092  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rts:
+  1093  BUS      PIR   PC    ZERO  00000004 read
+  1094  MOV      T0    IMM   ZERO  00000007 
+  1095  RD32     TMP1  T0    ZERO  00000000 
+  1096  BUS      -     TMP1  ZERO  00000000 
+  1097  SHL      TMP2  BUSD  IMM   00000010 
+  1098  ADD      T1    TMP1  IMM   00000002 
+  1099  BUS      -     T1    ZERO  00000000 
+  1100  OR       TMP2  TMP2  BUSD  00000000 
+  1101  MOV      T1    IMM   ZERO  00000007 
+  1102  ADD      T0    TMP1  IMM   00000004 
+  1103  WR32     -     T1    T0    00000000 
+  1104  VCY      -     ZERO  ZERO  00000002 
+  1105  MOV      PC    TMP2  ZERO  00000000 
+  1106  BUS      PIR   PC    ZERO  0000000c fetch
+  1107  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bsr_rel8:
+  1108  BUS      PIR   PC    ZERO  00000000 read
+  1109  MOV      TMP2  PC    ZERO  00000000 
+  1110  S8       T0    IR0   ZERO  00000000 
+  1111  ADD      PC    PC    T0    00000000 
+  1112  BUS      PIR   PC    ZERO  0000000c fetch
+  1113  MOV      T1    IMM   ZERO  00000007 
+  1114  RD32     T0    T1    ZERO  00000000 
+  1115  SUB      TMP1  T0    IMM   00000004 
+  1116  MOV      T1    IMM   ZERO  00000007 
+  1117  WR32     -     T1    TMP1  00000000 
+  1118  SHR      T1    TMP2  IMM   00000010 
+  1119  BUS      -     TMP1  T1    00000002 
+  1120  ADD      T1    TMP1  IMM   00000002 
+  1121  BUS      -     T1    TMP2  00000002 
+  1122  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+rte:
+  1123  BUS      PIR   PC    ZERO  00000004 read
+  1124  MOV      T0    IMM   ZERO  00000007 
+  1125  RD32     TMP1  T0    ZERO  00000000 
+  1126  BUS      TMP2  TMP1  ZERO  00000000 read
+  1127  SHR      CCR   TMP2  IMM   00000008 
+  1128  AND      T1    TMP2  IMM   000000ff 
+  1129  SHL      TMP2  T1    IMM   00000010 
+  1130  ADD      T0    TMP1  IMM   00000002 
+  1131  BUS      -     T0    ZERO  00000000 
+  1132  OR       TMP2  TMP2  BUSD  00000000 
+  1133  MOV      T0    IMM   ZERO  00000007 
+  1134  ADD      T1    TMP1  IMM   00000004 
+  1135  WR32     -     T0    T1    00000000 
+  1136  VCY      -     ZERO  ZERO  00000002 
+  1137  MOV      PC    TMP2  ZERO  00000000 
+  1138  FILT     -     ZERO  ZERO  00000000 
+  1139  BUS      PIR   PC    ZERO  0000000c fetch
+  1140  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bt_rel16:
+  1141  BUS      IR1   PC    ZERO  00000004 read
+  1142  S16      T0    IR1   ZERO  00000000 
+  1143  ADD      TMP1  PC    T0    00000000 
+  1144  BUS      PIR   PC    ZERO  0000000c fetch
+  1145  BUS      TMP2  TMP1  ZERO  00000000 read
+  1146  AND      NPC   TMP1  IMM   00ffffff 
+  1147  ADD      PC    TMP1  IMM   00000002 
+  1148  MOV      PIR   TMP2  ZERO  00000000 
+  1149  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bf_rel16:
+  1150  BUS      IR1   PC    ZERO  00000004 read
+  1151  S16      T0    IR1   ZERO  00000000 
+  1152  ADD      TMP1  PC    T0    00000000 
+  1153  BUS      PIR   PC    ZERO  0000000c fetch
+  1154  BUS      TMP2  TMP1  ZERO  00000000 read
+  1155  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bhi_rel16:
+  1156  BUS      IR1   PC    ZERO  00000004 read
+  1157  S16      T0    IR1   ZERO  00000000 
+  1158  ADD      TMP1  PC    T0    00000000 
+  1159  BUS      PIR   PC    ZERO  0000000c fetch
+  1160  BUS      TMP2  TMP1  ZERO  00000000 read
+  1161  AND      T1    CCR   IMM   00000005 
+  1162  LNOT     T0    T1    ZERO  00000000 
+  1163  BZ       -     T0    ZERO  0000048f 
+  1164  AND      NPC   TMP1  IMM   00ffffff 
+  1165  ADD      PC    TMP1  IMM   00000002 
+  1166  MOV      PIR   TMP2  ZERO  00000000 
+  1167  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bls_rel16:
+  1168  BUS      IR1   PC    ZERO  00000004 read
+  1169  S16      T0    IR1   ZERO  00000000 
+  1170  ADD      TMP1  PC    T0    00000000 
+  1171  BUS      PIR   PC    ZERO  0000000c fetch
+  1172  BUS      TMP2  TMP1  ZERO  00000000 read
+  1173  AND      T1    CCR   IMM   00000005 
+  1174  BZ       -     T1    ZERO  0000049a 
+  1175  AND      NPC   TMP1  IMM   00ffffff 
+  1176  ADD      PC    TMP1  IMM   00000002 
+  1177  MOV      PIR   TMP2  ZERO  00000000 
+  1178  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bcc_rel16:
+  1179  BUS      IR1   PC    ZERO  00000004 read
+  1180  S16      T0    IR1   ZERO  00000000 
+  1181  ADD      TMP1  PC    T0    00000000 
+  1182  BUS      PIR   PC    ZERO  0000000c fetch
+  1183  BUS      TMP2  TMP1  ZERO  00000000 read
+  1184  AND      T1    CCR   IMM   00000001 
+  1185  LNOT     T0    T1    ZERO  00000000 
+  1186  BZ       -     T0    ZERO  000004a6 
+  1187  AND      NPC   TMP1  IMM   00ffffff 
+  1188  ADD      PC    TMP1  IMM   00000002 
+  1189  MOV      PIR   TMP2  ZERO  00000000 
+  1190  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bcs_rel16:
+  1191  BUS      IR1   PC    ZERO  00000004 read
+  1192  S16      T0    IR1   ZERO  00000000 
+  1193  ADD      TMP1  PC    T0    00000000 
+  1194  BUS      PIR   PC    ZERO  0000000c fetch
+  1195  BUS      TMP2  TMP1  ZERO  00000000 read
+  1196  AND      T1    CCR   IMM   00000001 
+  1197  BZ       -     T1    ZERO  000004b1 
+  1198  AND      NPC   TMP1  IMM   00ffffff 
+  1199  ADD      PC    TMP1  IMM   00000002 
+  1200  MOV      PIR   TMP2  ZERO  00000000 
+  1201  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bne_rel16:
+  1202  BUS      IR1   PC    ZERO  00000004 read
+  1203  S16      T0    IR1   ZERO  00000000 
+  1204  ADD      TMP1  PC    T0    00000000 
+  1205  BUS      PIR   PC    ZERO  0000000c fetch
+  1206  BUS      TMP2  TMP1  ZERO  00000000 read
+  1207  AND      T1    CCR   IMM   00000004 
+  1208  LNOT     T0    T1    ZERO  00000000 
+  1209  BZ       -     T0    ZERO  000004bd 
+  1210  AND      NPC   TMP1  IMM   00ffffff 
+  1211  ADD      PC    TMP1  IMM   00000002 
+  1212  MOV      PIR   TMP2  ZERO  00000000 
+  1213  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+beq_rel16:
+  1214  BUS      IR1   PC    ZERO  00000004 read
+  1215  S16      T0    IR1   ZERO  00000000 
+  1216  ADD      TMP1  PC    T0    00000000 
+  1217  BUS      PIR   PC    ZERO  0000000c fetch
+  1218  BUS      TMP2  TMP1  ZERO  00000000 read
+  1219  AND      T1    CCR   IMM   00000004 
+  1220  BZ       -     T1    ZERO  000004c8 
+  1221  AND      NPC   TMP1  IMM   00ffffff 
+  1222  ADD      PC    TMP1  IMM   00000002 
+  1223  MOV      PIR   TMP2  ZERO  00000000 
+  1224  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bvc_rel16:
+  1225  BUS      IR1   PC    ZERO  00000004 read
+  1226  S16      T0    IR1   ZERO  00000000 
+  1227  ADD      TMP1  PC    T0    00000000 
+  1228  BUS      PIR   PC    ZERO  0000000c fetch
+  1229  BUS      TMP2  TMP1  ZERO  00000000 read
+  1230  AND      T1    CCR   IMM   00000002 
+  1231  LNOT     T0    T1    ZERO  00000000 
+  1232  BZ       -     T0    ZERO  000004d4 
+  1233  AND      NPC   TMP1  IMM   00ffffff 
+  1234  ADD      PC    TMP1  IMM   00000002 
+  1235  MOV      PIR   TMP2  ZERO  00000000 
+  1236  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bvs_rel16:
+  1237  BUS      IR1   PC    ZERO  00000004 read
+  1238  S16      T0    IR1   ZERO  00000000 
+  1239  ADD      TMP1  PC    T0    00000000 
+  1240  BUS      PIR   PC    ZERO  0000000c fetch
+  1241  BUS      TMP2  TMP1  ZERO  00000000 read
+  1242  AND      T1    CCR   IMM   00000002 
+  1243  BZ       -     T1    ZERO  000004df 
+  1244  AND      NPC   TMP1  IMM   00ffffff 
+  1245  ADD      PC    TMP1  IMM   00000002 
+  1246  MOV      PIR   TMP2  ZERO  00000000 
+  1247  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bpl_rel16:
+  1248  BUS      IR1   PC    ZERO  00000004 read
+  1249  S16      T0    IR1   ZERO  00000000 
+  1250  ADD      TMP1  PC    T0    00000000 
+  1251  BUS      PIR   PC    ZERO  0000000c fetch
+  1252  BUS      TMP2  TMP1  ZERO  00000000 read
+  1253  AND      T1    CCR   IMM   00000008 
+  1254  LNOT     T0    T1    ZERO  00000000 
+  1255  BZ       -     T0    ZERO  000004eb 
+  1256  AND      NPC   TMP1  IMM   00ffffff 
+  1257  ADD      PC    TMP1  IMM   00000002 
+  1258  MOV      PIR   TMP2  ZERO  00000000 
+  1259  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bmi_rel16:
+  1260  BUS      IR1   PC    ZERO  00000004 read
+  1261  S16      T0    IR1   ZERO  00000000 
+  1262  ADD      TMP1  PC    T0    00000000 
+  1263  BUS      PIR   PC    ZERO  0000000c fetch
+  1264  BUS      TMP2  TMP1  ZERO  00000000 read
+  1265  AND      T1    CCR   IMM   00000008 
+  1266  BZ       -     T1    ZERO  000004f6 
+  1267  AND      NPC   TMP1  IMM   00ffffff 
+  1268  ADD      PC    TMP1  IMM   00000002 
+  1269  MOV      PIR   TMP2  ZERO  00000000 
+  1270  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bge_rel16:
+  1271  BUS      IR1   PC    ZERO  00000004 read
+  1272  S16      T0    IR1   ZERO  00000000 
+  1273  ADD      TMP1  PC    T0    00000000 
+  1274  BUS      PIR   PC    ZERO  0000000c fetch
+  1275  BUS      TMP2  TMP1  ZERO  00000000 read
+  1276  AND      T1    CCR   IMM   0000000a 
+  1277  EQ       T0    T1    IMM   00000008 
+  1278  AND      T1    CCR   IMM   0000000a 
+  1279  EQ       T2    T1    IMM   00000002 
+  1280  LOR      T1    T0    T2    00000000 
+  1281  LNOT     T2    T1    ZERO  00000000 
+  1282  BZ       -     T2    ZERO  00000506 
+  1283  AND      NPC   TMP1  IMM   00ffffff 
+  1284  ADD      PC    TMP1  IMM   00000002 
+  1285  MOV      PIR   TMP2  ZERO  00000000 
+  1286  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+blt_rel16:
+  1287  BUS      IR1   PC    ZERO  00000004 read
+  1288  S16      T0    IR1   ZERO  00000000 
+  1289  ADD      TMP1  PC    T0    00000000 
+  1290  BUS      PIR   PC    ZERO  0000000c fetch
+  1291  BUS      TMP2  TMP1  ZERO  00000000 read
+  1292  AND      T1    CCR   IMM   0000000a 
+  1293  EQ       T0    T1    IMM   00000008 
+  1294  AND      T1    CCR   IMM   0000000a 
+  1295  EQ       T2    T1    IMM   00000002 
+  1296  LOR      T1    T0    T2    00000000 
+  1297  BZ       -     T1    ZERO  00000515 
+  1298  AND      NPC   TMP1  IMM   00ffffff 
+  1299  ADD      PC    TMP1  IMM   00000002 
+  1300  MOV      PIR   TMP2  ZERO  00000000 
+  1301  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bgt_rel16:
+  1302  BUS      IR1   PC    ZERO  00000004 read
+  1303  S16      T0    IR1   ZERO  00000000 
+  1304  ADD      TMP1  PC    T0    00000000 
+  1305  BUS      PIR   PC    ZERO  0000000c fetch
+  1306  BUS      TMP2  TMP1  ZERO  00000000 read
+  1307  AND      T1    CCR   IMM   00000004 
+  1308  AND      T0    CCR   IMM   0000000a 
+  1309  EQ       T2    T0    IMM   00000008 
+  1310  LOR      T0    T1    T2    00000000 
+  1311  AND      T2    CCR   IMM   0000000a 
+  1312  EQ       T1    T2    IMM   00000002 
+  1313  LOR      T2    T0    T1    00000000 
+  1314  LNOT     T1    T2    ZERO  00000000 
+  1315  BZ       -     T1    ZERO  00000527 
+  1316  AND      NPC   TMP1  IMM   00ffffff 
+  1317  ADD      PC    TMP1  IMM   00000002 
+  1318  MOV      PIR   TMP2  ZERO  00000000 
+  1319  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+ble_rel16:
+  1320  BUS      IR1   PC    ZERO  00000004 read
+  1321  S16      T0    IR1   ZERO  00000000 
+  1322  ADD      TMP1  PC    T0    00000000 
+  1323  BUS      PIR   PC    ZERO  0000000c fetch
+  1324  BUS      TMP2  TMP1  ZERO  00000000 read
+  1325  AND      T1    CCR   IMM   00000004 
+  1326  AND      T0    CCR   IMM   0000000a 
+  1327  EQ       T2    T0    IMM   00000008 
+  1328  LOR      T0    T1    T2    00000000 
+  1329  AND      T2    CCR   IMM   0000000a 
+  1330  EQ       T1    T2    IMM   00000002 
+  1331  LOR      T2    T0    T1    00000000 
+  1332  BZ       -     T2    ZERO  00000538 
+  1333  AND      NPC   TMP1  IMM   00ffffff 
+  1334  ADD      PC    TMP1  IMM   00000002 
+  1335  MOV      PIR   TMP2  ZERO  00000000 
+  1336  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+jmp_r32h:
+  1337  BUS      PIR   PC    ZERO  00000004 read
+  1338  RD32     PC    IR0   ZERO  00000004 
+  1339  BUS      PIR   PC    ZERO  0000000c fetch
+  1340  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+jmp_abs24e:
+  1341  BUS      IR1   PC    ZERO  00000004 read
+  1342  VCY      -     ZERO  ZERO  00000002 
+  1343  AND      T0    IR0   IMM   000000ff 
+  1344  SHL      T1    T0    IMM   00000010 
+  1345  OR       PC    T1    IR1   00000000 
+  1346  BUS      PIR   PC    ZERO  0000000c fetch
+  1347  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+jmp_abs8i:
+  1348  BUS      PIR   PC    ZERO  00000004 read
+  1349  AND      T0    IR0   IMM   000000ff 
+  1350  BUS      -     T0    ZERO  00000000 
+  1351  SHL      TMP1  BUSD  IMM   00000010 
+  1352  AND      T0    IR0   IMM   000000ff 
+  1353  ADD      T1    T0    IMM   00000002 
+  1354  BUS      -     T1    ZERO  00000000 
+  1355  OR       TMP1  TMP1  BUSD  00000000 
+  1356  MOV      PC    TMP1  ZERO  00000000 
+  1357  VCY      -     ZERO  ZERO  00000002 
+  1358  BUS      PIR   PC    ZERO  0000000c fetch
+  1359  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bsr_rel16:
+  1360  BUS      IR1   PC    ZERO  00000004 read
+  1361  VCY      -     ZERO  ZERO  00000002 
+  1362  MOV      TMP2  PC    ZERO  00000000 
+  1363  S16      T0    IR1   ZERO  00000000 
+  1364  ADD      PC    PC    T0    00000000 
+  1365  BUS      PIR   PC    ZERO  0000000c fetch
+  1366  MOV      T1    IMM   ZERO  00000007 
+  1367  RD32     T0    T1    ZERO  00000000 
+  1368  SUB      TMP1  T0    IMM   00000004 
+  1369  MOV      T1    IMM   ZERO  00000007 
+  1370  WR32     -     T1    TMP1  00000000 
+  1371  SHR      T1    TMP2  IMM   00000010 
+  1372  BUS      -     TMP1  T1    00000002 
+  1373  ADD      T1    TMP1  IMM   00000002 
+  1374  BUS      -     T1    TMP2  00000002 
+  1375  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+jsr_r32h:
+  1376  BUS      PIR   PC    ZERO  00000000 read
+  1377  MOV      TMP2  PC    ZERO  00000000 
+  1378  RD32     PC    IR0   ZERO  00000004 
+  1379  BUS      PIR   PC    ZERO  0000000c fetch
+  1380  MOV      T0    IMM   ZERO  00000007 
+  1381  RD32     T1    T0    ZERO  00000000 
+  1382  SUB      TMP1  T1    IMM   00000004 
+  1383  MOV      T0    IMM   ZERO  00000007 
+  1384  WR32     -     T0    TMP1  00000000 
+  1385  SHR      T0    TMP2  IMM   00000010 
+  1386  BUS      -     TMP1  T0    00000002 
+  1387  ADD      T0    TMP1  IMM   00000002 
+  1388  BUS      -     T0    TMP2  00000002 
+  1389  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+jsr_abs24e:
+  1390  BUS      IR1   PC    ZERO  00000004 read
+  1391  VCY      -     ZERO  ZERO  00000002 
+  1392  MOV      TMP2  PC    ZERO  00000000 
+  1393  AND      T0    IR0   IMM   000000ff 
+  1394  SHL      T1    T0    IMM   00000010 
+  1395  OR       PC    T1    IR1   00000000 
+  1396  BUS      PIR   PC    ZERO  0000000c fetch
+  1397  MOV      T0    IMM   ZERO  00000007 
+  1398  RD32     T1    T0    ZERO  00000000 
+  1399  SUB      TMP1  T1    IMM   00000004 
+  1400  MOV      T0    IMM   ZERO  00000007 
+  1401  WR32     -     T0    TMP1  00000000 
+  1402  SHR      T0    TMP2  IMM   00000010 
+  1403  BUS      -     TMP1  T0    00000002 
+  1404  ADD      T0    TMP1  IMM   00000002 
+  1405  BUS      -     T0    TMP2  00000002 
+  1406  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+jsr_abs8i:
+  1407  BUS      PIR   PC    ZERO  00000000 read
+  1408  MOV      TMP2  PC    ZERO  00000000 
+  1409  AND      T0    IR0   IMM   000000ff 
+  1410  BUS      -     T0    ZERO  00000000 
+  1411  SHL      TMP1  BUSD  IMM   00000010 
+  1412  AND      T0    IR0   IMM   000000ff 
+  1413  ADD      T1    T0    IMM   00000002 
+  1414  BUS      -     T1    ZERO  00000000 
+  1415  OR       TMP1  TMP1  BUSD  00000000 
+  1416  MOV      PC    TMP1  ZERO  00000000 
+  1417  BUS      PIR   PC    ZERO  0000000c fetch
+  1418  MOV      T1    IMM   ZERO  00000007 
+  1419  RD32     T0    T1    ZERO  00000000 
+  1420  SUB      TMP1  T0    IMM   00000004 
+  1421  MOV      T1    IMM   ZERO  00000007 
+  1422  WR32     -     T1    TMP1  00000000 
+  1423  SHR      T1    TMP2  IMM   00000010 
+  1424  BUS      -     TMP1  T1    00000002 
+  1425  ADD      T1    TMP1  IMM   00000002 
+  1426  BUS      -     T1    TMP2  00000002 
+  1427  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bset_r8h_r8l:
+  1428  RD8      TMP1  IR0   ZERO  00000000 
+  1429  RD8      T0    IR0   ZERO  00000004 
+  1430  AND      T1    T0    IMM   00000007 
+  1431  SHL      T0    IMM   T1    00000001 
+  1432  OR       TMP1  TMP1  T0    00000000 
+  1433  WR8      -     IR0   TMP1  00000000 
+  1434  BUS      PIR   PC    ZERO  0000000c fetch
+  1435  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bnot_r8h_r8l:
+  1436  RD8      TMP1  IR0   ZERO  00000000 
+  1437  RD8      T0    IR0   ZERO  00000004 
+  1438  AND      T1    T0    IMM   00000007 
+  1439  SHL      T0    IMM   T1    00000001 
+  1440  XOR      TMP1  TMP1  T0    00000000 
+  1441  WR8      -     IR0   TMP1  00000000 
+  1442  BUS      PIR   PC    ZERO  0000000c fetch
+  1443  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bclr_r8h_r8l:
+  1444  RD8      TMP1  IR0   ZERO  00000000 
+  1445  RD8      T0    IR0   ZERO  00000004 
+  1446  AND      T1    T0    IMM   00000007 
+  1447  SHL      T0    IMM   T1    00000001 
+  1448  NOT      T1    T0    ZERO  00000000 
+  1449  AND      TMP1  TMP1  T1    00000000 
+  1450  WR8      -     IR0   TMP1  00000000 
+  1451  BUS      PIR   PC    ZERO  0000000c fetch
+  1452  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+btst_r8h_r8l:
+  1453  RD8      TMP1  IR0   ZERO  00000000 
+  1454  RD8      T0    IR0   ZERO  00000004 
+  1455  AND      T1    T0    IMM   00000007 
+  1456  SHL      T0    IMM   T1    00000001 
+  1457  AND      T1    TMP1  T0    00000000 
+  1458  BZ       -     T1    ZERO  000005b5 
+  1459  AND      CCR   CCR   IMM   fffffffb 
+  1460  J        -     ZERO  ZERO  000005b6 
+  1461  OR       CCR   CCR   IMM   00000004 
+  1462  BUS      PIR   PC    ZERO  0000000c fetch
+  1463  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+or_w_r16h_r16l:
+  1464  RD16     T0    IR0   ZERO  00000004 
+  1465  RD16     T1    IR0   ZERO  00000000 
+  1466  OR       TMP1  T0    T1    00000000 
+  1467  NZV      -     TMP1  ZERO  00000001 
+  1468  WR16     -     IR0   TMP1  00000000 
+  1469  BUS      PIR   PC    ZERO  0000000c fetch
+  1470  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+xor_w_r16h_r16l:
+  1471  RD16     T0    IR0   ZERO  00000004 
+  1472  RD16     T1    IR0   ZERO  00000000 
+  1473  XOR      TMP1  T0    T1    00000000 
+  1474  NZV      -     TMP1  ZERO  00000001 
+  1475  WR16     -     IR0   TMP1  00000000 
+  1476  BUS      PIR   PC    ZERO  0000000c fetch
+  1477  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+and_w_r16h_r16l:
+  1478  RD16     T0    IR0   ZERO  00000004 
+  1479  RD16     T1    IR0   ZERO  00000000 
+  1480  AND      TMP1  T0    T1    00000000 
+  1481  NZV      -     TMP1  ZERO  00000001 
+  1482  WR16     -     IR0   TMP1  00000000 
+  1483  BUS      PIR   PC    ZERO  0000000c fetch
+  1484  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bst_imm3_r8l:
+  1485  RD8      TMP1  IR0   ZERO  00000000 
+  1486  AND      T0    CCR   IMM   00000001 
+  1487  BZ       -     T0    ZERO  000005d5 
+  1488  SHR      T0    IR0   IMM   00000004 
+  1489  AND      T1    T0    IMM   00000007 
+  1490  SHL      T0    IMM   T1    00000001 
+  1491  OR       TMP1  TMP1  T0    00000000 
+  1492  J        -     ZERO  ZERO  000005da 
+  1493  SHR      T1    IR0   IMM   00000004 
+  1494  AND      T0    T1    IMM   00000007 
+  1495  SHL      T1    IMM   T0    00000001 
+  1496  NOT      T0    T1    ZERO  00000000 
+  1497  AND      TMP1  TMP1  T0    00000000 
+  1498  WR8      -     IR0   TMP1  00000000 
+  1499  BUS      PIR   PC    ZERO  0000000c fetch
+  1500  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bist_imm3_r8l:
+  1501  RD8      TMP1  IR0   ZERO  00000000 
+  1502  AND      T0    CCR   IMM   00000001 
+  1503  LNOT     T1    T0    ZERO  00000000 
+  1504  BZ       -     T1    ZERO  000005e6 
+  1505  SHR      T1    IR0   IMM   00000004 
+  1506  AND      T0    T1    IMM   00000007 
+  1507  SHL      T1    IMM   T0    00000001 
+  1508  OR       TMP1  TMP1  T1    00000000 
+  1509  J        -     ZERO  ZERO  000005eb 
+  1510  SHR      T0    IR0   IMM   00000004 
+  1511  AND      T1    T0    IMM   00000007 
+  1512  SHL      T0    IMM   T1    00000001 
+  1513  NOT      T1    T0    ZERO  00000000 
+  1514  AND      TMP1  TMP1  T1    00000000 
+  1515  WR8      -     IR0   TMP1  00000000 
+  1516  BUS      PIR   PC    ZERO  0000000c fetch
+  1517  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r32ih_r8l:
+  1518  BUS      PIR   PC    ZERO  0000000c fetch
+  1519  RD32     T0    IR0   ZERO  00000004 
+  1520  BUS      TMP1  T0    ZERO  00000001 read
+  1521  NZV      -     TMP1  ZERO  00000000 
+  1522  WR8      -     IR0   TMP1  00000000 
+  1523  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8l_r32ih:
+  1524  BUS      PIR   PC    ZERO  0000000c fetch
+  1525  RD8      TMP1  IR0   ZERO  00000000 
+  1526  NZV      -     TMP1  ZERO  00000000 
+  1527  RD32     T0    IR0   ZERO  00000004 
+  1528  BUS      -     T0    TMP1  00000003 
+  1529  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r32ih_r16l:
+  1530  BUS      PIR   PC    ZERO  0000000c fetch
+  1531  RD32     T0    IR0   ZERO  00000004 
+  1532  BUS      TMP1  T0    ZERO  00000000 read
+  1533  NZV      -     TMP1  ZERO  00000001 
+  1534  WR16     -     IR0   TMP1  00000000 
+  1535  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r16l_r32ih:
+  1536  BUS      PIR   PC    ZERO  0000000c fetch
+  1537  RD16     TMP1  IR0   ZERO  00000000 
+  1538  NZV      -     TMP1  ZERO  00000001 
+  1539  RD32     T0    IR0   ZERO  00000004 
+  1540  BUS      -     T0    TMP1  00000002 
+  1541  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_abs16_r8l:
+  1542  BUS      IR1   PC    ZERO  00000004 read
+  1543  BUS      PIR   PC    ZERO  0000000c fetch
+  1544  S16      T0    IR1   ZERO  00000000 
+  1545  BUS      TMP1  T0    ZERO  00000001 read
+  1546  NZV      -     TMP1  ZERO  00000000 
+  1547  WR8      -     IR0   TMP1  00000000 
+  1548  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_abs32_r8l:
+  1549  BUS      IR1   PC    ZERO  00000004 read
+  1550  BUS      IR2   PC    ZERO  00000004 read
+  1551  BUS      PIR   PC    ZERO  0000000c fetch
+  1552  SHL      T0    IR1   IMM   00000010 
+  1553  OR       T1    T0    IR2   00000000 
+  1554  BUS      TMP1  T1    ZERO  00000001 read
+  1555  NZV      -     TMP1  ZERO  00000000 
+  1556  WR8      -     IR0   TMP1  00000000 
+  1557  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+movfpe_abs16_r8l:
+  1558  BUS      IR1   PC    ZERO  00000004 read
+  1559  BUS      PIR   PC    ZERO  0000000c fetch
+  1560  S16      T0    IR1   ZERO  00000000 
+  1561  BUS      TMP1  T0    ZERO  00000001 read
+  1562  NZV      -     TMP1  ZERO  00000000 
+  1563  WR8      -     IR0   TMP1  00000000 
+  1564  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8l_abs16:
+  1565  BUS      IR1   PC    ZERO  00000004 read
+  1566  BUS      PIR   PC    ZERO  0000000c fetch
+  1567  RD8      TMP1  IR0   ZERO  00000000 
+  1568  NZV      -     TMP1  ZERO  00000000 
+  1569  S16      T0    IR1   ZERO  00000000 
+  1570  BUS      -     T0    TMP1  00000003 
+  1571  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8l_abs32:
+  1572  BUS      IR1   PC    ZERO  00000004 read
+  1573  BUS      IR2   PC    ZERO  00000004 read
+  1574  BUS      PIR   PC    ZERO  0000000c fetch
+  1575  RD8      TMP1  IR0   ZERO  00000000 
+  1576  NZV      -     TMP1  ZERO  00000000 
+  1577  SHL      T0    IR1   IMM   00000010 
+  1578  OR       T1    T0    IR2   00000000 
+  1579  BUS      -     T1    TMP1  00000003 
+  1580  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+movtpe_r8l_abs16:
+  1581  BUS      IR1   PC    ZERO  00000004 read
+  1582  BUS      PIR   PC    ZERO  0000000c fetch
+  1583  RD8      TMP1  IR0   ZERO  00000000 
+  1584  NZV      -     TMP1  ZERO  00000000 
+  1585  S16      T0    IR1   ZERO  00000000 
+  1586  BUS      -     T0    TMP1  00000003 
+  1587  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_abs16_r16l:
+  1588  BUS      IR1   PC    ZERO  00000004 read
+  1589  BUS      PIR   PC    ZERO  0000000c fetch
+  1590  S16      T0    IR1   ZERO  00000000 
+  1591  BUS      TMP1  T0    ZERO  00000000 read
+  1592  NZV      -     TMP1  ZERO  00000001 
+  1593  WR16     -     IR0   TMP1  00000000 
+  1594  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_abs32_r16l:
+  1595  BUS      IR1   PC    ZERO  00000004 read
+  1596  BUS      IR2   PC    ZERO  00000004 read
+  1597  BUS      PIR   PC    ZERO  0000000c fetch
+  1598  SHL      T0    IR1   IMM   00000010 
+  1599  OR       T1    T0    IR2   00000000 
+  1600  BUS      TMP1  T1    ZERO  00000000 read
+  1601  NZV      -     TMP1  ZERO  00000001 
+  1602  WR16     -     IR0   TMP1  00000000 
+  1603  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r16l_abs16:
+  1604  BUS      IR1   PC    ZERO  00000004 read
+  1605  BUS      PIR   PC    ZERO  0000000c fetch
+  1606  RD16     TMP1  IR0   ZERO  00000000 
+  1607  NZV      -     TMP1  ZERO  00000001 
+  1608  S16      T0    IR1   ZERO  00000000 
+  1609  BUS      -     T0    TMP1  00000002 
+  1610  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r16l_abs32:
+  1611  BUS      IR1   PC    ZERO  00000004 read
+  1612  BUS      IR2   PC    ZERO  00000004 read
+  1613  BUS      PIR   PC    ZERO  0000000c fetch
+  1614  RD16     TMP1  IR0   ZERO  00000000 
+  1615  NZV      -     TMP1  ZERO  00000001 
+  1616  SHL      T0    IR1   IMM   00000010 
+  1617  OR       T1    T0    IR2   00000000 
+  1618  BUS      -     T1    TMP1  00000002 
+  1619  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r32ph_r8l:
+  1620  RD32     TMP2  IR0   ZERO  00000004 
+  1621  BUS      PIR   PC    ZERO  0000000c fetch
+  1622  VCY      -     ZERO  ZERO  00000002 
+  1623  BUS      TMP1  TMP2  ZERO  00000001 read
+  1624  ADD      TMP2  TMP2  IMM   00000001 
+  1625  WR32     -     IR0   TMP2  00000004 
+  1626  NZV      -     TMP1  ZERO  00000000 
+  1627  WR8      -     IR0   TMP1  00000000 
+  1628  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8l_pr32h:
+  1629  RD8      TMP1  IR0   ZERO  00000000 
+  1630  RD32     TMP2  IR0   ZERO  00000004 
+  1631  BUS      PIR   PC    ZERO  0000000c fetch
+  1632  VCY      -     ZERO  ZERO  00000002 
+  1633  SUB      TMP2  TMP2  IMM   00000001 
+  1634  WR32     -     IR0   TMP2  00000004 
+  1635  NZV      -     TMP1  ZERO  00000000 
+  1636  BUS      -     TMP2  TMP1  00000003 
+  1637  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r32ph_r16l:
+  1638  RD32     TMP2  IR0   ZERO  00000004 
+  1639  BUS      PIR   PC    ZERO  0000000c fetch
+  1640  VCY      -     ZERO  ZERO  00000002 
+  1641  BUS      TMP1  TMP2  ZERO  00000000 read
+  1642  ADD      TMP2  TMP2  IMM   00000002 
+  1643  WR32     -     IR0   TMP2  00000004 
+  1644  NZV      -     TMP1  ZERO  00000001 
+  1645  WR16     -     IR0   TMP1  00000000 
+  1646  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r16l_pr32h:
+  1647  RD16     TMP1  IR0   ZERO  00000000 
+  1648  RD32     TMP2  IR0   ZERO  00000004 
+  1649  BUS      PIR   PC    ZERO  0000000c fetch
+  1650  VCY      -     ZERO  ZERO  00000002 
+  1651  SUB      TMP2  TMP2  IMM   00000002 
+  1652  WR32     -     IR0   TMP2  00000004 
+  1653  NZV      -     TMP1  ZERO  00000001 
+  1654  BUS      -     TMP2  TMP1  00000002 
+  1655  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r32d16h_r8l:
+  1656  BUS      IR1   PC    ZERO  00000004 read
+  1657  BUS      PIR   PC    ZERO  0000000c fetch
+  1658  RD32     T0    IR0   ZERO  00000004 
+  1659  S16      T1    IR1   ZERO  00000000 
+  1660  ADD      TMP1  T0    T1    00000000 
+  1661  BUS      TMP2  TMP1  ZERO  00000001 read
+  1662  NZV      -     TMP2  ZERO  00000000 
+  1663  WR8      -     IR0   TMP2  00000000 
+  1664  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8l_r32d16h:
+  1665  BUS      IR1   PC    ZERO  00000004 read
+  1666  BUS      PIR   PC    ZERO  0000000c fetch
+  1667  RD32     T0    IR0   ZERO  00000004 
+  1668  S16      T1    IR1   ZERO  00000000 
+  1669  ADD      TMP1  T0    T1    00000000 
+  1670  RD8      TMP2  IR0   ZERO  00000000 
+  1671  NZV      -     TMP2  ZERO  00000000 
+  1672  BUS      -     TMP1  TMP2  00000003 
+  1673  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r32d16h_r16l:
+  1674  BUS      IR1   PC    ZERO  00000004 read
+  1675  BUS      PIR   PC    ZERO  0000000c fetch
+  1676  RD32     T0    IR0   ZERO  00000004 
+  1677  S16      T1    IR1   ZERO  00000000 
+  1678  ADD      TMP1  T0    T1    00000000 
+  1679  BUS      TMP2  TMP1  ZERO  00000000 read
+  1680  NZV      -     TMP2  ZERO  00000001 
+  1681  WR16     -     IR0   TMP2  00000000 
+  1682  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r16l_r32d16h:
+  1683  BUS      IR1   PC    ZERO  00000004 read
+  1684  BUS      PIR   PC    ZERO  0000000c fetch
+  1685  RD32     T0    IR0   ZERO  00000004 
+  1686  S16      T1    IR1   ZERO  00000000 
+  1687  ADD      TMP1  T0    T1    00000000 
+  1688  RD16     TMP2  IR0   ZERO  00000000 
+  1689  NZV      -     TMP2  ZERO  00000001 
+  1690  BUS      -     TMP1  TMP2  00000002 
+  1691  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bset_imm3_r8l:
+  1692  RD8      TMP1  IR0   ZERO  00000000 
+  1693  SHR      T0    IR0   IMM   00000004 
+  1694  AND      T1    T0    IMM   00000007 
+  1695  SHL      T0    IMM   T1    00000001 
+  1696  OR       TMP1  TMP1  T0    00000000 
+  1697  WR8      -     IR0   TMP1  00000000 
+  1698  BUS      PIR   PC    ZERO  0000000c fetch
+  1699  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bnot_imm3_r8l:
+  1700  RD8      TMP1  IR0   ZERO  00000000 
+  1701  SHR      T0    IR0   IMM   00000004 
+  1702  AND      T1    T0    IMM   00000007 
+  1703  SHL      T0    IMM   T1    00000001 
+  1704  XOR      TMP1  TMP1  T0    00000000 
+  1705  WR8      -     IR0   TMP1  00000000 
+  1706  BUS      PIR   PC    ZERO  0000000c fetch
+  1707  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bclr_imm3_r8l:
+  1708  RD8      TMP1  IR0   ZERO  00000000 
+  1709  SHR      T0    IR0   IMM   00000004 
+  1710  AND      T1    T0    IMM   00000007 
+  1711  SHL      T0    IMM   T1    00000001 
+  1712  NOT      T1    T0    ZERO  00000000 
+  1713  AND      TMP1  TMP1  T1    00000000 
+  1714  WR8      -     IR0   TMP1  00000000 
+  1715  BUS      PIR   PC    ZERO  0000000c fetch
+  1716  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+btst_imm3_r8l:
+  1717  RD8      TMP1  IR0   ZERO  00000000 
+  1718  SHR      T0    IR0   IMM   00000004 
+  1719  AND      T1    T0    IMM   00000007 
+  1720  SHL      T0    IMM   T1    00000001 
+  1721  AND      T1    TMP1  T0    00000000 
+  1722  BZ       -     T1    ZERO  000006bd 
+  1723  AND      CCR   CCR   IMM   fffffffb 
+  1724  J        -     ZERO  ZERO  000006be 
+  1725  OR       CCR   CCR   IMM   00000004 
+  1726  BUS      PIR   PC    ZERO  0000000c fetch
+  1727  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bor_imm3_r8l:
+  1728  RD8      TMP1  IR0   ZERO  00000000 
+  1729  SHR      T0    IR0   IMM   00000004 
+  1730  AND      T1    T0    IMM   00000007 
+  1731  SHL      T0    IMM   T1    00000001 
+  1732  AND      T1    TMP1  T0    00000000 
+  1733  BZ       -     T1    ZERO  000006c7 
+  1734  OR       CCR   CCR   IMM   00000001 
+  1735  BUS      PIR   PC    ZERO  0000000c fetch
+  1736  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bior_imm3_r8l:
+  1737  RD8      TMP1  IR0   ZERO  00000000 
+  1738  SHR      T0    IR0   IMM   00000004 
+  1739  AND      T1    T0    IMM   00000007 
+  1740  SHL      T0    IMM   T1    00000001 
+  1741  AND      T1    TMP1  T0    00000000 
+  1742  LNOT     T0    T1    ZERO  00000000 
+  1743  BZ       -     T0    ZERO  000006d1 
+  1744  OR       CCR   CCR   IMM   00000001 
+  1745  BUS      PIR   PC    ZERO  0000000c fetch
+  1746  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bxor_imm3_r8l:
+  1747  RD8      TMP1  IR0   ZERO  00000000 
+  1748  SHR      T0    IR0   IMM   00000004 
+  1749  AND      T1    T0    IMM   00000007 
+  1750  SHL      T0    IMM   T1    00000001 
+  1751  AND      T1    TMP1  T0    00000000 
+  1752  BZ       -     T1    ZERO  000006da 
+  1753  XOR      CCR   CCR   IMM   00000001 
+  1754  BUS      PIR   PC    ZERO  0000000c fetch
+  1755  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bixor_imm3_r8l:
+  1756  RD8      TMP1  IR0   ZERO  00000000 
+  1757  SHR      T0    IR0   IMM   00000004 
+  1758  AND      T1    T0    IMM   00000007 
+  1759  SHL      T0    IMM   T1    00000001 
+  1760  AND      T1    TMP1  T0    00000000 
+  1761  LNOT     T0    T1    ZERO  00000000 
+  1762  BZ       -     T0    ZERO  000006e4 
+  1763  XOR      CCR   CCR   IMM   00000001 
+  1764  BUS      PIR   PC    ZERO  0000000c fetch
+  1765  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+band_imm3_r8l:
+  1766  RD8      TMP1  IR0   ZERO  00000000 
+  1767  SHR      T0    IR0   IMM   00000004 
+  1768  AND      T1    T0    IMM   00000007 
+  1769  SHL      T0    IMM   T1    00000001 
+  1770  AND      T1    TMP1  T0    00000000 
+  1771  LNOT     T0    T1    ZERO  00000000 
+  1772  BZ       -     T0    ZERO  000006ee 
+  1773  AND      CCR   CCR   IMM   fffffffe 
+  1774  BUS      PIR   PC    ZERO  0000000c fetch
+  1775  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+biand_imm3_r8l:
+  1776  RD8      TMP1  IR0   ZERO  00000000 
+  1777  SHR      T0    IR0   IMM   00000004 
+  1778  AND      T1    T0    IMM   00000007 
+  1779  SHL      T0    IMM   T1    00000001 
+  1780  AND      T1    TMP1  T0    00000000 
+  1781  BZ       -     T1    ZERO  000006f7 
+  1782  AND      CCR   CCR   IMM   fffffffe 
+  1783  BUS      PIR   PC    ZERO  0000000c fetch
+  1784  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bld_imm3_r8l:
+  1785  RD8      TMP1  IR0   ZERO  00000000 
+  1786  SHR      T0    IR0   IMM   00000004 
+  1787  AND      T1    T0    IMM   00000007 
+  1788  SHL      T0    IMM   T1    00000001 
+  1789  AND      T1    TMP1  T0    00000000 
+  1790  BZ       -     T1    ZERO  00000701 
+  1791  OR       CCR   CCR   IMM   00000001 
+  1792  J        -     ZERO  ZERO  00000702 
+  1793  AND      CCR   CCR   IMM   fffffffe 
+  1794  BUS      PIR   PC    ZERO  0000000c fetch
+  1795  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bild_imm3_r8l:
+  1796  RD8      TMP1  IR0   ZERO  00000000 
+  1797  SHR      T0    IR0   IMM   00000004 
+  1798  AND      T1    T0    IMM   00000007 
+  1799  SHL      T0    IMM   T1    00000001 
+  1800  AND      T1    TMP1  T0    00000000 
+  1801  LNOT     T0    T1    ZERO  00000000 
+  1802  BZ       -     T0    ZERO  0000070d 
+  1803  OR       CCR   CCR   IMM   00000001 
+  1804  J        -     ZERO  ZERO  0000070e 
+  1805  AND      CCR   CCR   IMM   fffffffe 
+  1806  BUS      PIR   PC    ZERO  0000000c fetch
+  1807  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r32d32hh_r8l:
+  1808  BUS      IR2   PC    ZERO  00000004 read
+  1809  BUS      IR3   PC    ZERO  00000004 read
+  1810  BUS      PIR   PC    ZERO  0000000c fetch
+  1811  RD32     T0    IR0   ZERO  00000004 
+  1812  SHL      T1    IR2   IMM   00000010 
+  1813  ADD      T2    T0    T1    00000000 
+  1814  ADD      TMP1  T2    IR3   00000000 
+  1815  BUS      TMP2  TMP1  ZERO  00000001 read
+  1816  NZV      -     TMP2  ZERO  00000000 
+  1817  WR8      -     IR1   TMP2  00000000 
+  1818  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_r8l_r32d32hh:
+  1819  BUS      IR2   PC    ZERO  00000004 read
+  1820  BUS      IR3   PC    ZERO  00000004 read
+  1821  BUS      PIR   PC    ZERO  0000000c fetch
+  1822  RD32     T0    IR0   ZERO  00000004 
+  1823  SHL      T1    IR2   IMM   00000010 
+  1824  ADD      T2    T0    T1    00000000 
+  1825  ADD      TMP1  T2    IR3   00000000 
+  1826  RD8      TMP2  IR1   ZERO  00000000 
+  1827  NZV      -     TMP2  ZERO  00000000 
+  1828  BUS      -     TMP1  TMP2  00000003 
+  1829  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r32d32hh_r16l:
+  1830  BUS      IR2   PC    ZERO  00000004 read
+  1831  BUS      IR3   PC    ZERO  00000004 read
+  1832  BUS      PIR   PC    ZERO  0000000c fetch
+  1833  RD32     T0    IR0   ZERO  00000004 
+  1834  SHL      T1    IR2   IMM   00000010 
+  1835  ADD      T2    T0    T1    00000000 
+  1836  ADD      TMP1  T2    IR3   00000000 
+  1837  BUS      TMP2  TMP1  ZERO  00000000 read
+  1838  NZV      -     TMP2  ZERO  00000001 
+  1839  WR16     -     IR1   TMP2  00000000 
+  1840  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_r16l_r32d32hh:
+  1841  BUS      IR2   PC    ZERO  00000004 read
+  1842  BUS      IR3   PC    ZERO  00000004 read
+  1843  BUS      PIR   PC    ZERO  0000000c fetch
+  1844  RD32     T0    IR0   ZERO  00000004 
+  1845  SHL      T1    IR2   IMM   00000010 
+  1846  ADD      T2    T0    T1    00000000 
+  1847  ADD      TMP1  T2    IR3   00000000 
+  1848  RD16     TMP2  IR1   ZERO  00000000 
+  1849  NZV      -     TMP2  ZERO  00000001 
+  1850  BUS      -     TMP1  TMP2  00000002 
+  1851  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_w_imm16_r16l:
+  1852  BUS      IR1   PC    ZERO  00000004 read
+  1853  NZV      -     IR1   ZERO  00000001 
+  1854  WR16     -     IR0   IR1   00000000 
+  1855  BUS      PIR   PC    ZERO  0000000c fetch
+  1856  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+add_w_imm16_r16l:
+  1857  BUS      IR1   PC    ZERO  00000004 read
+  1858  RD16     T0    IR0   ZERO  00000000 
+  1859  HELP     T1    T0    IR1   06000000 
+  1860  WR16     -     IR0   T1    00000000 
+  1861  BUS      PIR   PC    ZERO  0000000c fetch
+  1862  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+cmp_w_imm16_r16l:
+  1863  BUS      IR1   PC    ZERO  00000004 read
+  1864  RD16     T0    IR0   ZERO  00000000 
+  1865  HELP     -     T0    IR1   0c000000 
+  1866  BUS      PIR   PC    ZERO  0000000c fetch
+  1867  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+sub_w_imm16_r16l:
+  1868  BUS      IR1   PC    ZERO  00000004 read
+  1869  RD16     T0    IR0   ZERO  00000000 
+  1870  HELP     T1    T0    IR1   0c000000 
+  1871  WR16     -     IR0   T1    00000000 
+  1872  BUS      PIR   PC    ZERO  0000000c fetch
+  1873  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+or_w_imm16_r16l:
+  1874  BUS      IR1   PC    ZERO  00000004 read
+  1875  RD16     T0    IR0   ZERO  00000000 
+  1876  OR       TMP1  IR1   T0    00000000 
+  1877  NZV      -     TMP1  ZERO  00000001 
+  1878  WR16     -     IR0   TMP1  00000000 
+  1879  BUS      PIR   PC    ZERO  0000000c fetch
+  1880  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+xor_w_imm16_r16l:
+  1881  BUS      IR1   PC    ZERO  00000004 read
+  1882  RD16     T0    IR0   ZERO  00000000 
+  1883  XOR      TMP1  IR1   T0    00000000 
+  1884  NZV      -     TMP1  ZERO  00000001 
+  1885  WR16     -     IR0   TMP1  00000000 
+  1886  BUS      PIR   PC    ZERO  0000000c fetch
+  1887  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+and_w_imm16_r16l:
+  1888  BUS      IR1   PC    ZERO  00000004 read
+  1889  RD16     T0    IR0   ZERO  00000000 
+  1890  AND      TMP1  IR1   T0    00000000 
+  1891  NZV      -     TMP1  ZERO  00000001 
+  1892  WR16     -     IR0   TMP1  00000000 
+  1893  BUS      PIR   PC    ZERO  0000000c fetch
+  1894  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_l_imm32_r32l:
+  1895  BUS      IR1   PC    ZERO  00000004 read
+  1896  BUS      IR2   PC    ZERO  00000004 read
+  1897  SHL      T0    IR1   IMM   00000010 
+  1898  OR       TMP1  T0    IR2   00000000 
+  1899  NZV      -     TMP1  ZERO  00000002 
+  1900  WR32     -     IR0   TMP1  00000000 
+  1901  BUS      PIR   PC    ZERO  0000000c fetch
+  1902  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+add_l_imm32_r32l:
+  1903  BUS      IR1   PC    ZERO  00000004 read
+  1904  BUS      IR2   PC    ZERO  00000004 read
+  1905  RD32     T0    IR0   ZERO  00000000 
+  1906  SHL      T1    IR1   IMM   00000010 
+  1907  OR       T2    T1    IR2   00000000 
+  1908  HELP     T1    T0    T2    07000000 
+  1909  WR32     -     IR0   T1    00000000 
+  1910  BUS      PIR   PC    ZERO  0000000c fetch
+  1911  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+cmp_l_imm32_r32l:
+  1912  BUS      IR1   PC    ZERO  00000004 read
+  1913  BUS      IR2   PC    ZERO  00000004 read
+  1914  RD32     T0    IR0   ZERO  00000000 
+  1915  SHL      T1    IR1   IMM   00000010 
+  1916  OR       T2    T1    IR2   00000000 
+  1917  HELP     -     T0    T2    0d000000 
+  1918  BUS      PIR   PC    ZERO  0000000c fetch
+  1919  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+sub_l_imm32_r32l:
+  1920  BUS      IR1   PC    ZERO  00000004 read
+  1921  BUS      IR2   PC    ZERO  00000004 read
+  1922  RD32     T0    IR0   ZERO  00000000 
+  1923  SHL      T1    IR1   IMM   00000010 
+  1924  OR       T2    T1    IR2   00000000 
+  1925  HELP     T1    T0    T2    0d000000 
+  1926  WR32     -     IR0   T1    00000000 
+  1927  BUS      PIR   PC    ZERO  0000000c fetch
+  1928  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+or_l_imm32_r32l:
+  1929  BUS      IR1   PC    ZERO  00000004 read
+  1930  BUS      IR2   PC    ZERO  00000004 read
+  1931  RD32     T0    IR0   ZERO  00000000 
+  1932  SHL      T1    IR1   IMM   00000010 
+  1933  OR       T2    T1    IR2   00000000 
+  1934  OR       TMP1  T0    T2    00000000 
+  1935  NZV      -     TMP1  ZERO  00000002 
+  1936  WR32     -     IR0   TMP1  00000000 
+  1937  BUS      PIR   PC    ZERO  0000000c fetch
+  1938  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+xor_l_imm32_r32l:
+  1939  BUS      IR1   PC    ZERO  00000004 read
+  1940  BUS      IR2   PC    ZERO  00000004 read
+  1941  RD32     T0    IR0   ZERO  00000000 
+  1942  SHL      T1    IR1   IMM   00000010 
+  1943  OR       T2    T1    IR2   00000000 
+  1944  XOR      TMP1  T0    T2    00000000 
+  1945  NZV      -     TMP1  ZERO  00000002 
+  1946  WR32     -     IR0   TMP1  00000000 
+  1947  BUS      PIR   PC    ZERO  0000000c fetch
+  1948  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+and_l_imm32_r32l:
+  1949  BUS      IR1   PC    ZERO  00000004 read
+  1950  BUS      IR2   PC    ZERO  00000004 read
+  1951  RD32     T0    IR0   ZERO  00000000 
+  1952  SHL      T1    IR1   IMM   00000010 
+  1953  OR       T2    T1    IR2   00000000 
+  1954  AND      TMP1  T0    T2    00000000 
+  1955  NZV      -     TMP1  ZERO  00000002 
+  1956  WR32     -     IR0   TMP1  00000000 
+  1957  BUS      PIR   PC    ZERO  0000000c fetch
+  1958  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+btst_r8h_r32ihh:
+  1959  RD32     TMP2  IR0   ZERO  00000004 
+  1960  BUS      TMP1  TMP2  ZERO  00000001 read
+  1961  RD8      T0    IR1   ZERO  00000004 
+  1962  AND      T1    T0    IMM   00000007 
+  1963  SHL      T0    IMM   T1    00000001 
+  1964  AND      T1    TMP1  T0    00000000 
+  1965  BZ       -     T1    ZERO  000007b0 
+  1966  AND      CCR   CCR   IMM   fffffffb 
+  1967  J        -     ZERO  ZERO  000007b1 
+  1968  OR       CCR   CCR   IMM   00000004 
+  1969  BUS      PIR   PC    ZERO  0000000c fetch
+  1970  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+btst_imm3_r32ihh:
+  1971  RD32     TMP2  IR0   ZERO  00000004 
+  1972  BUS      TMP1  TMP2  ZERO  00000001 read
+  1973  SHR      T0    IR1   IMM   00000004 
+  1974  AND      T1    T0    IMM   00000007 
+  1975  SHL      T0    IMM   T1    00000001 
+  1976  AND      T1    TMP1  T0    00000000 
+  1977  BZ       -     T1    ZERO  000007bc 
+  1978  AND      CCR   CCR   IMM   fffffffb 
+  1979  J        -     ZERO  ZERO  000007bd 
+  1980  OR       CCR   CCR   IMM   00000004 
+  1981  BUS      PIR   PC    ZERO  0000000c fetch
+  1982  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bor_imm3_r32ihh:
+  1983  RD32     TMP2  IR0   ZERO  00000004 
+  1984  BUS      TMP1  TMP2  ZERO  00000001 read
+  1985  SHR      T0    IR1   IMM   00000004 
+  1986  AND      T1    T0    IMM   00000007 
+  1987  SHL      T0    IMM   T1    00000001 
+  1988  AND      T1    TMP1  T0    00000000 
+  1989  BZ       -     T1    ZERO  000007c7 
+  1990  OR       CCR   CCR   IMM   00000001 
+  1991  BUS      PIR   PC    ZERO  0000000c fetch
+  1992  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bior_imm3_r32ihh:
+  1993  RD32     TMP2  IR0   ZERO  00000004 
+  1994  BUS      TMP1  TMP2  ZERO  00000001 read
+  1995  SHR      T0    IR1   IMM   00000004 
+  1996  AND      T1    T0    IMM   00000007 
+  1997  SHL      T0    IMM   T1    00000001 
+  1998  AND      T1    TMP1  T0    00000000 
+  1999  LNOT     T0    T1    ZERO  00000000 
+  2000  BZ       -     T0    ZERO  000007d2 
+  2001  OR       CCR   CCR   IMM   00000001 
+  2002  BUS      PIR   PC    ZERO  0000000c fetch
+  2003  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bxor_imm3_r32ihh:
+  2004  RD32     TMP2  IR0   ZERO  00000004 
+  2005  BUS      TMP1  TMP2  ZERO  00000001 read
+  2006  SHR      T0    IR1   IMM   00000004 
+  2007  AND      T1    T0    IMM   00000007 
+  2008  SHL      T0    IMM   T1    00000001 
+  2009  AND      T1    TMP1  T0    00000000 
+  2010  BZ       -     T1    ZERO  000007dc 
+  2011  XOR      CCR   CCR   IMM   00000001 
+  2012  BUS      PIR   PC    ZERO  0000000c fetch
+  2013  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bixor_imm3_r32ihh:
+  2014  RD32     TMP2  IR0   ZERO  00000004 
+  2015  BUS      TMP1  TMP2  ZERO  00000001 read
+  2016  SHR      T0    IR1   IMM   00000004 
+  2017  AND      T1    T0    IMM   00000007 
+  2018  SHL      T0    IMM   T1    00000001 
+  2019  AND      T1    TMP1  T0    00000000 
+  2020  LNOT     T0    T1    ZERO  00000000 
+  2021  BZ       -     T0    ZERO  000007e7 
+  2022  XOR      CCR   CCR   IMM   00000001 
+  2023  BUS      PIR   PC    ZERO  0000000c fetch
+  2024  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+band_imm3_r32ihh:
+  2025  RD32     TMP2  IR0   ZERO  00000004 
+  2026  BUS      TMP1  TMP2  ZERO  00000001 read
+  2027  SHR      T0    IR1   IMM   00000004 
+  2028  AND      T1    T0    IMM   00000007 
+  2029  SHL      T0    IMM   T1    00000001 
+  2030  AND      T1    TMP1  T0    00000000 
+  2031  LNOT     T0    T1    ZERO  00000000 
+  2032  BZ       -     T0    ZERO  000007f2 
+  2033  AND      CCR   CCR   IMM   fffffffe 
+  2034  BUS      PIR   PC    ZERO  0000000c fetch
+  2035  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+biand_imm3_r32ihh:
+  2036  RD32     TMP2  IR0   ZERO  00000004 
+  2037  BUS      TMP1  TMP2  ZERO  00000001 read
+  2038  SHR      T0    IR1   IMM   00000004 
+  2039  AND      T1    T0    IMM   00000007 
+  2040  SHL      T0    IMM   T1    00000001 
+  2041  AND      T1    TMP1  T0    00000000 
+  2042  BZ       -     T1    ZERO  000007fc 
+  2043  AND      CCR   CCR   IMM   fffffffe 
+  2044  BUS      PIR   PC    ZERO  0000000c fetch
+  2045  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bld_imm3_r32ihh:
+  2046  RD32     TMP2  IR0   ZERO  00000004 
+  2047  BUS      TMP1  TMP2  ZERO  00000001 read
+  2048  SHR      T0    IR1   IMM   00000004 
+  2049  AND      T1    T0    IMM   00000007 
+  2050  SHL      T0    IMM   T1    00000001 
+  2051  AND      T1    TMP1  T0    00000000 
+  2052  BZ       -     T1    ZERO  00000807 
+  2053  OR       CCR   CCR   IMM   00000001 
+  2054  J        -     ZERO  ZERO  00000808 
+  2055  AND      CCR   CCR   IMM   fffffffe 
+  2056  BUS      PIR   PC    ZERO  0000000c fetch
+  2057  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bild_imm3_r32ihh:
+  2058  RD32     TMP2  IR0   ZERO  00000004 
+  2059  BUS      TMP1  TMP2  ZERO  00000001 read
+  2060  SHR      T0    IR1   IMM   00000004 
+  2061  AND      T1    T0    IMM   00000007 
+  2062  SHL      T0    IMM   T1    00000001 
+  2063  AND      T1    TMP1  T0    00000000 
+  2064  LNOT     T0    T1    ZERO  00000000 
+  2065  BZ       -     T0    ZERO  00000814 
+  2066  OR       CCR   CCR   IMM   00000001 
+  2067  J        -     ZERO  ZERO  00000815 
+  2068  AND      CCR   CCR   IMM   fffffffe 
+  2069  BUS      PIR   PC    ZERO  0000000c fetch
+  2070  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bset_r8h_r32ihh:
+  2071  RD32     TMP2  IR0   ZERO  00000004 
+  2072  BUS      TMP1  TMP2  ZERO  00000001 read
+  2073  RD8      T0    IR1   ZERO  00000004 
+  2074  AND      T1    T0    IMM   00000007 
+  2075  SHL      T0    IMM   T1    00000001 
+  2076  OR       TMP1  TMP1  T0    00000000 
+  2077  BUS      PIR   PC    ZERO  0000000c fetch
+  2078  BUS      -     TMP2  TMP1  00000003 
+  2079  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bnot_r8h_r32ihh:
+  2080  RD32     TMP2  IR0   ZERO  00000004 
+  2081  BUS      TMP1  TMP2  ZERO  00000001 read
+  2082  RD8      T0    IR1   ZERO  00000004 
+  2083  AND      T1    T0    IMM   00000007 
+  2084  SHL      T0    IMM   T1    00000001 
+  2085  XOR      TMP1  TMP1  T0    00000000 
+  2086  BUS      PIR   PC    ZERO  0000000c fetch
+  2087  BUS      -     TMP2  TMP1  00000003 
+  2088  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bclr_r8h_r32ihh:
+  2089  RD32     TMP2  IR0   ZERO  00000004 
+  2090  BUS      TMP1  TMP2  ZERO  00000001 read
+  2091  RD8      T0    IR1   ZERO  00000004 
+  2092  AND      T1    T0    IMM   00000007 
+  2093  SHL      T0    IMM   T1    00000001 
+  2094  NOT      T1    T0    ZERO  00000000 
+  2095  AND      TMP1  TMP1  T1    00000000 
+  2096  BUS      PIR   PC    ZERO  0000000c fetch
+  2097  BUS      -     TMP2  TMP1  00000003 
+  2098  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bst_imm3_r32ihh:
+  2099  RD32     TMP2  IR0   ZERO  00000004 
+  2100  BUS      TMP1  TMP2  ZERO  00000001 read
+  2101  AND      T0    CCR   IMM   00000001 
+  2102  BZ       -     T0    ZERO  0000083c 
+  2103  SHR      T0    IR1   IMM   00000004 
+  2104  AND      T1    T0    IMM   00000007 
+  2105  SHL      T0    IMM   T1    00000001 
+  2106  OR       TMP1  TMP1  T0    00000000 
+  2107  J        -     ZERO  ZERO  00000841 
+  2108  SHR      T1    IR1   IMM   00000004 
+  2109  AND      T0    T1    IMM   00000007 
+  2110  SHL      T1    IMM   T0    00000001 
+  2111  NOT      T0    T1    ZERO  00000000 
+  2112  AND      TMP1  TMP1  T0    00000000 
+  2113  BUS      PIR   PC    ZERO  0000000c fetch
+  2114  BUS      -     TMP2  TMP1  00000003 
+  2115  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bist_imm3_r32ihh:
+  2116  RD32     TMP2  IR0   ZERO  00000004 
+  2117  BUS      TMP1  TMP2  ZERO  00000001 read
+  2118  AND      T0    CCR   IMM   00000001 
+  2119  LNOT     T1    T0    ZERO  00000000 
+  2120  BZ       -     T1    ZERO  0000084e 
+  2121  SHR      T1    IR1   IMM   00000004 
+  2122  AND      T0    T1    IMM   00000007 
+  2123  SHL      T1    IMM   T0    00000001 
+  2124  OR       TMP1  TMP1  T1    00000000 
+  2125  J        -     ZERO  ZERO  00000853 
+  2126  SHR      T0    IR1   IMM   00000004 
+  2127  AND      T1    T0    IMM   00000007 
+  2128  SHL      T0    IMM   T1    00000001 
+  2129  NOT      T1    T0    ZERO  00000000 
+  2130  AND      TMP1  TMP1  T1    00000000 
+  2131  BUS      PIR   PC    ZERO  0000000c fetch
+  2132  BUS      -     TMP2  TMP1  00000003 
+  2133  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bset_imm3_r32ihh:
+  2134  RD32     TMP2  IR0   ZERO  00000004 
+  2135  BUS      TMP1  TMP2  ZERO  00000001 read
+  2136  SHR      T0    IR1   IMM   00000004 
+  2137  AND      T1    T0    IMM   00000007 
+  2138  SHL      T0    IMM   T1    00000001 
+  2139  OR       TMP1  TMP1  T0    00000000 
+  2140  BUS      PIR   PC    ZERO  0000000c fetch
+  2141  BUS      -     TMP2  TMP1  00000003 
+  2142  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bnot_imm3_r32ihh:
+  2143  RD32     TMP2  IR0   ZERO  00000004 
+  2144  BUS      TMP1  TMP2  ZERO  00000001 read
+  2145  SHR      T0    IR1   IMM   00000004 
+  2146  AND      T1    T0    IMM   00000007 
+  2147  SHL      T0    IMM   T1    00000001 
+  2148  XOR      TMP1  TMP1  T0    00000000 
+  2149  BUS      PIR   PC    ZERO  0000000c fetch
+  2150  BUS      -     TMP2  TMP1  00000003 
+  2151  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bclr_imm3_r32ihh:
+  2152  RD32     TMP2  IR0   ZERO  00000004 
+  2153  BUS      TMP1  TMP2  ZERO  00000001 read
+  2154  SHR      T0    IR1   IMM   00000004 
+  2155  AND      T1    T0    IMM   00000007 
+  2156  SHL      T0    IMM   T1    00000001 
+  2157  NOT      T1    T0    ZERO  00000000 
+  2158  AND      TMP1  TMP1  T1    00000000 
+  2159  BUS      PIR   PC    ZERO  0000000c fetch
+  2160  BUS      -     TMP2  TMP1  00000003 
+  2161  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+btst_r8h_abs8:
+  2162  OR       TMP2  IMM   IR0   ffffff00 
+  2163  BUS      TMP1  TMP2  ZERO  00000001 read
+  2164  RD8      T0    IR1   ZERO  00000004 
+  2165  AND      T1    T0    IMM   00000007 
+  2166  SHL      T0    IMM   T1    00000001 
+  2167  AND      T1    TMP1  T0    00000000 
+  2168  BZ       -     T1    ZERO  0000087b 
+  2169  AND      CCR   CCR   IMM   fffffffb 
+  2170  J        -     ZERO  ZERO  0000087c 
+  2171  OR       CCR   CCR   IMM   00000004 
+  2172  BUS      PIR   PC    ZERO  0000000c fetch
+  2173  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+btst_imm3_abs8:
+  2174  OR       TMP2  IMM   IR0   ffffff00 
+  2175  BUS      TMP1  TMP2  ZERO  00000001 read
+  2176  SHR      T0    IR1   IMM   00000004 
+  2177  AND      T1    T0    IMM   00000007 
+  2178  SHL      T0    IMM   T1    00000001 
+  2179  AND      T1    TMP1  T0    00000000 
+  2180  BZ       -     T1    ZERO  00000887 
+  2181  AND      CCR   CCR   IMM   fffffffb 
+  2182  J        -     ZERO  ZERO  00000888 
+  2183  OR       CCR   CCR   IMM   00000004 
+  2184  BUS      PIR   PC    ZERO  0000000c fetch
+  2185  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bor_imm3_abs8:
+  2186  OR       TMP2  IMM   IR0   ffffff00 
+  2187  BUS      TMP1  TMP2  ZERO  00000001 read
+  2188  SHR      T0    IR1   IMM   00000004 
+  2189  AND      T1    T0    IMM   00000007 
+  2190  SHL      T0    IMM   T1    00000001 
+  2191  AND      T1    TMP1  T0    00000000 
+  2192  BZ       -     T1    ZERO  00000892 
+  2193  OR       CCR   CCR   IMM   00000001 
+  2194  BUS      PIR   PC    ZERO  0000000c fetch
+  2195  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bior_imm3_abs8:
+  2196  OR       TMP2  IMM   IR0   ffffff00 
+  2197  BUS      TMP1  TMP2  ZERO  00000001 read
+  2198  SHR      T0    IR1   IMM   00000004 
+  2199  AND      T1    T0    IMM   00000007 
+  2200  SHL      T0    IMM   T1    00000001 
+  2201  AND      T1    TMP1  T0    00000000 
+  2202  LNOT     T0    T1    ZERO  00000000 
+  2203  BZ       -     T0    ZERO  0000089d 
+  2204  OR       CCR   CCR   IMM   00000001 
+  2205  BUS      PIR   PC    ZERO  0000000c fetch
+  2206  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bxor_imm3_abs8:
+  2207  OR       TMP2  IMM   IR0   ffffff00 
+  2208  BUS      TMP1  TMP2  ZERO  00000001 read
+  2209  SHR      T0    IR1   IMM   00000004 
+  2210  AND      T1    T0    IMM   00000007 
+  2211  SHL      T0    IMM   T1    00000001 
+  2212  AND      T1    TMP1  T0    00000000 
+  2213  BZ       -     T1    ZERO  000008a7 
+  2214  XOR      CCR   CCR   IMM   00000001 
+  2215  BUS      PIR   PC    ZERO  0000000c fetch
+  2216  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bixor_imm3_abs8:
+  2217  OR       TMP2  IMM   IR0   ffffff00 
+  2218  BUS      TMP1  TMP2  ZERO  00000001 read
+  2219  SHR      T0    IR1   IMM   00000004 
+  2220  AND      T1    T0    IMM   00000007 
+  2221  SHL      T0    IMM   T1    00000001 
+  2222  AND      T1    TMP1  T0    00000000 
+  2223  LNOT     T0    T1    ZERO  00000000 
+  2224  BZ       -     T0    ZERO  000008b2 
+  2225  XOR      CCR   CCR   IMM   00000001 
+  2226  BUS      PIR   PC    ZERO  0000000c fetch
+  2227  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+band_imm3_abs8:
+  2228  OR       TMP2  IMM   IR0   ffffff00 
+  2229  BUS      TMP1  TMP2  ZERO  00000001 read
+  2230  SHR      T0    IR1   IMM   00000004 
+  2231  AND      T1    T0    IMM   00000007 
+  2232  SHL      T0    IMM   T1    00000001 
+  2233  AND      T1    TMP1  T0    00000000 
+  2234  LNOT     T0    T1    ZERO  00000000 
+  2235  BZ       -     T0    ZERO  000008bd 
+  2236  AND      CCR   CCR   IMM   fffffffe 
+  2237  BUS      PIR   PC    ZERO  0000000c fetch
+  2238  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+biand_imm3_abs8:
+  2239  OR       TMP2  IMM   IR0   ffffff00 
+  2240  BUS      TMP1  TMP2  ZERO  00000001 read
+  2241  SHR      T0    IR1   IMM   00000004 
+  2242  AND      T1    T0    IMM   00000007 
+  2243  SHL      T0    IMM   T1    00000001 
+  2244  AND      T1    TMP1  T0    00000000 
+  2245  BZ       -     T1    ZERO  000008c7 
+  2246  AND      CCR   CCR   IMM   fffffffe 
+  2247  BUS      PIR   PC    ZERO  0000000c fetch
+  2248  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bld_imm3_abs8:
+  2249  OR       TMP2  IMM   IR0   ffffff00 
+  2250  BUS      TMP1  TMP2  ZERO  00000001 read
+  2251  SHR      T0    IR1   IMM   00000004 
+  2252  AND      T1    T0    IMM   00000007 
+  2253  SHL      T0    IMM   T1    00000001 
+  2254  AND      T1    TMP1  T0    00000000 
+  2255  BZ       -     T1    ZERO  000008d2 
+  2256  OR       CCR   CCR   IMM   00000001 
+  2257  J        -     ZERO  ZERO  000008d3 
+  2258  AND      CCR   CCR   IMM   fffffffe 
+  2259  BUS      PIR   PC    ZERO  0000000c fetch
+  2260  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bild_imm3_abs8:
+  2261  OR       TMP2  IMM   IR0   ffffff00 
+  2262  BUS      TMP1  TMP2  ZERO  00000001 read
+  2263  SHR      T0    IR1   IMM   00000004 
+  2264  AND      T1    T0    IMM   00000007 
+  2265  SHL      T0    IMM   T1    00000001 
+  2266  AND      T1    TMP1  T0    00000000 
+  2267  LNOT     T0    T1    ZERO  00000000 
+  2268  BZ       -     T0    ZERO  000008df 
+  2269  OR       CCR   CCR   IMM   00000001 
+  2270  J        -     ZERO  ZERO  000008e0 
+  2271  AND      CCR   CCR   IMM   fffffffe 
+  2272  BUS      PIR   PC    ZERO  0000000c fetch
+  2273  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bset_r8h_abs8:
+  2274  OR       TMP2  IMM   IR0   ffffff00 
+  2275  BUS      TMP1  TMP2  ZERO  00000001 read
+  2276  RD8      T0    IR1   ZERO  00000004 
+  2277  AND      T1    T0    IMM   00000007 
+  2278  SHL      T0    IMM   T1    00000001 
+  2279  OR       TMP1  TMP1  T0    00000000 
+  2280  BUS      PIR   PC    ZERO  0000000c fetch
+  2281  BUS      -     TMP2  TMP1  00000003 
+  2282  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bnot_r8h_abs8:
+  2283  OR       TMP2  IMM   IR0   ffffff00 
+  2284  BUS      TMP1  TMP2  ZERO  00000001 read
+  2285  RD8      T0    IR1   ZERO  00000004 
+  2286  AND      T1    T0    IMM   00000007 
+  2287  SHL      T0    IMM   T1    00000001 
+  2288  XOR      TMP1  TMP1  T0    00000000 
+  2289  BUS      PIR   PC    ZERO  0000000c fetch
+  2290  BUS      -     TMP2  TMP1  00000003 
+  2291  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bclr_r8h_abs8:
+  2292  OR       TMP2  IMM   IR0   ffffff00 
+  2293  BUS      TMP1  TMP2  ZERO  00000001 read
+  2294  RD8      T0    IR1   ZERO  00000004 
+  2295  AND      T1    T0    IMM   00000007 
+  2296  SHL      T0    IMM   T1    00000001 
+  2297  NOT      T1    T0    ZERO  00000000 
+  2298  AND      TMP1  TMP1  T1    00000000 
+  2299  BUS      PIR   PC    ZERO  0000000c fetch
+  2300  BUS      -     TMP2  TMP1  00000003 
+  2301  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bst_imm3_abs8:
+  2302  OR       TMP2  IMM   IR0   ffffff00 
+  2303  BUS      TMP1  TMP2  ZERO  00000001 read
+  2304  BUS      PIR   PC    ZERO  0000000c fetch
+  2305  AND      T0    CCR   IMM   00000001 
+  2306  BZ       -     T0    ZERO  00000908 
+  2307  SHR      T0    IR1   IMM   00000004 
+  2308  AND      T1    T0    IMM   00000007 
+  2309  SHL      T0    IMM   T1    00000001 
+  2310  OR       TMP1  TMP1  T0    00000000 
+  2311  J        -     ZERO  ZERO  0000090d 
+  2312  SHR      T1    IR1   IMM   00000004 
+  2313  AND      T0    T1    IMM   00000007 
+  2314  SHL      T1    IMM   T0    00000001 
+  2315  NOT      T0    T1    ZERO  00000000 
+  2316  AND      TMP1  TMP1  T0    00000000 
+  2317  BUS      -     TMP2  TMP1  00000003 
+  2318  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bist_imm3_abs8:
+  2319  OR       TMP2  IMM   IR0   ffffff00 
+  2320  BUS      TMP1  TMP2  ZERO  00000001 read
+  2321  BUS      PIR   PC    ZERO  0000000c fetch
+  2322  AND      T0    CCR   IMM   00000001 
+  2323  LNOT     T1    T0    ZERO  00000000 
+  2324  BZ       -     T1    ZERO  0000091a 
+  2325  SHR      T1    IR1   IMM   00000004 
+  2326  AND      T0    T1    IMM   00000007 
+  2327  SHL      T1    IMM   T0    00000001 
+  2328  OR       TMP1  TMP1  T1    00000000 
+  2329  J        -     ZERO  ZERO  0000091f 
+  2330  SHR      T0    IR1   IMM   00000004 
+  2331  AND      T1    T0    IMM   00000007 
+  2332  SHL      T0    IMM   T1    00000001 
+  2333  NOT      T1    T0    ZERO  00000000 
+  2334  AND      TMP1  TMP1  T1    00000000 
+  2335  BUS      -     TMP2  TMP1  00000003 
+  2336  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bset_imm3_abs8:
+  2337  OR       TMP2  IMM   IR0   ffffff00 
+  2338  BUS      TMP1  TMP2  ZERO  00000001 read
+  2339  BUS      PIR   PC    ZERO  0000000c fetch
+  2340  SHR      T0    IR1   IMM   00000004 
+  2341  AND      T1    T0    IMM   00000007 
+  2342  SHL      T0    IMM   T1    00000001 
+  2343  OR       TMP1  TMP1  T0    00000000 
+  2344  BUS      -     TMP2  TMP1  00000003 
+  2345  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bnot_imm3_abs8:
+  2346  OR       TMP2  IMM   IR0   ffffff00 
+  2347  BUS      TMP1  TMP2  ZERO  00000001 read
+  2348  BUS      PIR   PC    ZERO  0000000c fetch
+  2349  SHR      T0    IR1   IMM   00000004 
+  2350  AND      T1    T0    IMM   00000007 
+  2351  SHL      T0    IMM   T1    00000001 
+  2352  XOR      TMP1  TMP1  T0    00000000 
+  2353  BUS      -     TMP2  TMP1  00000003 
+  2354  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+bclr_imm3_abs8:
+  2355  OR       TMP2  IMM   IR0   ffffff00 
+  2356  BUS      TMP1  TMP2  ZERO  00000001 read
+  2357  BUS      PIR   PC    ZERO  0000000c fetch
+  2358  SHR      T0    IR1   IMM   00000004 
+  2359  AND      T1    T0    IMM   00000007 
+  2360  SHL      T0    IMM   T1    00000001 
+  2361  NOT      T1    T0    ZERO  00000000 
+  2362  AND      TMP1  TMP1  T1    00000000 
+  2363  BUS      -     TMP2  TMP1  00000003 
+  2364  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+add_b_imm8_r8u:
+  2365  RD8      T0    IR0   ZERO  00000008 
+  2366  HELP     T1    T0    IR0   05000000 
+  2367  WR8      -     IR0   T1    00000008 
+  2368  BUS      PIR   PC    ZERO  0000000c fetch
+  2369  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+addx_b_imm8_r8u:
+  2370  RD8      T0    IR0   ZERO  00000008 
+  2371  HELP     T1    T0    IR0   00000000 
+  2372  WR8      -     IR0   T1    00000008 
+  2373  BUS      PIR   PC    ZERO  0000000c fetch
+  2374  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+cmp_b_imm8_r8u:
+  2375  RD8      T0    IR0   ZERO  00000008 
+  2376  HELP     -     T0    IR0   0b000000 
+  2377  BUS      PIR   PC    ZERO  0000000c fetch
+  2378  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+subx_b_imm8_r8u:
+  2379  RD8      T0    IR0   ZERO  00000008 
+  2380  HELP     T1    T0    IR0   01000000 
+  2381  WR8      -     IR0   T1    00000008 
+  2382  BUS      PIR   PC    ZERO  0000000c fetch
+  2383  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+or_b_imm8_r8u:
+  2384  RD8      T0    IR0   ZERO  00000008 
+  2385  OR       TMP1  IR0   T0    00000000 
+  2386  NZV      -     TMP1  ZERO  00000000 
+  2387  WR8      -     IR0   TMP1  00000008 
+  2388  BUS      PIR   PC    ZERO  0000000c fetch
+  2389  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+xor_b_imm8_r8u:
+  2390  RD8      T0    IR0   ZERO  00000008 
+  2391  XOR      TMP1  IR0   T0    00000000 
+  2392  NZV      -     TMP1  ZERO  00000000 
+  2393  WR8      -     IR0   TMP1  00000008 
+  2394  BUS      PIR   PC    ZERO  0000000c fetch
+  2395  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+and_b_imm8_r8u:
+  2396  RD8      T0    IR0   ZERO  00000008 
+  2397  AND      TMP1  IR0   T0    00000000 
+  2398  NZV      -     TMP1  ZERO  00000000 
+  2399  WR8      -     IR0   TMP1  00000008 
+  2400  BUS      PIR   PC    ZERO  0000000c fetch
+  2401  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+mov_b_imm8_r8u:
+  2402  NZV      -     IR0   ZERO  00000000 
+  2403  WR8      -     IR0   IR0   00000008 
+  2404  BUS      PIR   PC    ZERO  0000000c fetch
+  2405  FIN      -     ZERO  ZERO  00000002 prefetch_done, end
+state_reset:
+  2406  OR       CCR   CCR   IMM   00000080 
+  2407  MOV      T0    IMM   ZERO  00000000 
+  2408  BUS      IR0   T0    ZERO  00000000 read
+  2409  MOV      T0    IMM   ZERO  00000002 
+  2410  BUS      IR1   T0    ZERO  00000000 read
+  2411  SHL      T0    IR0   IMM   00000010 
+  2412  OR       PC    T0    IR1   00000000 
+  2413  FILT     -     ZERO  ZERO  00000000 
+  2414  BUS      PIR   PC    ZERO  0000000c fetch
+  2415  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+state_irq:
+  2416  VCY      -     ZERO  ZERO  00000002 
+  2417  MOV      T0    IMM   ZERO  00000007 
+  2418  RD32     T1    T0    ZERO  00000000 
+  2419  SUB      TMP1  T1    IMM   00000002 
+  2420  MOV      T0    IMM   ZERO  00000007 
+  2421  WR32     -     T0    TMP1  00000000 
+  2422  BUS      -     TMP1  NPC   00000002 
+  2423  MOV      T0    IMM   ZERO  00000007 
+  2424  RD32     T1    T0    ZERO  00000000 
+  2425  SUB      TMP1  T1    IMM   00000002 
+  2426  MOV      T0    IMM   ZERO  00000007 
+  2427  WR32     -     T0    TMP1  00000000 
+  2428  SHL      T0    CCR   IMM   00000008 
+  2429  SHR      T1    NPC   IMM   00000010 
+  2430  AND      T2    T1    IMM   000000ff 
+  2431  OR       T1    T0    T2    00000000 
+  2432  BUS      -     TMP1  T1    00000002 
+  2433  MUL      T1    IMM   TVEC  00000004 
+  2434  BUS      IR0   T1    ZERO  00000000 read
+  2435  MUL      T1    IMM   TVEC  00000004 
+  2436  ADD      T2    T1    IMM   00000002 
+  2437  BUS      IR1   T2    ZERO  00000000 read
+  2438  SHL      T2    IR0   IMM   00000010 
+  2439  OR       PC    T2    IR1   00000000 
+  2440  VCY      -     ZERO  ZERO  00000002 
+  2441  IRQSETUP -     ZERO  ZERO  00000000 
+  2442  FILT     -     ZERO  ZERO  00000000 
+  2443  IRQACK   -     ZERO  ZERO  00000000 
+  2444  BUS      PIR   PC    ZERO  0000000c fetch
+  2445  FIN      -     ZERO  ZERO  00000003 prefetch_done, end
+dispatch_0100:
+  2446  BUS      IR1   PC    ZERO  00000004 read
+  2447  OR       T0    IMM   IR1   00020000 
+  2448  STATE    -     T0    ZERO  00000000 
+  2449  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_01007800:
+  2450  BUS      IR2   PC    ZERO  00000004 read
+  2451  OR       T0    IMM   IR2   00030000 
+  2452  STATE    -     T0    ZERO  00000000 
+  2453  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_0140:
+  2454  BUS      IR1   PC    ZERO  00000004 read
+  2455  OR       T0    IMM   IR1   00070000 
+  2456  STATE    -     T0    ZERO  00000000 
+  2457  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_01407800:
+  2458  BUS      IR2   PC    ZERO  00000004 read
+  2459  OR       T0    IMM   IR2   00080000 
+  2460  STATE    -     T0    ZERO  00000000 
+  2461  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_01407880:
+  2462  BUS      IR2   PC    ZERO  00000004 read
+  2463  OR       T0    IMM   IR2   00090000 
+  2464  STATE    -     T0    ZERO  00000000 
+  2465  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_01c0:
+  2466  BUS      IR1   PC    ZERO  00000004 read
+  2467  OR       T0    IMM   IR1   000e0000 
+  2468  STATE    -     T0    ZERO  00000000 
+  2469  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_01d0:
+  2470  BUS      IR1   PC    ZERO  00000004 read
+  2471  OR       T0    IMM   IR1   000f0000 
+  2472  STATE    -     T0    ZERO  00000000 
+  2473  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_01f0:
+  2474  BUS      IR1   PC    ZERO  00000004 read
+  2475  OR       T0    IMM   IR1   00110000 
+  2476  STATE    -     T0    ZERO  00000000 
+  2477  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_7800:
+  2478  BUS      IR1   PC    ZERO  00000004 read
+  2479  OR       T0    IMM   IR1   00160000 
+  2480  STATE    -     T0    ZERO  00000000 
+  2481  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_7b5c:
+  2482  BUS      IR1   PC    ZERO  00000004 read
+  2483  OR       T0    IMM   IR1   00170000 
+  2484  STATE    -     T0    ZERO  00000000 
+  2485  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_7bd4:
+  2486  BUS      IR1   PC    ZERO  00000004 read
+  2487  OR       T0    IMM   IR1   00180000 
+  2488  STATE    -     T0    ZERO  00000000 
+  2489  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_7c00:
+  2490  BUS      IR1   PC    ZERO  00000004 read
+  2491  OR       T0    IMM   IR1   00190000 
+  2492  STATE    -     T0    ZERO  00000000 
+  2493  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_7d00:
+  2494  BUS      IR1   PC    ZERO  00000004 read
+  2495  OR       T0    IMM   IR1   001a0000 
+  2496  STATE    -     T0    ZERO  00000000 
+  2497  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_7e00:
+  2498  BUS      IR1   PC    ZERO  00000004 read
+  2499  OR       T0    IMM   IR1   001b0000 
+  2500  STATE    -     T0    ZERO  00000000 
+  2501  FIN      -     ZERO  ZERO  00000000 end of handler
+dispatch_7f00:
+  2502  BUS      IR1   PC    ZERO  00000004 read
+  2503  OR       T0    IMM   IR1   001c0000 
+  2504  STATE    -     T0    ZERO  00000000 
+  2505  FIN      -     ZERO  ZERO  00000000 end of handler

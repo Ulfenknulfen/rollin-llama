@@ -10,3 +10,4 @@ obj_h8/
 build_h8.log
 obj_h8io/
 build_h8io.log
+uh8_*.hex

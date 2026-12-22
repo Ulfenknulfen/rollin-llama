@@ -16,9 +16,10 @@ set PART xc7s50csga324-2
 set_msg_config -id {Synth 8-4445} -new_severity ERROR
 # Vivado resolves $readmemh relative to the run directory: stage the microcode here
 file copy -force $REPO/hdl/mu50/meg_ucode.hex meg_ucode.hex
+foreach f {uh8_ucode.hex uh8_dec1.hex uh8_dec2.hex} { file copy -force $REPO/hdl/mu50/$f $f }
 
-# the MU50
-read_verilog -sv $REPO/hdl/mu50/h8h_core.sv
+# the MU50 (uh8_core: the compact H8/300H, micro-code from mkh8u.py)
+read_verilog -sv $REPO/hdl/mu50/uh8_core.sv
 read_verilog -sv $REPO/hdl/mu50/h83003_io.sv
 read_verilog -sv $REPO/hdl/mu50/mu50_board.sv
 read_verilog -sv $REPO/hdl/mu50/swp00_awm.sv
@@ -54,15 +55,17 @@ synth_design -top rl_top_mu50 -part $PART \
     -verilog_define SYNTHESIS \
     -directive AreaOptimized_high -resource_sharing on -control_set_opt_threshold 16
 # post-synthesis block RAM count (see build_jv880.tcl for why post-synthesis)
+report_utilization -hierarchical -hierarchical_depth 4 -file mu50_util_hier.rpt
 set nb [llength [get_cells -hier -filter {REF_NAME =~ RAMB36E1}]]
 set nb18 [llength [get_cells -hier -filter {REF_NAME =~ RAMB18E1}]]
 puts "MU50_BRAM36 $nb  MU50_BRAM18 $nb18"
-# floor: the 64 KB RAM alone is 16 RAMB36
-set nb_floor 16
+# floor: the 64 KB RAM (16), the H8 micro-code (4), caches (8)
+set nb_floor 24
 if {$nb < $nb_floor} { error "only $nb RAMB36E1 (expected >= $nb_floor post-synth) - a memory was optimised away" }
 source $REPO/build/common/rom_check.tcl
 assert_rom_bram u_meg/ucode 1          ;# the MEG microcode: contents from meg_ucode.hex
-assert_bram_present u_core/u_core/ram 8 ;# the 64 KB RAM: boot-pushed, the battery
+assert_rom_bram u_cpu/ucode 4          ;# the H8 micro-code: contents from uh8_ucode.hex
+assert_bram_present u_ram_ 16           ;# the 64 KB RAM: boot-pushed, the battery
 assert_bram_present rc_dat 2            ;# the program ROM cache
 
 opt_design -directive ExploreArea

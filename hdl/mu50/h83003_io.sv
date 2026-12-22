@@ -71,7 +71,8 @@ module h83003_io (
     input  wire        bnd_u,
     input  wire        bnd_s,
     output reg  [1:0]  sci_tx,                          // the transmit lines
-    output wire [1:0]  sci_re                           // the receivers are on (SCR.RE)
+    output wire [1:0]  sci_re,                          // the receivers are on (SCR.RE)
+    output wire        ev_due                           // an event is due at `now`: the sync has work
 );
     // ---------------------------------------------------------------- interrupt controller
     reg [63:0] pending;
@@ -178,6 +179,9 @@ module h83003_io (
     reg [63:0] e_lim; reg e_now; reg [2:0] em_i;
     reg        su;
     assign sci_re = {s_scr[1][4], s_scr[0][4]};
+    assign ev_due = (adc_ev != 64'd0 && adc_ev <= now) || (s_ev[0] != 64'd0 && s_ev[0] <= now) || (s_ev[1] != 64'd0 && s_ev[1] <= now) ||
+                    (t_ev[0] != 64'd0 && t_ev[0] <= now) || (t_ev[1] != 64'd0 && t_ev[1] <= now) || (t_ev[2] != 64'd0 && t_ev[2] <= now) ||
+                    (t_ev[3] != 64'd0 && t_ev[3] <= now) || (t_ev[4] != 64'd0 && t_ev[4] <= now);
 
     // ---------------------------------------------------------------- sequencer
     // operations: U = update_counter(ch, time), R = recalc_event(ch, time),
