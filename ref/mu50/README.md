@@ -12,6 +12,8 @@ variables (nothing changes without them):
 - `RL_RAW=file`: the SWP00's native 44.1 kHz output, LE32 pairs L/R, the
   18-bit value before MAME's resampling.
 - `RL_IOLOG=1`: counts of the H8's internal I/O register accesses, at exit.
+- `RL_SWPRD=1`: counts of the CPU's reads of SWP00 registers, at exit (the
+  v1.05 program reads only the state register, 0x001).
 - Effects memory: min/max offsets and accesses per sample of each delay
   buffer, at exit (`RLSPAN`).
 

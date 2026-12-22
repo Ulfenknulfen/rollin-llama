@@ -67,10 +67,10 @@ index ceb983ac..2698592c 100644
  
  	void map(address_map &map) ATTR_COLD;
 diff --git a/src/mame/yamaha/ymmu50.cpp b/src/mame/yamaha/ymmu50.cpp
-index 2646d49f..e39c3669 100644
+index 2646d49f..8c4690b2 100644
 --- a/src/mame/yamaha/ymmu50.cpp
 +++ b/src/mame/yamaha/ymmu50.cpp
-@@ -117,12 +117,45 @@ private:
+@@ -117,12 +117,48 @@ private:
  	void mu50_map(address_map &map) ATTR_COLD;
  
  	virtual void machine_start() override ATTR_COLD;
@@ -98,6 +98,9 @@ index 2646d49f..e39c3669 100644
 +			m_swp00->rl_sync(); u32 n = swp00_device::rl_count();
 +			if (m & 0xff00) { u8 r[7] = { u8(n), u8(n >> 8), u8(n >> 16), u8(n >> 24), u8(a & 0x7fe), u8((a & 0x7fe) >> 8), u8(d >> 8) }; fwrite(r, 1, 7, wf); }
 +			if (m & 0x00ff) { u32 a1 = (a & 0x7fe) | 1; u8 r[7] = { u8(n), u8(n >> 8), u8(n >> 16), u8(n >> 24), u8(a1), u8(a1 >> 8), u8(d) }; fwrite(r, 1, 7, wf); } });
++	}
++	if (getenv("RL_SWPRD")) {
++		m_mu50cpu->space(AS_PROGRAM).install_read_tap(0x400000, 0x4007ff, "rlswpr", [](offs_t a, u16 &d, u16 m) { static unsigned cnt[0x800]; static bool reg = false; if (!reg) { reg = true; atexit([] { for (int i = 0; i < 0x800; i++) if (cnt[i]) fprintf(stderr, "RLSWPRD %03x %u\n", i, cnt[i]); }); } if (m & 0xff00) cnt[a & 0x7fe]++; if (m & 0xff) cnt[(a & 0x7fe) | 1]++; });
 +	}
 +	if (getenv("RL_IOLOG")) {
 +		auto &sp = m_mu50cpu->space(AS_PROGRAM);
