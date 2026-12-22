@@ -5,9 +5,17 @@
 // h83003_io.sv: the H8/3003 on-chip peripherals the MU50 program uses, as
 // MAME models them (src/devices/cpu/h8, Olivier Galibert): the interrupt
 // controller (h8h_intc), the five 16-bit timer channels (h8h_timer16_channel,
-// 2 TGR + 2 TBR each, interrupt bases 24/28/32/36/40) and SYSCR. The other
-// units come in through `inj_*` (internal_interrupt / clear_interrupt from
-// outside) for now.
+// 2 TGR + 2 TBR each, interrupt bases 24/28/32/36/40), SYSCR, the I/O ports
+// P4-PC (h8_port; what is wired to them is the board's, `pw_*` / `pr_*`), the
+// A/D converter (h8_adc_3337, vector 60) and the refresh controller's
+// registers (written, never read by the MU50) and the two serial ports
+// (h8_sci, asynchronous mode with the internal clock, vectors 52-55 / 56-59).
+//
+// A receive line changes at a time of its own (MAME: a timer between two CPU
+// accesses). `bnd_*` brings such a moment in before the next access: the line
+// write (do_rx_w) at time bnd_t, then internal_update(bnd_t), as MAME's
+// scheduler does at the start of each time slice. On the card the receive
+// line is driven from inside the FPGA with bnd_t = now.
 //
 // Time is the CPU's state count (h8h_core vcyc). MAME's rules, kept here:
 //   - a register access happens at the time `now` of the bus cycle; the timer
@@ -45,7 +53,23 @@ module h83003_io (
     // other units' interrupt requests
     input  wire        inj_v,
     input  wire [7:0]  inj_vec,
-    input  wire        inj_set
+    input  wire        inj_set,
+    // the ports' outside (MAME do_write_port on a change / do_read_port)
+    output reg         pw_v,
+    output reg  [3:0]  pw_port,
+    output reg  [7:0]  pw_data,
+    output reg         pr_v,
+    output reg  [3:0]  pr_port,
+    input  wire [7:0]  pr_data,
+    input  wire [79:0] adc_in,                          // A/D inputs, 8 x 10 bits
+    // a time-slice boundary: an rx line write (when bnd_rx) at bnd_t, then the events up to bnd_t
+    input  wire        bnd_req,
+    output reg         bnd_ack,
+    input  wire [63:0] bnd_t,
+    input  wire        bnd_rx,
+    input  wire        bnd_u,
+    input  wire        bnd_s,
+    output reg  [1:0]  sci_tx                           // the transmit lines
 );
     // ---------------------------------------------------------------- interrupt controller
     reg [63:0] pending;
@@ -92,11 +116,72 @@ module h83003_io (
     reg        t_act [0:4];
     function automatic [7:0] tbase(input integer c); tbase = 8'd24 + 8'(c * 4); endfunction
 
+    // ---------------------------------------------------------------- ports P4..PC (index 4..12)
+    // h8_port: mask bits read 1 and drive nothing; port_r = mask | dr&ddr | pins&~ddr
+    // (the pins only while not all bits are outputs); DDR reads 0xff
+    function automatic [7:0] pmask(input [3:0] p);
+        case (p) 4'd6: pmask = 8'h80; 4'd8: pmask = 8'he0; 4'd9: pmask = 8'hc0; default: pmask = 8'h00; endcase
+    endfunction
+    function automatic [7:0] pddr0(input [3:0] p);
+        case (p) 4'd5: pddr0 = 8'h0f; 4'd6: pddr0 = 8'h80; 4'd8: pddr0 = 8'hf0; default: pddr0 = 8'h00; endcase
+    endfunction
+    reg [7:0]  p_dr [4:12], p_ddr [4:12];
+    reg [15:0] p_last [4:12];
+    reg [7:0]  pcr;
+    // decode: kind 1 DDR, 2 DR, 3 port read only (P7)
+    reg [3:0]  a_port; reg [1:0] a_pk;
+    always @(*) begin
+        a_port = 4'd0; a_pk = 2'd0;
+        case (io_addr)
+        8'hc5: begin a_port = 4'd4; a_pk = 2'd1; end   8'hc7: begin a_port = 4'd4;  a_pk = 2'd2; end
+        8'hc8: begin a_port = 4'd5; a_pk = 2'd1; end   8'hca: begin a_port = 4'd5;  a_pk = 2'd2; end
+        8'hc9: begin a_port = 4'd6; a_pk = 2'd1; end   8'hcb: begin a_port = 4'd6;  a_pk = 2'd2; end
+        8'hce: begin a_port = 4'd7; a_pk = 2'd3; end
+        8'hcd: begin a_port = 4'd8; a_pk = 2'd1; end   8'hcf: begin a_port = 4'd8;  a_pk = 2'd2; end
+        8'hd0: begin a_port = 4'd9; a_pk = 2'd1; end   8'hd2: begin a_port = 4'd9;  a_pk = 2'd2; end
+        8'hd1: begin a_port = 4'ha; a_pk = 2'd1; end   8'hd3: begin a_port = 4'ha;  a_pk = 2'd2; end
+        8'hd4: begin a_port = 4'hb; a_pk = 2'd1; end   8'hd6: begin a_port = 4'hb;  a_pk = 2'd2; end
+        8'hd5: begin a_port = 4'hc; a_pk = 2'd1; end   8'hd7: begin a_port = 4'hc;  a_pk = 2'd2; end
+        default: ;
+        endcase
+    end
+    always @(*) pr_port = a_port;
+
+    // ---------------------------------------------------------------- A/D (h8_adc_3337)
+    reg [7:0]  adcsr, adcr;
+    reg [9:0]  adc_addr [0:3];
+    reg        adc_act, adc_scan;                       // mode ACTIVE, ACTIVE|REPEAT|ROTATE
+    reg [2:0]  adc_ch;
+    reg [63:0] adc_ev;
+    wire [2:0] adc_start = adcsr[4] ? {adcsr[2], 2'b00} : adcsr[2:0];
+    wire [2:0] adc_end   = adcsr[2:0];
+    function automatic [9:0] adc_val(input [79:0] in, input [2:0] c); adc_val = in[c * 10 +: 10]; endfunction
+    reg        adc_from_acc;
+
+    // ---------------------------------------------------------------- serial ports (h8_sci)
+    localparam [2:0] ST_IDLE = 0, ST_START = 1, ST_BIT = 2, ST_PARITY = 3, ST_STOP = 4, ST_LAST = 5;
+    reg [7:0]  s_smr [0:1], s_brr [0:1], s_scr [0:1], s_ssr [0:1], s_ssrr [0:1], s_rdr [0:1], s_tdr [0:1], s_rsr [0:1], s_tsr [0:1];
+    reg [2:0]  s_txst [0:1], s_rxst [0:1];
+    reg [3:0]  s_txbit [0:1], s_rxbit [0:1], s_txc [0:1], s_rxc [0:1];
+    reg        s_txpar [0:1], s_rxpar [0:1], s_rxv [0:1];
+    reg [1:0]  s_cs [0:1];                              // clock state: bit0 TX, bit1 RX
+    reg [63:0] s_ev [0:1];
+    reg [16:0] s_step [0:1];
+    function automatic [16:0] sdiv(input [7:0] smr, input [7:0] brr);
+        sdiv = (17'd2 << (2 * smr[1:0])) * (17'(brr) + 17'd1);
+    endfunction
+    function automatic [7:0] svec(input reg u, input integer k); svec = (u ? 8'd56 : 8'd52) + 8'(k); endfunction
+    // clock_start from scratch: event = (t / step + 1) * step (+ step when started inside a tick), sequentially
+    reg        cs_u, cs_add; reg [63:0] cs_t, cs_x, cs_r; reg [6:0] cs_i; reg [4:0] cs_ret;
+    reg [63:0] e_lim; reg e_now;
+    reg        su;
+
     // ---------------------------------------------------------------- sequencer
     // operations: U = update_counter(ch, time), R = recalc_event(ch, time),
     // E = run the events up to `now`
     localparam [4:0] S_IDLE = 0, S_ACC = 1, S_U0 = 2, S_U1 = 3, S_UMOD = 4, S_U2 = 5, S_R = 6, S_E0 = 7, S_E1 = 8,
-                     S_DONE = 9, S_TSTR = 10, S_T1 = 11, S_POST = 12, S_T2 = 13;
+                     S_DONE = 9, S_TSTR = 10, S_T1 = 11, S_POST = 12, S_T2 = 13, S_EA = 14,
+                     S_ES = 15, S_CS = 16, S_CSD = 17, S_B0 = 18, S_B1 = 19;
     reg [4:0]  st, ret_u, ret_r, ret_e;
     reg [2:0]  ch, ev_dev;
     reg [63:0] u_time, r_time;
@@ -122,6 +207,7 @@ module h83003_io (
         else a_tmr = 1'b0;
     end
     wire served = a_tmr || (io_addr >= 8'h60 && io_addr <= 8'h63) || io_addr == 8'h90 || io_addr == 8'h91 ||
+                  a_pk != 2'd0 || io_addr == 8'hda || (io_addr >= 8'hb0 && io_addr <= 8'hb5) || (io_addr >= 8'hb8 && io_addr <= 8'hbd) || (io_addr >= 8'had && io_addr <= 8'haf) || (io_addr >= 8'he0 && io_addr <= 8'he9) ||
                   io_addr == 8'hf2 || io_addr == 8'hf4 || io_addr == 8'hf5 || io_addr == 8'hf6 || io_addr == 8'hf8 || io_addr == 8'hf9;
 
     // a 16-bit register of the timers read as a byte or a word (big-endian bus)
@@ -129,10 +215,25 @@ module h83003_io (
 
     integer i;
     always @(posedge clk) begin
-        io_ack <= 1'b0; sync_ack <= 1'b0;
+        io_ack <= 1'b0; sync_ack <= 1'b0; pw_v <= 1'b0; pr_v <= 1'b0; bnd_ack <= 1'b0;
         if (rst) begin
             st <= S_IDLE; pending <= 64'd0; ier <= 8'd0; isr <= 8'h01; iscr <= 8'd0; irq_input <= 8'h01; icr <= 24'd0;
             icr_filter <= 2'd2; syscr <= 8'h09; tstr <= 8'he0;
+            for (i = 4; i <= 12; i = i + 1) begin
+                p_dr[i] <= 8'h00; p_ddr[i] <= pddr0(4'(i));
+                // the reset write (m_last_output starts at -1) has been made: the board starts from it
+                p_last[i] <= {pddr0(4'(i)) & ~pmask(4'(i)), ~pddr0(4'(i)) & ~pmask(4'(i))};
+            end
+            pcr <= 8'h00;
+            adcsr <= 8'h00; adcr <= 8'h00; adc_act <= 1'b0; adc_scan <= 1'b0; adc_ch <= 3'd0; adc_ev <= 64'd0;
+            for (i = 0; i < 4; i = i + 1) adc_addr[i] <= 10'd0;
+            for (i = 0; i < 2; i = i + 1) begin
+                s_smr[i] <= 8'h00; s_brr[i] <= 8'hff; s_scr[i] <= 8'h00; s_ssr[i] <= 8'h84; s_ssrr[i] <= 8'h00; s_rdr[i] <= 8'h00;
+                s_tdr[i] <= 8'hff; s_rsr[i] <= 8'h00; s_tsr[i] <= 8'hff; s_txst[i] <= ST_IDLE; s_rxst[i] <= ST_IDLE;
+                s_txbit[i] <= 0; s_rxbit[i] <= 0; s_txc[i] <= 0; s_rxc[i] <= 0; s_txpar[i] <= 0; s_rxpar[i] <= 0; s_rxv[i] <= 1'b1;
+                s_cs[i] <= 2'd0; s_ev[i] <= 64'd0; s_step[i] <= 17'd0;
+            end
+            sci_tx <= 2'b11; e_now <= 1'b0; e_lim <= 64'd0;
             for (i = 0; i < 5; i = i + 1) begin
                 t_tcr[i] <= 0; t_tier[i] <= 8'h00; t_ier[i] <= 0; t_isr[i] <= 0; t_tcnt[i] <= 0;
                 t_tgr[i][0] <= 16'hffff; t_tgr[i][1] <= 16'hffff; t_tgr[i][2] <= 16'hffff; t_tgr[i][3] <= 16'hffff;
@@ -154,7 +255,8 @@ module h83003_io (
             case (st)
             S_IDLE: begin
                 if (io_req && !io_ack) begin io_mine <= served; st <= S_ACC; end
-                else if (sync_req && !sync_ack) begin e_from_acc <= 1'b0; st <= S_E0; end
+                else if (sync_req && !sync_ack) begin e_from_acc <= 1'b0; e_lim <= now; e_now <= 1'b0; st <= S_E0; end
+                else if (bnd_req && !bnd_ack) st <= S_B0;
             end
             // ---------------------------------------------------- register access
             S_ACC: begin
@@ -168,9 +270,111 @@ module h83003_io (
                         (io_we && a_reg != 4'd1 && a_reg < 4'd10)) begin
                         u_time <= now; ret_u <= S_POST; st <= S_U0;
                     end else st <= S_POST;
+                end else if (a_pk != 2'd0) begin : port
+                    reg [7:0] dr, ddr, m, r; reg [15:0] o;
+                    st <= S_DONE;
+`ifndef SYNTHESIS
+                    if (io_sz16) $display("h83003_io: word access to port register %02x (not modelled)", io_addr);
+`endif
+                    dr = p_dr[a_port]; ddr = p_ddr[a_port]; m = pmask(a_port);
+                    if (io_we) begin
+                        if (a_pk == 2'd1) ddr = io_wdata[7:0]; else if (a_pk == 2'd2) dr = io_wdata[7:0];
+                        p_dr[a_port] <= dr; p_ddr[a_port] <= ddr;
+                        o = {ddr & ~m, (dr | ~ddr) & ~m};
+                        if (a_pk != 2'd3 && o != p_last[a_port]) begin
+                            p_last[a_port] <= o; pw_v <= 1'b1; pw_port <= a_port; pw_data <= o[7:0];
+                        end
+                    end else if (a_pk == 2'd1) io_rdata <= 16'hffff;
+                    else begin
+                        r = m | (dr & ddr);
+                        if ((ddr & ~m) != ~m) begin r = r | (pr_data & ~ddr); pr_v <= 1'b1; end
+                        io_rdata <= {r, r};
+                    end
+                end else if ((io_addr >= 8'hb0 && io_addr <= 8'hb5) || (io_addr >= 8'hb8 && io_addr <= 8'hbd)) begin : sci
+                    reg u; reg [7:0] d, scr, ssr, delta; reg upd, start;
+                    u = io_addr[3]; d = io_wdata[7:0]; scr = s_scr[u]; ssr = s_ssr[u]; upd = 1'b0; start = 1'b0;
+                    st <= S_DONE;
+                    if (!io_we) case (io_addr[2:0])
+                        3'd0: io_rdata <= {2{s_smr[u]}};
+                        3'd1: io_rdata <= {2{s_brr[u]}};
+                        3'd2: io_rdata <= {2{s_scr[u]}};
+                        3'd3: io_rdata <= {2{s_tdr[u]}};
+                        3'd4: begin io_rdata <= {2{ssr}}; s_ssrr[u] <= ssr; end
+                        default: io_rdata <= {2{s_rdr[u]}};
+                    endcase else case (io_addr[2:0])
+                        3'd0: begin s_smr[u] <= d;
+`ifndef SYNTHESIS
+                            if (d[7]) $display("h83003_io: SCI%0d synchronous mode (not modelled)", u);
+`endif
+                        end
+                        3'd1: s_brr[u] <= d;
+                        3'd2: begin
+                            delta = scr ^ d; s_scr[u] <= d;
+`ifndef SYNTHESIS
+                            if (d[1:0] != 2'd0) $display("h83003_io: SCI%0d clock CKE=%0d (not modelled)", u, d[1:0]);
+`endif
+                            if (delta[4] && !d[4]) begin
+                                s_rxst[u] <= ST_IDLE;
+                                s_cs[u][1] <= 1'b0; if (s_cs[u] == 2'b10 || s_cs[u] == 2'b00) begin s_ev[u] <= 64'd0; s_step[u] <= 17'd0; end
+                                upd = 1'b1;
+                            end
+                            if (delta[7] && d[7] && ssr[7]) pending[svec(u, 2)] <= 1'b1;
+                            if (delta[2] && d[2] && ssr[2]) pending[svec(u, 3)] <= 1'b1;
+                            if (delta[6] && d[6] && ssr[6]) pending[svec(u, 1)] <= 1'b1;
+                            if (delta[6] && d[6] && (ssr[5] | ssr[4] | ssr[3])) pending[svec(u, 0)] <= 1'b1;
+                            if (delta[7] && !d[7]) pending[svec(u, 2)] <= 1'b0;
+                            if (delta[2] && !d[2]) pending[svec(u, 3)] <= 1'b0;
+                            if (delta[6] && !d[6]) begin pending[svec(u, 1)] <= 1'b0; pending[svec(u, 0)] <= 1'b0; end
+                        end
+                        3'd3: s_tdr[u] <= d;
+                        3'd4: begin : ssrw
+                            reg [7:0] rd; rd = s_ssrr[u];
+                            if (scr[5] && (ssr & rd & 8'h80) != 8'd0 && !d[7]) ssr = ssr & ~8'h84;
+                            ssr = (ssr & (~rd | d | 8'h86) & ~8'h01) | (d & 8'h01);
+                            s_ssrr[u] <= rd & ssr;
+                            if (s_txst[u] == ST_IDLE && !ssr[7]) begin
+                                // tx_start, clock_start(TX) at total_cycles = now
+                                ssr[7] = 1'b1; s_tsr[u] <= s_tdr[u]; s_txpar[u] <= !s_smr[u][4];
+                                if (scr[7]) pending[svec(u, 2)] <= 1'b1;
+                                s_txst[u] <= ST_START; s_txbit[u] <= 4'd1;
+                                if (!s_cs[u][0]) begin
+                                    s_txc[u] <= 4'd15; s_cs[u] <= s_cs[u] | 2'b01;
+                                    if (s_cs[u] == 2'b00) begin s_step[u] <= sdiv(s_smr[u], s_brr[u]); start = 1'b1; end
+                                end
+                            end
+                            s_ssr[u] <= ssr;
+                        end
+                        default: ;
+                    endcase
+                    if (start) begin cs_u <= u; cs_t <= now; cs_add <= 1'b0; cs_ret <= S_E0; st <= S_CS;
+                        e_from_acc <= 1'b1; e_lim <= now; e_now <= 1'b1; ret_e <= S_DONE; end
+                    else if (upd) begin e_from_acc <= 1'b1; e_lim <= now; e_now <= 1'b1; ret_e <= S_DONE; st <= S_E0; end
+                end else if (io_addr >= 8'he0 && io_addr <= 8'he9) begin
+                    st <= S_DONE;
+                    if (io_addr < 8'he8) begin : adr
+                        reg [9:0] v; reg [7:0] b; v = adc_addr[io_addr[2:1]];
+                        b = io_addr[0] ? {v[1:0], 6'd0} : v[9:2];
+                        if (!io_we) io_rdata <= {b, b};
+                    end else if (io_addr == 8'he9) begin
+                        if (io_we) adcr <= io_wdata[7:0]; else io_rdata <= {adcr, adcr};
+                    end else if (!io_we) io_rdata <= {adcsr, adcsr};
+                    else begin : adcsrw
+                        reg [7:0] n, d;
+                        d = io_wdata[7:0];
+                        n = (d & 8'h7f) | (adcsr & d & 8'h80);
+                        adcsr <= n;
+                        if (!adcsr[5] && n[5]) begin
+                            // start_conversion: sample (constant inputs), the first conversion time, internal_update()
+                            adc_act <= 1'b1; adc_scan <= n[4];
+                            adc_ch <= n[4] ? {n[2], 2'b00} : n[2:0];
+                            adc_ev <= now + (n[3] ? 64'd134 : 64'd266);
+                            e_from_acc <= 1'b1; e_lim <= now; e_now <= 1'b1; ret_e <= S_DONE; st <= S_E0;
+                        end
+                    end
                 end else begin
                     st <= S_DONE;
                     case (io_addr)
+                    8'hda: if (io_we) pcr <= io_wdata[7:0]; else io_rdata <= {pcr, pcr};
                     8'h60: if (io_we) begin tstr_new <= io_sz16 ? io_wdata[15:8] : io_wdata[7:0]; tstr_i <= 3'd0; st <= S_TSTR; end
                            else io_rdata <= {tstr, tstr};
                     8'hf2: if (io_we) begin syscr <= io_wdata[7:0]; icr_filter <= filter_of(cpu_ccr, io_wdata[7:0]); end
@@ -328,19 +532,160 @@ module h83003_io (
                 end
                 r_changed <= (ev != t_ev[ch]);
                 t_ev[ch] <= ev;
-                if (r_update_cpu && ev != t_ev[ch]) begin e_from_acc <= 1'b1; ret_e <= ret_r; st <= S_E0; end
+                if (r_update_cpu && ev != t_ev[ch]) begin e_from_acc <= 1'b1; e_lim <= now; e_now <= 1'b1; ret_e <= ret_r; st <= S_E0; end
                 else st <= ret_r;
             end
             // ---------------------------------------------------- internal_update: events <= now
             S_E0: begin : e0
                 reg [63:0] m; integer d;
-                m = 64'd0;
+                m = adc_ev;
+                for (d = 0; d < 2; d = d + 1) if (s_ev[d] != 64'd0 && (m == 64'd0 || s_ev[d] < m)) m = s_ev[d];
                 for (d = 0; d < 5; d = d + 1) if (t_ev[d] != 64'd0 && (m == 64'd0 || t_ev[d] < m)) m = t_ev[d];
-                if (m == 64'd0 || m > now) begin
+                if (m == 64'd0 || m > e_lim) begin
                     if (e_from_acc) begin e_from_acc <= 1'b0; st <= ret_e; end
                     else begin sync_ack <= 1'b1; st <= S_IDLE; end
-                end else begin e_min <= m; ev_dev <= 3'd0; st <= S_E1; end
+                end else begin e_min <= m; ev_dev <= 3'd0; st <= S_EA; end
             end
+            S_EA: begin
+                // the A/D first (device order): timeout() at the event time, or at `now` when a register write
+                // ran internal_update() (MAME passes total_cycles() then)
+                st <= S_ES; su <= 1'b0;
+                if (adc_ev != 64'd0 && adc_ev <= e_min) begin : adt
+                    reg [63:0] t, ct; t = e_now ? e_lim : e_min;
+                    ct = adcsr[3] ? 64'd128 : 64'd256;
+                    adc_addr[adc_ch[1:0]] <= adc_val(adc_in, adc_ch);
+                    if (adc_scan && adc_ch != adc_end) begin adc_ch <= adc_ch + 3'd1; adc_ev <= t + ct; end
+                    else begin
+                        adcsr[7] <= 1'b1;
+                        if (adcsr[6]) pending[60] <= 1'b1;
+                        if (adc_scan) begin adc_ch <= adc_start; adc_ev <= t + ct; end
+                        else begin adc_act <= 1'b0; adcsr[5] <= 1'b0; adc_ev <= 64'd0; end
+                    end
+                end
+            end
+            S_ES: begin
+                // serial port su: internal_update at its clock event (tx tick, rx tick, next event)
+                if (s_ev[su] != 64'd0 && s_ev[su] <= e_min) begin : sct
+                    reg [7:0] smr, scr, ssr, rsr, tsr, rdr; reg [2:0] txst, rxst; reg [3:0] txbit, rxbit, txc, rxc;
+                    reg txpar, rxpar, rxv, tx; reg [1:0] cs; reg [63:0] ev; reg [16:0] stp; reg restart; reg [7:0] tdr;
+                    smr = s_smr[su]; scr = s_scr[su]; ssr = s_ssr[su]; rsr = s_rsr[su]; tsr = s_tsr[su]; rdr = s_rdr[su]; tdr = s_tdr[su];
+                    txst = s_txst[su]; rxst = s_rxst[su]; txbit = s_txbit[su]; rxbit = s_rxbit[su]; txc = s_txc[su]; rxc = s_rxc[su];
+                    txpar = s_txpar[su]; rxpar = s_rxpar[su]; rxv = s_rxv[su]; tx = sci_tx[su]; cs = s_cs[su]; ev = s_ev[su]; stp = s_step[su];
+                    restart = 1'b0;
+                    if (cs[0]) begin                                    // tx_async_tick
+                        txc = txc + 4'd1;
+                        if (txc == 4'd0) case (txst)
+                        ST_START: begin tx = 1'b0; txst = ST_BIT; txbit = smr[6] ? 4'd7 : 4'd8; end
+                        ST_BIT: begin
+                            txpar = txpar ^ tsr[0]; tx = tsr[0]; tsr = tsr >> 1; txbit = txbit - 4'd1;
+                            if (txbit == 4'd0) begin
+                                if (smr[5]) begin txst = ST_PARITY; txbit = 4'd1; end
+                                else begin txst = ST_STOP; txbit = smr[3] ? 4'd2 : 4'd1; end
+                            end
+                        end
+                        ST_PARITY: begin tx = txpar; txst = ST_STOP; txbit = smr[3] ? 4'd2 : 4'd1; end
+                        ST_STOP: begin
+                            tx = 1'b1; txbit = txbit - 4'd1;
+                            if (txbit == 4'd0) begin
+                                if (!ssr[7]) begin              // tx_start, the clock runs on
+                                    ssr[7] = 1'b1; tsr = tdr; txpar = !smr[4];
+                                    if (scr[7]) pending[svec(su, 2)] <= 1'b1;
+                                    txst = ST_START; txbit = 4'd1;
+                                end else begin txst = ST_LAST; txbit = 4'd0; end
+                            end
+                        end
+                        ST_LAST: begin
+                            txst = ST_IDLE; txbit = 4'd0;
+                            cs[0] = 1'b0; if (cs == 2'd0) begin ev = 64'd0; stp = 17'd0; end
+                            tx = 1'b1;
+                            if (scr[2]) pending[svec(su, 3)] <= 1'b1;
+                            if (scr[5] && !ssr[7]) begin        // tx_start: clock_start(TX)
+                                ssr[7] = 1'b1; tsr = tdr; txpar = !smr[4];
+                                if (scr[7]) pending[svec(su, 2)] <= 1'b1;
+                                txst = ST_START; txbit = 4'd1;
+                                txc = 4'd15; cs[0] = 1'b1;
+                                if (cs == 2'b01) begin stp = sdiv(smr, s_brr[su]); restart = 1'b1; end
+                            end else ssr[2] = 1'b1;
+                        end
+                        default: ;
+                        endcase
+                    end
+                    if (cs[1]) begin                                    // rx_async_tick
+                        rxc = rxc + 4'd1;
+                        if (rxc == 4'd8) case (rxst)
+                        ST_START: if (rxv) begin
+                                rxst = ST_IDLE; cs[1] = 1'b0; if (cs == 2'd0) begin ev = 64'd0; stp = 17'd0; end
+                            end else begin rxst = ST_BIT; rxbit = smr[6] ? 4'd7 : 4'd8; end
+                        ST_BIT: begin
+                            rsr = rsr >> 1;
+                            if (rxv) begin rxpar = !rxpar; rsr = rsr | (smr[7:6] == 2'b01 ? 8'h40 : 8'h80); end
+                            rxbit = rxbit - 4'd1;
+                            if (rxbit == 4'd0) begin rxst = smr[5] ? ST_PARITY : ST_STOP; rxbit = 4'd1; end
+                        end
+                        ST_PARITY: begin rxpar = rxpar ^ rxv; rxst = ST_STOP; rxbit = 4'd1; end
+                        ST_STOP: begin
+                            if (!rxv) ssr[4] = 1'b1; else if (smr[5] && rxpar) ssr[3] = 1'b1;
+                            // rx_done
+                            if (!ssr[4]) begin
+                                if (smr[5] && rxpar) ssr[3] = 1'b1;
+                                else if (ssr[6]) ssr[5] = 1'b1;
+                                else begin ssr[6] = 1'b1; rdr = rsr; end
+                            end
+                            if (scr[6]) begin
+                                if (ssr[5] | ssr[4] | ssr[3]) pending[svec(su, 0)] <= 1'b1; else pending[svec(su, 1)] <= 1'b1;
+                            end
+                            rxst = ST_IDLE; cs[1] = 1'b0; if (cs == 2'd0) begin ev = 64'd0; stp = 17'd0; end
+                        end
+                        default: ;
+                        endcase
+                    end
+                    if (cs != 2'd0) begin if (stp != 17'd0) ev = ev + 64'(stp); else ev = 64'd0; end
+                    else ev = 64'd0;
+                    s_ssr[su] <= ssr; s_rsr[su] <= rsr; s_tsr[su] <= tsr; s_rdr[su] <= rdr;
+                    s_txst[su] <= txst; s_rxst[su] <= rxst; s_txbit[su] <= txbit; s_rxbit[su] <= rxbit; s_txc[su] <= txc; s_rxc[su] <= rxc;
+                    s_txpar[su] <= txpar; s_rxpar[su] <= rxpar; sci_tx[su] <= tx; s_cs[su] <= cs; s_ev[su] <= ev; s_step[su] <= stp;
+                    // m_cpu->internal_update() ran inside: the rest happens at the current time
+                    e_now <= 1'b1;
+                    if (restart) begin cs_u <= su; cs_t <= e_lim; cs_add <= 1'b1; cs_ret <= su ? S_E1 : S_ES; st <= S_CS; su <= 1'b1; end
+                    else if (su) st <= S_E1; else su <= 1'b1;
+                end else begin
+                    if (su) st <= S_E1; else su <= 1'b1;
+                end
+            end
+            // clock_start's first event: (cs_t / step + 1) * step, plus step inside a tick (MAME adds it after the ticks)
+            S_CS: begin cs_x <= cs_t; cs_r <= 64'd0; cs_i <= 7'd64; st <= S_CSD; end
+            S_CSD: begin : csd
+                reg [64:0] r;
+                r = {cs_r, cs_x[63]};
+                if (r >= {48'd0, s_step[cs_u]}) r = r - {48'd0, s_step[cs_u]};
+                cs_r <= r[63:0]; cs_x <= cs_x << 1; cs_i <= cs_i - 7'd1;
+                if (cs_i == 7'd1) begin
+                    s_ev[cs_u] <= cs_t - r[63:0] + 64'(s_step[cs_u]) + (cs_add ? 64'(s_step[cs_u]) : 64'd0);
+                    st <= cs_ret;
+                end
+            end
+            // ---------------------------------------------------- time-slice boundary
+            S_B0: begin
+                e_lim <= bnd_t; e_now <= 1'b1; e_from_acc <= 1'b1; ret_e <= S_B1;
+                if (bnd_rx) begin : rxw
+                    reg u; reg go; u = bnd_u; go = 1'b0;
+                    if (bnd_s != s_rxv[u] && s_cs[u][1] && (s_rxc[u] == 4'd1 || s_rxc[u] == 4'd15)) s_rxc[u] <= 4'd0;
+                    if (s_rxst[u] == ST_IDLE && !s_smr[u][7] && s_scr[u][4] && s_rxv[u] && !bnd_s) begin
+                        // rx_start: clock_start(RX) at now_as_cycles = bnd_t
+                        s_rxpar[u] <= !s_smr[u][4]; s_rsr[u] <= 8'h00; s_rxst[u] <= ST_START; s_rxbit[u] <= 4'd1;
+                        if (!s_cs[u][1]) begin
+                            s_rxc[u] <= 4'd15; s_cs[u] <= s_cs[u] | 2'b10;
+                            if (s_cs[u] == 2'b00) begin
+                                s_step[u] <= sdiv(s_smr[u], s_brr[u]);
+                                cs_u <= u; cs_t <= bnd_t; cs_add <= 1'b0; cs_ret <= S_E0; go = 1'b1;
+                            end
+                        end
+                    end
+                    s_rxv[u] <= bnd_s;
+                    st <= go ? S_CS : S_E0;
+                end else st <= S_E0;
+            end
+            S_B1: begin bnd_ack <= 1'b1; st <= S_IDLE; end
             S_E1: begin
                 // device ev_dev: its events up to e_min (update_counter, recalc_event at the event time)
                 if (ev_dev == 3'd5) st <= S_E0;

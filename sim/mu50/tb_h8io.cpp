@@ -4,7 +4,7 @@
 // the SWP00 is answered from MAME's log (address and time checked), and
 // interrupts are raised after the instruction MAME took them after. Each
 // instruction start is compared: PC, cycle count, ER0-ER7, CCR.
-//   tb_h8io <xr174c0.ic7> <nvram> <trace> <iord> [irqlog] [instructions] [skip] [intlog]
+//   tb_h8io <xr174c0.ic7> <nvram> <trace> <iord> [irqlog] [instructions] [skip] [intlog] [rxlog]
 // (skip: the trace starts after that many instructions, RL_H8TRACE_SKIP)
 // (nvram: MAME's nvram/mu50/ram as the run started, 16-bit words little-endian)
 #include "Vh8io_top.h"
@@ -18,7 +18,7 @@ static std::vector<uint8_t> slurp(const char *p) { FILE *f = fopen(p, "rb"); if 
 static Vh8io_top *dut;
 static std::vector<uint8_t> rom, ram(0x10000), iram(0x10000);
 static std::vector<uint8_t> iord; static size_t ioi;
-static long io_bad; static std::vector<uint8_t> intl; static size_t inti;
+static long io_bad, ninj; static std::vector<uint8_t> rxl; static size_t rxi; static std::vector<uint8_t> intl; static size_t inti;
 static uint8_t rd8(uint32_t a, uint64_t cyc, bool &io) {
     io = false;
     a &= 0xffffff;
@@ -49,10 +49,11 @@ int main(int argc, char **argv) {
     { auto io = slurp(argv[4]); for (size_t i = 0; i + 16 <= io.size(); i += 16) { uint32_t a = *(const uint32_t *)&io[i + 8]; if (a >= 0xffff00 && a < 0xffff10) continue; iord.insert(iord.end(), &io[i], &io[i + 16]); } }
     std::vector<uint8_t> irq; if (argc > 5 && strcmp(argv[5], "-")) irq = slurp(argv[5]);
     if (argc > 8) intl = slurp(argv[8]);
+    if (argc > 9) rxl = slurp(argv[9]);
     long skip = argc > 7 ? atol(argv[7]) : 0;
     long ntr = tr.size() / 48 + skip, limit = argc > 6 ? atol(argv[6]) : ntr;
     if (limit > ntr || limit == 0) limit = ntr;
-    dut = new Vh8io_top; dut->rst = 1; dut->x_ack = 0; dut->inj_v = 0;
+    dut = new Vh8io_top; dut->rst = 1; dut->x_ack = 0; dut->inj_v = 0; dut->bnd_v = 0;
     auto tick = [&]() { dut->clk = 0; dut->eval(); dut->clk = 1; dut->eval(); };
     for (int i = 0; i < 4; i++) tick(); dut->rst = 0;
     long n = 0, bad = 0; size_t irqi = 0; uint64_t clocks = 0;
@@ -60,9 +61,13 @@ int main(int argc, char **argv) {
         tick(); clocks++;
         // bus slave: answer at once
         dut->x_ack = 0; dut->inj_v = 0;
+        if (dut->bnd_take) rxi++;
+        if (rxi * 20 < rxl.size()) { const uint32_t *q = (const uint32_t *)&rxl[rxi * 20];
+            dut->bnd_v = 1; dut->bnd_t = q[0] | (uint64_t)q[1] << 32; dut->bnd_rx = 1; dut->bnd_u = q[4] & 1; dut->bnd_s = (q[4] >> 8) & 1; }
+        else dut->bnd_v = 0;
         // other units' interrupt requests at their time (MAME's intlog), before the sync of an access at or after it
         while (dut->syncing && inti * 16 < intl.size()) { const uint32_t *q = (const uint32_t *)&intl[inti * 16]; uint64_t c = q[0] | (uint64_t)q[1] << 32;
-            if (c > dut->vcyc) break; inti++; if (q[2] >= 24 && q[2] < 44) continue; dut->inj_v = 1; dut->inj_vec = q[2]; dut->inj_set = q[3]; break; }
+            if (c > dut->vcyc) break; inti++; if ((q[2] >= 24 && q[2] < 44) || (q[2] >= 52 && q[2] <= 60)) continue; if (ninj++ < 5) fprintf(stderr, "injecting vector %u\n", q[2]); dut->inj_v = 1; dut->inj_vec = q[2]; dut->inj_set = q[3]; break; }
         if (dut->io_rd_v) { // our register read against MAME's log
             if (ioi * 16 < iord.size()) { const uint32_t *r = (const uint32_t *)&iord[ioi * 16]; uint32_t la = r[2];
                 ioi++; uint16_t d = r[3] & 0xffff; uint16_t got = dut->io_rd_data; uint64_t lc = r[0] | (uint64_t)r[1] << 32;
@@ -99,6 +104,8 @@ int main(int argc, char **argv) {
             if ((n & 0xfffff) == 0) fprintf(stderr, "%ld instructions, %llu clocks\n", n, (unsigned long long)clocks);
         }
     }
+    { // the LCD's DDRAM: lines at 0x00 and 0x40 (2-line mode)
+        for (int l = 0; l < 2; l++) { printf("LCD %d: |", l); for (int c = 0; c < 40; c++) { dut->disp_addr = l * 0x40 + c; dut->eval(); int ch = dut->disp_q; putchar(ch >= 32 && ch < 127 ? ch : '?'); } printf("|\n"); } }
     printf("%ld instructions in lockstep with MAME (%llu clocks, %.2f per instruction), %zu I/O reads, %ld I/O mismatches\n",
            n, (unsigned long long)clocks, clocks / (double)n, ioi, io_bad);
     return bad || io_bad;

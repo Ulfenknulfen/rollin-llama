@@ -84,6 +84,20 @@ index f92dbb38..1aa8df22 100644
  	m_pending_irqs[vector >> 5] &= ~(1 << (vector & 31));
  	update_irq_state();
  }
+diff --git a/src/devices/cpu/h8/h8_sci.cpp b/src/devices/cpu/h8/h8_sci.cpp
+index 646e2643..f589c63f 100644
+--- a/src/devices/cpu/h8/h8_sci.cpp
++++ b/src/devices/cpu/h8/h8_sci.cpp
+@@ -382,6 +382,9 @@ TIMER_CALLBACK_MEMBER(h8_sci_device::sync_tick)
+ 
+ void h8_sci_device::do_rx_w(int state)
+ {
++	// (ref/mu50) RL_RXLOG: every rx line write: now_as_cycles, total_cycles, id | state << 8
++	static FILE *rl_rx = getenv("RL_RXLOG") ? fopen(getenv("RL_RXLOG"), "wb") : nullptr;
++	if(rl_rx) { u64 n = m_cpu->now_as_cycles(), t = m_cpu->total_cycles(); u32 r[5] = { u32(n), u32(n >> 32), u32(t), u32(t >> 32), u32(m_id | (state ? 1 : 0) << 8) }; fwrite(r, 4, 5, rl_rx); }
+ 	if(m_cpu->standby()) {
+ 		m_rx_value = state;
+ 		return;
 diff --git a/src/devices/cpu/h8/h8make.py b/src/devices/cpu/h8/h8make.py
 index 728dadc5..e45f750b 100644
 --- a/src/devices/cpu/h8/h8make.py
@@ -172,11 +186,43 @@ index ceb983ac..2698592c 100644
  	swp00_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 33868800);
  
  	void map(address_map &map) ATTR_COLD;
+diff --git a/src/devices/video/hd44780.cpp b/src/devices/video/hd44780.cpp
+index 8dd8bdab..4f8b5c1e 100644
+--- a/src/devices/video/hd44780.cpp
++++ b/src/devices/video/hd44780.cpp
+@@ -373,8 +373,11 @@ TIMER_CALLBACK_MEMBER(hd44780_base_device::blink_tick)
+ //  HELPERS
+ //**************************************************************************
+ 
++static u64 rl_busy_until;   // (ref/mu50) RL_LCDDET: busy measured in CPU cycles (deterministic)
++device_execute_interface *rl_lcd_cpu = nullptr;
+ void hd44780_base_device::set_busy_flag(uint16_t cycles)
+ {
++	if(getenv("RL_LCDDET") && rl_lcd_cpu) rl_busy_until = rl_lcd_cpu->total_cycles() + (u64(cycles) * 10000000 + 269999) / 270000;
+ 	m_busy_flag = true;
+ 	m_busy_timer->adjust(attotime::from_ticks(cycles, clock() / m_busy_factor));
+ }
+@@ -746,6 +749,7 @@ u8 hd44780_base_device::control_read()
+ 	}
+ 	else
+ 	{
++		if(getenv("RL_LCDDET") && rl_lcd_cpu) return (rl_lcd_cpu->total_cycles() < rl_busy_until ? 0x80 : 0) | (m_ac & 0x7f);
+ 		return (m_busy_flag ? 0x80 : 0) | (m_ac & 0x7f);
+ 	}
+ }
 diff --git a/src/mame/yamaha/ymmu50.cpp b/src/mame/yamaha/ymmu50.cpp
-index 2646d49f..0e39715b 100644
+index 2646d49f..9e1ebb4b 100644
 --- a/src/mame/yamaha/ymmu50.cpp
 +++ b/src/mame/yamaha/ymmu50.cpp
-@@ -117,12 +117,54 @@ private:
+@@ -31,6 +31,7 @@
+ #include "mu50.lh"
+ 
+ 
++extern device_execute_interface *rl_lcd_cpu;
+ namespace {
+ 
+ static INPUT_PORTS_START( mu50 )
+@@ -117,12 +118,55 @@ private:
  	void mu50_map(address_map &map) ATTR_COLD;
  
  	virtual void machine_start() override ATTR_COLD;
@@ -191,6 +237,7 @@ index 2646d49f..0e39715b 100644
  void mu50_state::machine_start()
  {
  	cur_p6 = cur_p9 = cur_pa = cur_pb = cur_pc = 0xff;
++	rl_lcd_cpu = m_mu50cpu.target();
 +	if (getenv("RL_MIDI")) {
 +		FILE *f = fopen(getenv("RL_MIDI"), "r"); char l[4096];
 +		while (f && fgets(l, sizeof l, f)) { char *p = l; double t = strtod(p, &p); std::vector<u8> b; for (;;) { char *e; long v = strtol(p, &e, 16); if (e == p) break; b.push_back(u8(v)); p = e; } rl_mev.push_back({t, b}); }

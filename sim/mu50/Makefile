@@ -31,7 +31,7 @@ obj_h8/Vh8h_core: $(H8_SRCS) ../../hdl/mu50/h8h_core_body.svh ../../hdl/mu50/h8h
 	  -CFLAGS "-O2 -std=c++17" $(H8_SRCS) tb_h8.cpp -o Vh8h_core > build_h8.log 2>&1 || (tail -30 build_h8.log; false)
 h8: obj_h8/Vh8h_core
 
-H8IO_SRCS = ../../hdl/mu50/h8h_core.sv ../../hdl/mu50/h83003_io.sv h8io_top.sv
+H8IO_SRCS = ../../hdl/mu50/h8h_core.sv ../../hdl/mu50/h83003_io.sv ../../hdl/mu50/mu50_board.sv h8io_top.sv
 obj_h8io/Vh8io_top: $(H8IO_SRCS) ../../hdl/mu50/h8h_core_body.svh ../../hdl/mu50/h8h_helpers.svh tb_h8io.cpp
 	verilator --cc --exe --build -j 2 -O2 -Wno-fatal -Wno-WIDTH --top-module h8io_top -Mdir obj_h8io -I../../hdl/mu50 \
 	  -CFLAGS "-O2 -std=c++17" $(H8IO_SRCS) tb_h8io.cpp -o Vh8io_top > build_h8io.log 2>&1 || (tail -30 build_h8io.log; false)
