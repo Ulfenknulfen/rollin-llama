@@ -20,6 +20,12 @@
 // caller holds them while busy (MAME applies a write between two samples and
 // brings the stream up to date before a read).
 //
+// The channel state lives in small RAMs (distributed RAM): every array is
+// written at one address, `ch` (stage A) or `mwa` (stage B), so everything
+// that touches a channel between frames runs as a short sequence with ch set:
+// a register write (A_REGW), a key-on byte (A_KEY, one channel a clock) and
+// the reset values (A_INIT, after reset). busy covers them.
+//
 // Wave data comes through a word read port (rd_*: the aligned 32-bit word
 // holding a byte address), a cache in front of the PSRAM (swp00_wcache.sv);
 // its latency is free.
@@ -122,7 +128,12 @@ module swp00_awm (
     // ------------------------------------------------------- stage A
     localparam [4:0] A_IDLE = 5'd0, A_LFO = 5'd1, A_RD0 = 5'd2, A_RDW = 5'd3, A_DPCM = 5'd4, A_DPCMW = 5'd5,
                      A_INT = 5'd6, A_POS = 5'd7, A_FLT0 = 5'd8, A_FLT1 = 5'd9, A_FLT2 = 5'd10, A_FLT3 = 5'd11,
-                     A_ENV = 5'd12, A_HAND = 5'd13, A_NEXT = 5'd14, A_DRAIN = 5'd15, A_WAIT = 5'd16;
+                     A_ENV = 5'd12, A_HAND = 5'd13, A_NEXT = 5'd14, A_DRAIN = 5'd15, A_WAIT = 5'd16,
+                     A_INIT = 5'd17, A_REGW = 5'd18, A_KEY = 5'd19;
+    reg [10:0] ra; reg [7:0] rd;                      // the register write being applied
+    reg [7:0]  kmask; reg [2:0] kn;                   // key-on: the byte's channels, one a clock
+    // requests to stage B (which owns the mixer RAMs), at channel ch
+    reg        mq_init, mq_reg, mq_key; reg [4:0] mq_ch;
     reg [4:0]  a_st;
     reg [4:0]  ch;
     reg [31:0] sc;
@@ -171,24 +182,41 @@ module swp00_awm (
     integer i;
     always @(posedge clk) begin
         done <= 1'b0;
+        mq_init <= 1'b0; mq_reg <= 1'b0; mq_key <= 1'b0; mq_ch <= ch;
         if (rst) begin
-            a_st <= A_IDLE; hb_v <= 1'b0; rd_req <= 1'b0; state_adr <= 8'd0;
-            for (i = 0; i < 32; i = i + 1) begin
-                s_phase[i] <= 16'h8000; s_start[i] <= 0; s_loop[i] <= 0; s_address[i] <= 0; s_pitch[i] <= 0; s_format[i] <= 0;
-                s_pos[i] <= 0; s_pos_dec[i] <= 0; s_dpcm_s0[i] <= 0; s_dpcm_s1[i] <= 0; s_dpcm_pos[i] <= 0; s_dpcm_delta[i] <= 0;
-                s_first[i] <= 0; s_done[i] <= 0; s_last[i] <= 0;
-                e_aspd[i] <= 0; e_alvl[i] <= 0; e_dspd[i] <= 0; e_dlvl[i] <= 0; e_level[i] <= 16'sh0fff; e_mode[i] <= DECAY_DONE;
-                f_info[i] <= 16'h27ff; f_speed[i] <= 0; f_sweep[i] <= SWEEP_NONE; f_kt[i] <= 16'h7ff; f_k[i] <= 16'hfff;
-                f_q[i] <= 16'h80; f_b[i] <= 0; f_l[i] <= 0;
-                l_counter[i] <= 0; l_lamod[i] <= 0; l_fmod[i] <= 0; l_speed[i] <= 8'h80;
-            end
+            a_st <= A_INIT; ch <= 5'd0; hb_v <= 1'b0; rd_req <= 1'b0; state_adr <= 8'd0;
         end else begin
             if (hb_v && b_take) hb_v <= 1'b0;
             case (a_st)
             // ---------------------------------------------------- idle: register port
             A_IDLE: begin
-                if (wr_v) reg_write(wr_addr, wr_data);
-                if (go) begin ch <= 5'd0; sc <= sample_counter; a_st <= A_LFO; end
+                if (wr_v) begin
+                    ra <= wr_addr; rd <= wr_data;
+                    if (wr_addr == 11'h001) state_adr <= wr_data;
+                    else if (wr_addr >= 11'h008 && wr_addr <= 11'h00b) begin
+                        // key-on byte: 0x08 channels 24-31 ... 0x0b channels 0-7
+                        kmask <= wr_data; kn <= 3'd0; ch <= {~wr_addr[1:0], 3'd0}; a_st <= A_KEY;
+                    end else if (wr_addr >= 11'h40 && !(wr_addr >= 11'h180 && wr_addr <= 11'h37f)) begin
+                        ch <= wr_addr[5:1]; a_st <= A_REGW;
+                    end
+                end else if (go) begin ch <= 5'd0; sc <= sample_counter; a_st <= A_LFO; end
+            end
+            A_INIT: begin                               // the reset values, channel ch
+                s_phase[ch] <= 16'h8000; s_start[ch] <= 0; s_loop[ch] <= 0; s_address[ch] <= 0; s_pitch[ch] <= 0; s_format[ch] <= 0;
+                s_pos[ch] <= 0; s_pos_dec[ch] <= 0; s_dpcm_s0[ch] <= 0; s_dpcm_s1[ch] <= 0; s_dpcm_pos[ch] <= 0; s_dpcm_delta[ch] <= 0;
+                s_first[ch] <= 0; s_done[ch] <= 0; s_last[ch] <= 0;
+                e_aspd[ch] <= 0; e_alvl[ch] <= 0; e_dspd[ch] <= 0; e_dlvl[ch] <= 0; e_level[ch] <= 16'sh0fff; e_mode[ch] <= DECAY_DONE;
+                f_info[ch] <= 16'h27ff; f_speed[ch] <= 0; f_sweep[ch] <= SWEEP_NONE; f_kt[ch] <= 16'h7ff; f_k[ch] <= 16'hfff;
+                f_q[ch] <= 16'h80; f_b[ch] <= 0; f_l[ch] <= 0;
+                l_counter[ch] <= 0; l_lamod[ch] <= 0; l_fmod[ch] <= 0; l_speed[ch] <= 8'h80;
+                mq_init <= 1'b1;
+                if (ch == 5'd31) a_st <= A_IDLE; else ch <= ch + 5'd1;
+            end
+            A_REGW: begin reg_write(ra, rd); mq_reg <= 1'b1; a_st <= A_IDLE; end
+            A_KEY: begin                                // key-on, channel ch if its bit is set
+                if (kmask[kn]) begin keyon_ch(); mq_key <= 1'b1; end
+                ch <= ch + 5'd1; kn <= kn + 3'd1;
+                if (kn == 3'd7) a_st <= A_IDLE;
             end
             // ---------------------------------------------------- LFO, then active?
             A_LFO: begin : lfo
@@ -402,21 +430,22 @@ module swp00_awm (
     assign b_flush = bp_v || bq_v;
 
     integer j;
+    wire [4:0] mwa = b_busy ? b_ch : mq_ch;             // the mixer RAMs' one write address
     always @(posedge clk) begin
         if (rst) begin
             b_busy <= 1'b0; bp_v <= 1'b0; bq_v <= 1'b0;
-            for (j = 0; j < 32; j = j + 1) begin
-                m_cglo[j] <= 12'hfff; m_cpanl[j] <= 12'hfff; m_cpanr[j] <= 12'hfff;
-                m_tglo[j] <= 12'hfff; m_tpanl[j] <= 12'hfff; m_tpanr[j] <= 12'hfff;
-                m_glo[j] <= 8'hff; m_pan[j] <= 8'hff; m_dry[j] <= 8'hff; m_rev[j] <= 8'hff; m_cho[j] <= 8'hff; m_var[j] <= 8'hff;
-            end
             for (j = 0; j < 7; j = j + 1) acc[j] <= 0;
         end else begin
             bp_v <= 1'b0;
-            if (a_st == A_IDLE) begin
-                if (go) for (j = 0; j < 7; j = j + 1) acc[j] <= 0;
-                if (wr_v) mix_write(wr_addr, wr_data);
+            if (a_st == A_IDLE && go && !wr_v) for (j = 0; j < 7; j = j + 1) acc[j] <= 0;
+            // stage A's requests (between frames: mwa = mq_ch, the ch of the clock before)
+            if (mq_init) begin
+                m_cglo[mwa] <= 12'hfff; m_cpanl[mwa] <= 12'hfff; m_cpanr[mwa] <= 12'hfff;
+                m_tglo[mwa] <= 12'hfff; m_tpanl[mwa] <= 12'hfff; m_tpanr[mwa] <= 12'hfff;
+                m_glo[mwa] <= 8'hff; m_pan[mwa] <= 8'hff; m_dry[mwa] <= 8'hff; m_rev[mwa] <= 8'hff; m_cho[mwa] <= 8'hff; m_var[mwa] <= 8'hff;
             end
+            if (mq_key) begin m_cglo[mwa] <= m_tglo[mwa]; m_cpanl[mwa] <= m_tpanl[mwa]; m_cpanr[mwa] <= m_tpanr[mwa]; end
+            if (mq_reg) mix_write(ra, rd);
             if (b_take) begin
                 b_busy <= 1'b1; b_k <= 3'd0; b_ch <= hb_ch; b_sample <= hb_sample;
                 b_base <= hb_env + hb_amod + {4'd0, m_cglo[hb_ch]};
@@ -435,9 +464,9 @@ module swp00_awm (
                 bp_mul <= 25'((25'h1000000 - {2'b0, lvl[7:0], 15'd0}) >> lvl[11:8]);
                 if (b_k == 3'd6) begin
                     b_busy <= 1'b0;
-                    if (m_cglo[b_ch] < m_tglo[b_ch]) m_cglo[b_ch] <= m_cglo[b_ch] + 12'd1; else if (m_cglo[b_ch] > m_tglo[b_ch]) m_cglo[b_ch] <= m_cglo[b_ch] - 12'd1;
-                    if (m_cpanl[b_ch] < m_tpanl[b_ch]) m_cpanl[b_ch] <= m_cpanl[b_ch] + 12'd1; else if (m_cpanl[b_ch] > m_tpanl[b_ch]) m_cpanl[b_ch] <= m_cpanl[b_ch] - 12'd1;
-                    if (m_cpanr[b_ch] < m_tpanr[b_ch]) m_cpanr[b_ch] <= m_cpanr[b_ch] + 12'd1; else if (m_cpanr[b_ch] > m_tpanr[b_ch]) m_cpanr[b_ch] <= m_cpanr[b_ch] - 12'd1;
+                    if (m_cglo[b_ch] < m_tglo[b_ch]) m_cglo[mwa] <= m_cglo[b_ch] + 12'd1; else if (m_cglo[b_ch] > m_tglo[b_ch]) m_cglo[mwa] <= m_cglo[b_ch] - 12'd1;
+                    if (m_cpanl[b_ch] < m_tpanl[b_ch]) m_cpanl[mwa] <= m_cpanl[b_ch] + 12'd1; else if (m_cpanl[b_ch] > m_tpanl[b_ch]) m_cpanl[mwa] <= m_cpanl[b_ch] - 12'd1;
+                    if (m_cpanr[b_ch] < m_tpanr[b_ch]) m_cpanr[mwa] <= m_cpanr[b_ch] + 12'd1; else if (m_cpanr[b_ch] > m_tpanr[b_ch]) m_cpanr[mwa] <= m_cpanr[b_ch] - 12'd1;
                 end else b_k <= b_k + 3'd1;
             end
             bq_v <= bp_v; bq_k <= bp_k;
@@ -451,27 +480,22 @@ module swp00_awm (
     end
 
     task automatic mix_write(input [10:0] a, input [7:0] d);
-        reg [5:0] idx; reg [4:0] c; reg [31:0] m; integer k;
+        reg [5:0] idx;
         begin
-            idx = {a[10:6], a[0]}; c = a[5:1];
-            if (a >= 11'h008 && a <= 11'h00b) begin
-                m = (a == 11'h008) ? {d, 24'd0} : (a == 11'h009) ? {8'd0, d, 16'd0} : (a == 11'h00a) ? {16'd0, d, 8'd0} : {24'd0, d};
-                for (k = 0; k < 32; k = k + 1) if (m[k]) begin m_cglo[k] <= m_tglo[k]; m_cpanl[k] <= m_tpanl[k]; m_cpanr[k] <= m_tpanr[k]; end
-            end else if (a >= 11'h40 && !(a >= 11'h180 && a <= 11'h37f)) begin
-                case (idx)
-                6'h2a: m_rev[c] <= d;
-                6'h2b: m_dry[c] <= d;
-                6'h2c: m_cho[c] <= d;
-                6'h2d: m_var[c] <= d;
-                6'h2e: begin m_glo[c] <= d; m_tglo[c] <= {d, 4'd0}; end
-                6'h2f: begin
-                    m_pan[c] <= d;
-                    m_tpanl[c] <= (d[7:4] == 4'hf) ? 12'hfff : {2'b0, d[7:4], 6'd0};
-                    m_tpanr[c] <= (d[3:0] == 4'hf) ? 12'hfff : {2'b0, d[3:0], 6'd0};
-                end
-                default: ;
-                endcase
+            idx = {a[10:6], a[0]};
+            case (idx)
+            6'h2a: m_rev[mwa] <= d;
+            6'h2b: m_dry[mwa] <= d;
+            6'h2c: m_cho[mwa] <= d;
+            6'h2d: m_var[mwa] <= d;
+            6'h2e: begin m_glo[mwa] <= d; m_tglo[mwa] <= {d, 4'd0}; end
+            6'h2f: begin
+                m_pan[mwa] <= d;
+                m_tpanl[mwa] <= (d[7:4] == 4'hf) ? 12'hfff : {2'b0, d[7:4], 6'd0};
+                m_tpanr[mwa] <= (d[3:0] == 4'hf) ? 12'hfff : {2'b0, d[3:0], 6'd0};
             end
+            default: ;
+            endcase
         end
     endtask
 
@@ -513,75 +537,59 @@ module swp00_awm (
 
     // ------------------------------------------------------- register writes
     task automatic reg_write(input [10:0] a, input [7:0] d);
-        reg [5:0] idx; reg [4:0] c; reg [15:0] info; reg signed [31:0] q;
+        reg [5:0] idx; reg [15:0] info; reg signed [31:0] q;
         begin
-            if (a < 11'h40) begin
-                case (a)
-                11'h01: state_adr <= d;
-                11'h08: keyon_mask({d, 24'd0});
-                11'h09: keyon_mask({8'd0, d, 16'd0});
-                11'h0a: keyon_mask({16'd0, d, 8'd0});
-                11'h0b: keyon_mask({24'd0, d});
-                default: ;
-                endcase
-            end else if (a >= 11'h180 && a <= 11'h37f) begin
-                // MEG offsets / constants: swp00_meg.sv
-            end else begin
-                idx = {a[10:6], a[0]}; c = a[5:1];
-                case (idx)
-                6'h08: s_phase[c] <= {d, s_phase[c][7:0]};
-                6'h09: s_phase[c] <= {s_phase[c][15:8], d};
-                6'h0a: s_start[c] <= {d, s_start[c][7:0]};
-                6'h0b: s_start[c] <= {s_start[c][15:8], d};
-                6'h20, 6'h21: begin
-                    info = (idx == 6'h20) ? {d, f_info[c][7:0]} : {f_info[c][15:8], d};
-                    f_info[c] <= info;
-                    if (idx == 6'h20) begin
-                        q = 32'(info[15:11]) + 4;
-                        f_q[c] <= 16'((32'sh10 - (q & 7)) <<< (4 - (q >>> 3)));
-                    end
-                    f_kt[c] <= (info[10:0] != 0) ? {4'd0, 1'b1, info[10:0]} : 16'd0;
+            idx = {a[10:6], a[0]};
+            case (idx)
+            6'h08: s_phase[ch] <= {d, s_phase[ch][7:0]};
+            6'h09: s_phase[ch] <= {s_phase[ch][15:8], d};
+            6'h0a: s_start[ch] <= {d, s_start[ch][7:0]};
+            6'h0b: s_start[ch] <= {s_start[ch][15:8], d};
+            6'h20, 6'h21: begin
+                info = (idx == 6'h20) ? {d, f_info[ch][7:0]} : {f_info[ch][15:8], d};
+                f_info[ch] <= info;
+                if (idx == 6'h20) begin
+                    q = 32'(info[15:11]) + 4;
+                    f_q[ch] <= 16'((32'sh10 - (q & 7)) <<< (4 - (q >>> 3)));
                 end
-                6'h22: f_speed[c] <= d;
-                6'h23: l_lamod[c] <= d;
-                6'h24: l_speed[c] <= d;
-                6'h25: l_fmod[c] <= d;
-                6'h26: e_aspd[c] <= d;
-                6'h27: e_alvl[c] <= d;
-                6'h28: begin e_dspd[c] <= d; if (d[7]) e_mode[c] <= DECAY; end
-                6'h29: e_dlvl[c] <= d;
-                6'h30: s_format[c] <= d;
-                6'h31: s_address[c] <= {d, s_address[c][15:0]};
-                6'h32: s_address[c] <= {s_address[c][23:16], d, s_address[c][7:0]};
-                6'h33: s_address[c] <= {s_address[c][23:8], d};
-                6'h34: s_pitch[c] <= {d, s_pitch[c][7:0]};
-                6'h35: s_pitch[c] <= {s_pitch[c][15:8], d};
-                6'h36: s_loop[c] <= {d, s_loop[c][7:0]};
-                6'h37: s_loop[c] <= {s_loop[c][15:8], d};
-                default: ;
-                endcase
+                f_kt[ch] <= (info[10:0] != 0) ? {4'd0, 1'b1, info[10:0]} : 16'd0;
             end
+            6'h22: f_speed[ch] <= d;
+            6'h23: l_lamod[ch] <= d;
+            6'h24: l_speed[ch] <= d;
+            6'h25: l_fmod[ch] <= d;
+            6'h26: e_aspd[ch] <= d;
+            6'h27: e_alvl[ch] <= d;
+            6'h28: begin e_dspd[ch] <= d; if (d[7]) e_mode[ch] <= DECAY; end
+            6'h29: e_dlvl[ch] <= d;
+            6'h30: s_format[ch] <= d;
+            6'h31: s_address[ch] <= {d, s_address[ch][15:0]};
+            6'h32: s_address[ch] <= {s_address[ch][23:16], d, s_address[ch][7:0]};
+            6'h33: s_address[ch] <= {s_address[ch][23:8], d};
+            6'h34: s_pitch[ch] <= {d, s_pitch[ch][7:0]};
+            6'h35: s_pitch[ch] <= {s_pitch[ch][15:8], d};
+            6'h36: s_loop[ch] <= {d, s_loop[ch][7:0]};
+            6'h37: s_loop[ch] <= {s_loop[ch][15:8], d};
+            default: ;
+            endcase
         end
     endtask
 
-    // key-on of the channels in m (bit 31 = channel 31)
-    task automatic keyon_mask(input [31:0] m);
-        integer k;
+    // key-on of channel ch
+    task automatic keyon_ch;
         begin
-            for (k = 0; k < 32; k = k + 1) if (m[k]) begin
-                // streaming
-                s_pos[k] <= -$signed({16'd0, s_start[k]});
-                s_pos_dec[k] <= $signed({16'd0, (s_phase[k] << 1) & 16'h7ffe});
-                s_dpcm_s0[k] <= 0; s_dpcm_s1[k] <= 0;
-                s_dpcm_pos[k] <= 32'(-$signed({16'd0, s_start[k]}) + 1);
-                s_dpcm_delta[k] <= 0; s_first[k] <= 1'b1; s_done[k] <= 1'b0;
-                // envelope
-                if (e_dspd[k][7]) begin e_level[k] <= 0; e_mode[k] <= DECAY; end
-                else begin e_level[k] <= e_aspd[k][7] ? {4'd0, e_alvl[k], 4'd0} : 16'd0; e_mode[k] <= ATTACK; end
-                // filter
-                f_b[k] <= 0; f_l[k] <= 0;
-                if (f_speed[k][7]) begin f_sweep[k] <= SWEEP_UP; f_k[k] <= 16'h800; end else f_k[k] <= f_kt[k];
-            end
+            // streaming
+            s_pos[ch] <= -$signed({16'd0, s_start[ch]});
+            s_pos_dec[ch] <= $signed({16'd0, (s_phase[ch] << 1) & 16'h7ffe});
+            s_dpcm_s0[ch] <= 0; s_dpcm_s1[ch] <= 0;
+            s_dpcm_pos[ch] <= 32'(-$signed({16'd0, s_start[ch]}) + 1);
+            s_dpcm_delta[ch] <= 0; s_first[ch] <= 1'b1; s_done[ch] <= 1'b0;
+            // envelope
+            if (e_dspd[ch][7]) begin e_level[ch] <= 0; e_mode[ch] <= DECAY; end
+            else begin e_level[ch] <= e_aspd[ch][7] ? {4'd0, e_alvl[ch], 4'd0} : 16'd0; e_mode[ch] <= ATTACK; end
+            // filter
+            f_b[ch] <= 0; f_l[ch] <= 0;
+            if (f_speed[ch][7]) begin f_sweep[ch] <= SWEEP_UP; f_k[ch] <= 16'h800; end else f_k[ch] <= f_kt[ch];
         end
     endtask
 endmodule

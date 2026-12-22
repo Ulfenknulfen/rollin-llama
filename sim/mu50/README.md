@@ -21,6 +21,10 @@ modulation, filter and sustain controllers). Frame time: 370 clocks average
 there; a DPCM channel whose stream position ran far ahead (reprogrammed
 without key-on) steps every byte in between, as MAME does, and one such
 frame took 190,000 clocks: the output FIFO's lead has to cover that.
+The channel state sits in distributed RAM (one write address: register
+writes, key-on and the reset values run as short sequences, `busy` covers
+them); yosys: about 4.1 k LUTs + 196 RAM32M, 1,056 flip-flops (before:
+24.5 k LUTs, 19.7 k flip-flops in Vivado).
 
 `tb_megc`: the effects (MEG) as microcode. hdl/mu50/mkmeg.py writes MAME's
 effects code statement by statement in a small DSL and assembles it

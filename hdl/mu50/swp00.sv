@@ -99,7 +99,7 @@ module swp00 #(parameter UCODE = "meg_ucode.hex") (
     reg  awm_run;                                       // a frame in flight (go given, done not yet)
     reg  awm_res;                                       // its buses wait for the hand-over register
     reg  [3:0] h_hold;                                  // the MEG is loading the buses
-    wire awm_idle = !awm_run && !awm_go;
+    wire awm_idle = !awm_run && !awm_go && !awm_busy && !awm_wr;   // (a write takes the AWM a few clocks)
     reg  rd_pend; reg [1:0] rd_ph;
     always @(posedge clk) begin
         awm_wr <= 1'b0; awm_go <= 1'b0; meg_wr <= 1'b0; meg_go <= 1'b0; o_v <= 1'b0; cpu_ack <= 1'b0;

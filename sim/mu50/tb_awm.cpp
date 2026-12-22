@@ -25,12 +25,12 @@ int main(int argc, char **argv) {
     long total = argc > 3 ? atol(argv[3]) : 0;
     if (!total) { const u8 *q = &log[(nw - 1) * 7]; total = q[0] | q[1] << 8 | q[2] << 16 | (long)q[3] << 24; }
     auto *ref = new swp00_device(rom.data(), (u32)rom.size());
-    dut = new Vawm_top; dut->rst = 1; dut->go = 0; dut->wr_v = 0; for (int i = 0; i < 4; i++) tick(); dut->rst = 0; tick();
+    dut = new Vawm_top; dut->rst = 1; dut->go = 0; dut->wr_v = 0; for (int i = 0; i < 4; i++) tick(); dut->rst = 0; tick(); while (dut->busy) tick();
     long bad = 0, over1k = 0, over = 0; uint64_t busy_max = 0, busy_sum = 0;
     for (long n = 0; n < total; n++) {
         while (li < nw) { const u8 *q = &log[li * 7]; u32 at = q[0] | q[1] << 8 | q[2] << 16 | (u32)q[3] << 24; if (at > (u32)n) break;
             u16 a = q[4] | q[5] << 8; ref->write(a, q[6]);
-            dut->wr_v = 1; dut->wr_addr = a; dut->wr_data = q[6]; tick(); dut->wr_v = 0; li++; }
+            dut->wr_v = 1; dut->wr_addr = a; dut->wr_data = q[6]; tick(); dut->wr_v = 0; tick(); while (dut->busy) tick(); li++; }
         s32 l, r; ref->sample(l, r);
         dut->go = 1; dut->sample_counter = (u32)n; tick(); dut->go = 0;
         uint64_t c0 = cyc; while (!dut->done) tick(); uint64_t dc = cyc - c0; if (dc > busy_max) busy_max = dc; busy_sum += dc; if (dc > 1000) over1k++; if (dc > 1463) { over++; if (over < 60) fprintf(stderr, "frame %ld: %llu clocks\n", n, (unsigned long long)dc); }
