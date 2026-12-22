@@ -63,8 +63,8 @@ puts "MU50_BRAM36 $nb  MU50_BRAM18 $nb18"
 set nb_floor 24
 if {$nb < $nb_floor} { error "only $nb RAMB36E1 (expected >= $nb_floor post-synth) - a memory was optimised away" }
 source $REPO/build/common/rom_check.tcl
-assert_rom_bram u_meg/ucode 1          ;# the MEG microcode: contents from meg_ucode.hex
-assert_rom_bram u_cpu/ucode 4          ;# the H8 micro-code: contents from uh8_ucode.hex
+assert_rom_bram u_meg/ 8             ;# MEG: offs+cst+cache (7) + microcode (>=1, contents from meg_ucode.hex; Vivado names it after iw)
+assert_rom_bram u_cpu/ 10            ;# H8 micro-code + decode tables (u_reg, d1_q, d2_q: contents from uh8_*.hex)
 assert_bram_present u_ram_ 16           ;# the 64 KB RAM: boot-pushed, the battery
 assert_bram_present rc_dat 2            ;# the program ROM cache
 

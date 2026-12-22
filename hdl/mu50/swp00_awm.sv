@@ -122,6 +122,55 @@ module swp00_awm (
     // mixer (stage B owns the current values)
     reg [11:0] m_cglo [0:31], m_cpanl [0:31], m_cpanr [0:31], m_tglo [0:31], m_tpanl [0:31], m_tpanr [0:31];
     reg [7:0]  m_glo [0:31], m_pan [0:31], m_dry [0:31], m_rev [0:31], m_cho [0:31], m_var [0:31];
+    // writes go through one registered port per array, a clock later (the
+    // standard distributed-RAM template); every read of a channel comes at
+    // least a clock after its last write
+    reg [4:0] wa_a, wa_b;
+    reg s_phase_we; reg [15:0] s_phase_wd;
+    reg s_start_we; reg [15:0] s_start_wd;
+    reg s_loop_we; reg [15:0] s_loop_wd;
+    reg s_pitch_we; reg [15:0] s_pitch_wd;
+    reg s_address_we; reg [23:0] s_address_wd;
+    reg s_format_we; reg [7:0] s_format_wd;
+    reg s_pos_we; reg [31:0] s_pos_wd;
+    reg s_pos_dec_we; reg [31:0] s_pos_dec_wd;
+    reg s_dpcm_delta_we; reg [31:0] s_dpcm_delta_wd;
+    reg s_dpcm_pos_we; reg [31:0] s_dpcm_pos_wd;
+    reg s_dpcm_s0_we; reg [15:0] s_dpcm_s0_wd;
+    reg s_dpcm_s1_we; reg [15:0] s_dpcm_s1_wd;
+    reg s_last_we; reg [15:0] s_last_wd;
+    reg s_first_we; reg [0:0] s_first_wd;
+    reg s_done_we; reg [0:0] s_done_wd;
+    reg e_aspd_we; reg [7:0] e_aspd_wd;
+    reg e_alvl_we; reg [7:0] e_alvl_wd;
+    reg e_dspd_we; reg [7:0] e_dspd_wd;
+    reg e_dlvl_we; reg [7:0] e_dlvl_wd;
+    reg e_level_we; reg [15:0] e_level_wd;
+    reg e_mode_we; reg [1:0] e_mode_wd;
+    reg f_q_we; reg [15:0] f_q_wd;
+    reg f_k_we; reg [15:0] f_k_wd;
+    reg f_kt_we; reg [15:0] f_kt_wd;
+    reg f_info_we; reg [15:0] f_info_wd;
+    reg f_b_we; reg [31:0] f_b_wd;
+    reg f_l_we; reg [31:0] f_l_wd;
+    reg f_speed_we; reg [7:0] f_speed_wd;
+    reg f_sweep_we; reg [1:0] f_sweep_wd;
+    reg l_counter_we; reg [21:0] l_counter_wd;
+    reg l_speed_we; reg [7:0] l_speed_wd;
+    reg l_lamod_we; reg [7:0] l_lamod_wd;
+    reg l_fmod_we; reg [7:0] l_fmod_wd;
+    reg m_cglo_we; reg [11:0] m_cglo_wd;
+    reg m_cpanl_we; reg [11:0] m_cpanl_wd;
+    reg m_cpanr_we; reg [11:0] m_cpanr_wd;
+    reg m_tglo_we; reg [11:0] m_tglo_wd;
+    reg m_tpanl_we; reg [11:0] m_tpanl_wd;
+    reg m_tpanr_we; reg [11:0] m_tpanr_wd;
+    reg m_glo_we; reg [7:0] m_glo_wd;
+    reg m_pan_we; reg [7:0] m_pan_wd;
+    reg m_dry_we; reg [7:0] m_dry_wd;
+    reg m_rev_we; reg [7:0] m_rev_wd;
+    reg m_cho_we; reg [7:0] m_cho_wd;
+    reg m_var_we; reg [7:0] m_var_wd;
     // control
     reg [7:0]  state_adr;
 
@@ -183,6 +232,40 @@ module swp00_awm (
     always @(posedge clk) begin
         done <= 1'b0;
         mq_init <= 1'b0; mq_reg <= 1'b0; mq_key <= 1'b0; mq_ch <= ch;
+        wa_a <= ch;
+        s_phase_we <= 1'b0;
+        s_start_we <= 1'b0;
+        s_loop_we <= 1'b0;
+        s_pitch_we <= 1'b0;
+        s_address_we <= 1'b0;
+        s_format_we <= 1'b0;
+        s_pos_we <= 1'b0;
+        s_pos_dec_we <= 1'b0;
+        s_dpcm_delta_we <= 1'b0;
+        s_dpcm_pos_we <= 1'b0;
+        s_dpcm_s0_we <= 1'b0;
+        s_dpcm_s1_we <= 1'b0;
+        s_last_we <= 1'b0;
+        s_first_we <= 1'b0;
+        s_done_we <= 1'b0;
+        e_aspd_we <= 1'b0;
+        e_alvl_we <= 1'b0;
+        e_dspd_we <= 1'b0;
+        e_dlvl_we <= 1'b0;
+        e_level_we <= 1'b0;
+        e_mode_we <= 1'b0;
+        f_q_we <= 1'b0;
+        f_k_we <= 1'b0;
+        f_kt_we <= 1'b0;
+        f_info_we <= 1'b0;
+        f_b_we <= 1'b0;
+        f_l_we <= 1'b0;
+        f_speed_we <= 1'b0;
+        f_sweep_we <= 1'b0;
+        l_counter_we <= 1'b0;
+        l_speed_we <= 1'b0;
+        l_lamod_we <= 1'b0;
+        l_fmod_we <= 1'b0;
         if (rst) begin
             a_st <= A_INIT; ch <= 5'd0; hb_v <= 1'b0; rd_req <= 1'b0; state_adr <= 8'd0;
         end else begin
@@ -202,13 +285,13 @@ module swp00_awm (
                 end else if (go) begin ch <= 5'd0; sc <= sample_counter; a_st <= A_LFO; end
             end
             A_INIT: begin                               // the reset values, channel ch
-                s_phase[ch] <= 16'h8000; s_start[ch] <= 0; s_loop[ch] <= 0; s_address[ch] <= 0; s_pitch[ch] <= 0; s_format[ch] <= 0;
-                s_pos[ch] <= 0; s_pos_dec[ch] <= 0; s_dpcm_s0[ch] <= 0; s_dpcm_s1[ch] <= 0; s_dpcm_pos[ch] <= 0; s_dpcm_delta[ch] <= 0;
-                s_first[ch] <= 0; s_done[ch] <= 0; s_last[ch] <= 0;
-                e_aspd[ch] <= 0; e_alvl[ch] <= 0; e_dspd[ch] <= 0; e_dlvl[ch] <= 0; e_level[ch] <= 16'sh0fff; e_mode[ch] <= DECAY_DONE;
-                f_info[ch] <= 16'h27ff; f_speed[ch] <= 0; f_sweep[ch] <= SWEEP_NONE; f_kt[ch] <= 16'h7ff; f_k[ch] <= 16'hfff;
-                f_q[ch] <= 16'h80; f_b[ch] <= 0; f_l[ch] <= 0;
-                l_counter[ch] <= 0; l_lamod[ch] <= 0; l_fmod[ch] <= 0; l_speed[ch] <= 8'h80;
+                begin s_phase_we <= 1'b1; s_phase_wd <= 16'h8000; end begin s_start_we <= 1'b1; s_start_wd <= 0; end begin s_loop_we <= 1'b1; s_loop_wd <= 0; end begin s_address_we <= 1'b1; s_address_wd <= 0; end begin s_pitch_we <= 1'b1; s_pitch_wd <= 0; end begin s_format_we <= 1'b1; s_format_wd <= 0; end
+                begin s_pos_we <= 1'b1; s_pos_wd <= 0; end begin s_pos_dec_we <= 1'b1; s_pos_dec_wd <= 0; end begin s_dpcm_s0_we <= 1'b1; s_dpcm_s0_wd <= 0; end begin s_dpcm_s1_we <= 1'b1; s_dpcm_s1_wd <= 0; end begin s_dpcm_pos_we <= 1'b1; s_dpcm_pos_wd <= 0; end begin s_dpcm_delta_we <= 1'b1; s_dpcm_delta_wd <= 0; end
+                begin s_first_we <= 1'b1; s_first_wd <= 0; end begin s_done_we <= 1'b1; s_done_wd <= 0; end begin s_last_we <= 1'b1; s_last_wd <= 0; end
+                begin e_aspd_we <= 1'b1; e_aspd_wd <= 0; end begin e_alvl_we <= 1'b1; e_alvl_wd <= 0; end begin e_dspd_we <= 1'b1; e_dspd_wd <= 0; end begin e_dlvl_we <= 1'b1; e_dlvl_wd <= 0; end begin e_level_we <= 1'b1; e_level_wd <= 16'sh0fff; end begin e_mode_we <= 1'b1; e_mode_wd <= DECAY_DONE; end
+                begin f_info_we <= 1'b1; f_info_wd <= 16'h27ff; end begin f_speed_we <= 1'b1; f_speed_wd <= 0; end begin f_sweep_we <= 1'b1; f_sweep_wd <= SWEEP_NONE; end begin f_kt_we <= 1'b1; f_kt_wd <= 16'h7ff; end begin f_k_we <= 1'b1; f_k_wd <= 16'hfff; end
+                begin f_q_we <= 1'b1; f_q_wd <= 16'h80; end begin f_b_we <= 1'b1; f_b_wd <= 0; end begin f_l_we <= 1'b1; f_l_wd <= 0; end
+                begin l_counter_we <= 1'b1; l_counter_wd <= 0; end begin l_lamod_we <= 1'b1; l_lamod_wd <= 0; end begin l_fmod_we <= 1'b1; l_fmod_wd <= 0; end begin l_speed_we <= 1'b1; l_speed_wd <= 8'h80; end
                 mq_init <= 1'b1;
                 if (ch == 5'd31) a_st <= A_IDLE; else ch <= ch + 5'd1;
             end
@@ -224,7 +307,7 @@ module swp00_awm (
                 e = l_speed[ch][5:3];
                 step = (e < 3'd7) ? (22'(8 | l_speed[ch][2:0]) << e) : (22'(8 + 2 * l_speed[ch][2:0]) << 7);
                 cnt = l_counter[ch] + step;
-                l_counter[ch] <= cnt;
+                begin l_counter_we <= 1'b1; l_counter_wd <= cnt; end
                 if (!l_speed[ch][7]) begin
                     shaped = l_speed[ch][6] ? (22'(cnt << 1) ^ (cnt[21] ? 22'h3fffff : 22'h0)) : cnt;
                     w_amod <= ($signed({10'd0, shaped}) * $signed({27'd0, l_lamod[ch][4:0]})) >>> 16;
@@ -306,9 +389,9 @@ module swp00_awm (
                 p = w_pos;
                 w_sample <= result[15:0];
                 // dpcm state back (also after the loop wrap's dpcm_pos reset below)
-                s_dpcm_s0[ch] <= w_s0; s_dpcm_s1[ch] <= w_s1; s_dpcm_delta[ch] <= w_dd; s_dpcm_pos[ch] <= w_dpos;
+                begin s_dpcm_s0_we <= 1'b1; s_dpcm_s0_wd <= w_s0; end begin s_dpcm_s1_we <= 1'b1; s_dpcm_s1_wd <= w_s1; end begin s_dpcm_delta_we <= 1'b1; s_dpcm_delta_wd <= w_dd; end begin s_dpcm_pos_we <= 1'b1; s_dpcm_pos_wd <= w_dpos; end
                 if (pd >= 32'sh8000) begin
-                    s_first[ch] <= 1'b0;
+                    begin s_first_we <= 1'b1; s_first_wd <= 1'b0; end
                     p = p + (pd >>> 15);
                     pd = pd & 32'sh7fff;
                     if (p >= $signed({16'd0, s_loop[ch]})) begin
@@ -319,19 +402,19 @@ module swp00_awm (
                                 if (pd >= 32'sh8000) p = p + 1;
                                 pd = pd & 32'sh7fff;
                             end
-                            s_dpcm_pos[ch] <= 32'd1;
+                            begin s_dpcm_pos_we <= 1'b1; s_dpcm_pos_wd <= 32'd1; end
                         end else begin
-                            s_done[ch] <= 1'b1; s_last[ch] <= result[15:0]; w_trig <= 1'b1;
+                            begin s_done_we <= 1'b1; s_done_wd <= 1'b1; end begin s_last_we <= 1'b1; s_last_wd <= result[15:0]; end w_trig <= 1'b1;
                         end
                     end
                 end
-                s_pos[ch] <= p; s_pos_dec[ch] <= pd;
+                begin s_pos_we <= 1'b1; s_pos_wd <= p; end begin s_pos_dec_we <= 1'b1; s_pos_dec_wd <= pd; end
                 a_st <= A_FLT0;
             end
             // ---------------------------------------------------- filter
             A_FLT0: begin : f0
                 reg signed [63:0] qb;
-                if (w_trig) e_mode[ch] <= DECAY;      // trigger_release before the envelope
+                if (w_trig) begin e_mode_we <= 1'b1; e_mode_wd <= DECAY; end      // trigger_release before the envelope
                 qb = $signed({48'd0, f_q[ch]}) * f_b[ch];
                 w_h <= ($signed({{16{w_sample[15]}}, w_sample}) <<< 6) - f_l[ch] - 32'(qb >>> 7);
                 a_st <= A_FLT1;
@@ -354,15 +437,15 @@ module swp00_awm (
             end
             A_FLT3: begin : f3
                 reg [15:0] k; reg [4:0] st;
-                f_b[ch] <= w_b; f_l[ch] <= w_l;
+                begin f_b_we <= 1'b1; f_b_wd <= w_b; end begin f_l_we <= 1'b1; f_l_wd <= w_l; end
                 k = f_k[ch]; st = istep({2'b0, f_speed[ch][6:0]}, sc);
                 case (f_sweep[ch])
                 SWEEP_NONE: if (k < f_kt[ch]) begin k = k + 16'(st); if (k > f_kt[ch]) k = f_kt[ch]; end
                             else if (k > f_kt[ch]) begin k = k - 16'(st); if (k < f_kt[ch]) k = f_kt[ch]; end
-                SWEEP_UP: begin k = k + 16'(st); if (k >= 16'hfff) begin k = f_kt[ch]; f_sweep[ch] <= SWEEP_DONE; end end
+                SWEEP_UP: begin k = k + 16'(st); if (k >= 16'hfff) begin k = f_kt[ch]; begin f_sweep_we <= 1'b1; f_sweep_wd <= SWEEP_DONE; end end end
                 default: ;
                 endcase
-                f_k[ch] <= k;
+                begin f_k_we <= 1'b1; f_k_wd <= k; end
                 a_st <= A_ENV;
             end
             // ---------------------------------------------------- envelope
@@ -398,7 +481,7 @@ module swp00_awm (
                 end
                 default: ;
                 endcase
-                e_level[ch] <= level[15:0]; e_mode[ch] <= mode;
+                begin e_level_we <= 1'b1; e_level_wd <= level[15:0]; end begin e_mode_we <= 1'b1; e_mode_wd <= mode; end
                 w_env <= result;
                 a_st <= A_HAND;
             end
@@ -432,6 +515,19 @@ module swp00_awm (
     integer j;
     wire [4:0] mwa = b_busy ? b_ch : mq_ch;             // the mixer RAMs' one write address
     always @(posedge clk) begin
+        wa_b <= mwa;
+        m_cglo_we <= 1'b0;
+        m_cpanl_we <= 1'b0;
+        m_cpanr_we <= 1'b0;
+        m_tglo_we <= 1'b0;
+        m_tpanl_we <= 1'b0;
+        m_tpanr_we <= 1'b0;
+        m_glo_we <= 1'b0;
+        m_pan_we <= 1'b0;
+        m_dry_we <= 1'b0;
+        m_rev_we <= 1'b0;
+        m_cho_we <= 1'b0;
+        m_var_we <= 1'b0;
         if (rst) begin
             b_busy <= 1'b0; bp_v <= 1'b0; bq_v <= 1'b0;
             for (j = 0; j < 7; j = j + 1) acc[j] <= 0;
@@ -440,11 +536,11 @@ module swp00_awm (
             if (a_st == A_IDLE && go && !wr_v) for (j = 0; j < 7; j = j + 1) acc[j] <= 0;
             // stage A's requests (between frames: mwa = mq_ch, the ch of the clock before)
             if (mq_init) begin
-                m_cglo[mwa] <= 12'hfff; m_cpanl[mwa] <= 12'hfff; m_cpanr[mwa] <= 12'hfff;
-                m_tglo[mwa] <= 12'hfff; m_tpanl[mwa] <= 12'hfff; m_tpanr[mwa] <= 12'hfff;
-                m_glo[mwa] <= 8'hff; m_pan[mwa] <= 8'hff; m_dry[mwa] <= 8'hff; m_rev[mwa] <= 8'hff; m_cho[mwa] <= 8'hff; m_var[mwa] <= 8'hff;
+                begin m_cglo_we <= 1'b1; m_cglo_wd <= 12'hfff; end begin m_cpanl_we <= 1'b1; m_cpanl_wd <= 12'hfff; end begin m_cpanr_we <= 1'b1; m_cpanr_wd <= 12'hfff; end
+                begin m_tglo_we <= 1'b1; m_tglo_wd <= 12'hfff; end begin m_tpanl_we <= 1'b1; m_tpanl_wd <= 12'hfff; end begin m_tpanr_we <= 1'b1; m_tpanr_wd <= 12'hfff; end
+                begin m_glo_we <= 1'b1; m_glo_wd <= 8'hff; end begin m_pan_we <= 1'b1; m_pan_wd <= 8'hff; end begin m_dry_we <= 1'b1; m_dry_wd <= 8'hff; end begin m_rev_we <= 1'b1; m_rev_wd <= 8'hff; end begin m_cho_we <= 1'b1; m_cho_wd <= 8'hff; end begin m_var_we <= 1'b1; m_var_wd <= 8'hff; end
             end
-            if (mq_key) begin m_cglo[mwa] <= m_tglo[mwa]; m_cpanl[mwa] <= m_tpanl[mwa]; m_cpanr[mwa] <= m_tpanr[mwa]; end
+            if (mq_key) begin begin m_cglo_we <= 1'b1; m_cglo_wd <= m_tglo[mwa]; end begin m_cpanl_we <= 1'b1; m_cpanl_wd <= m_tpanl[mwa]; end begin m_cpanr_we <= 1'b1; m_cpanr_wd <= m_tpanr[mwa]; end end
             if (mq_reg) mix_write(ra, rd);
             if (b_take) begin
                 b_busy <= 1'b1; b_k <= 3'd0; b_ch <= hb_ch; b_sample <= hb_sample;
@@ -464,9 +560,9 @@ module swp00_awm (
                 bp_mul <= 25'((25'h1000000 - {2'b0, lvl[7:0], 15'd0}) >> lvl[11:8]);
                 if (b_k == 3'd6) begin
                     b_busy <= 1'b0;
-                    if (m_cglo[b_ch] < m_tglo[b_ch]) m_cglo[mwa] <= m_cglo[b_ch] + 12'd1; else if (m_cglo[b_ch] > m_tglo[b_ch]) m_cglo[mwa] <= m_cglo[b_ch] - 12'd1;
-                    if (m_cpanl[b_ch] < m_tpanl[b_ch]) m_cpanl[mwa] <= m_cpanl[b_ch] + 12'd1; else if (m_cpanl[b_ch] > m_tpanl[b_ch]) m_cpanl[mwa] <= m_cpanl[b_ch] - 12'd1;
-                    if (m_cpanr[b_ch] < m_tpanr[b_ch]) m_cpanr[mwa] <= m_cpanr[b_ch] + 12'd1; else if (m_cpanr[b_ch] > m_tpanr[b_ch]) m_cpanr[mwa] <= m_cpanr[b_ch] - 12'd1;
+                    if (m_cglo[b_ch] < m_tglo[b_ch]) begin m_cglo_we <= 1'b1; m_cglo_wd <= m_cglo[b_ch] + 12'd1; end else if (m_cglo[b_ch] > m_tglo[b_ch]) begin m_cglo_we <= 1'b1; m_cglo_wd <= m_cglo[b_ch] - 12'd1; end
+                    if (m_cpanl[b_ch] < m_tpanl[b_ch]) begin m_cpanl_we <= 1'b1; m_cpanl_wd <= m_cpanl[b_ch] + 12'd1; end else if (m_cpanl[b_ch] > m_tpanl[b_ch]) begin m_cpanl_we <= 1'b1; m_cpanl_wd <= m_cpanl[b_ch] - 12'd1; end
+                    if (m_cpanr[b_ch] < m_tpanr[b_ch]) begin m_cpanr_we <= 1'b1; m_cpanr_wd <= m_cpanr[b_ch] + 12'd1; end else if (m_cpanr[b_ch] > m_tpanr[b_ch]) begin m_cpanr_we <= 1'b1; m_cpanr_wd <= m_cpanr[b_ch] - 12'd1; end
                 end else b_k <= b_k + 3'd1;
             end
             bq_v <= bp_v; bq_k <= bp_k;
@@ -484,15 +580,15 @@ module swp00_awm (
         begin
             idx = {a[10:6], a[0]};
             case (idx)
-            6'h2a: m_rev[mwa] <= d;
-            6'h2b: m_dry[mwa] <= d;
-            6'h2c: m_cho[mwa] <= d;
-            6'h2d: m_var[mwa] <= d;
-            6'h2e: begin m_glo[mwa] <= d; m_tglo[mwa] <= {d, 4'd0}; end
+            6'h2a: begin m_rev_we <= 1'b1; m_rev_wd <= d; end
+            6'h2b: begin m_dry_we <= 1'b1; m_dry_wd <= d; end
+            6'h2c: begin m_cho_we <= 1'b1; m_cho_wd <= d; end
+            6'h2d: begin m_var_we <= 1'b1; m_var_wd <= d; end
+            6'h2e: begin begin m_glo_we <= 1'b1; m_glo_wd <= d; end begin m_tglo_we <= 1'b1; m_tglo_wd <= {d, 4'd0}; end end
             6'h2f: begin
-                m_pan[mwa] <= d;
-                m_tpanl[mwa] <= (d[7:4] == 4'hf) ? 12'hfff : {2'b0, d[7:4], 6'd0};
-                m_tpanr[mwa] <= (d[3:0] == 4'hf) ? 12'hfff : {2'b0, d[3:0], 6'd0};
+                begin m_pan_we <= 1'b1; m_pan_wd <= d; end
+                begin m_tpanl_we <= 1'b1; m_tpanl_wd <= (d[7:4] == 4'hf) ? 12'hfff : {2'b0, d[7:4], 6'd0}; end
+                begin m_tpanr_we <= 1'b1; m_tpanr_wd <= (d[3:0] == 4'hf) ? 12'hfff : {2'b0, d[3:0], 6'd0}; end
             end
             default: ;
             endcase
@@ -541,35 +637,35 @@ module swp00_awm (
         begin
             idx = {a[10:6], a[0]};
             case (idx)
-            6'h08: s_phase[ch] <= {d, s_phase[ch][7:0]};
-            6'h09: s_phase[ch] <= {s_phase[ch][15:8], d};
-            6'h0a: s_start[ch] <= {d, s_start[ch][7:0]};
-            6'h0b: s_start[ch] <= {s_start[ch][15:8], d};
+            6'h08: begin s_phase_we <= 1'b1; s_phase_wd <= {d, s_phase[ch][7:0]}; end
+            6'h09: begin s_phase_we <= 1'b1; s_phase_wd <= {s_phase[ch][15:8], d}; end
+            6'h0a: begin s_start_we <= 1'b1; s_start_wd <= {d, s_start[ch][7:0]}; end
+            6'h0b: begin s_start_we <= 1'b1; s_start_wd <= {s_start[ch][15:8], d}; end
             6'h20, 6'h21: begin
                 info = (idx == 6'h20) ? {d, f_info[ch][7:0]} : {f_info[ch][15:8], d};
-                f_info[ch] <= info;
+                begin f_info_we <= 1'b1; f_info_wd <= info; end
                 if (idx == 6'h20) begin
                     q = 32'(info[15:11]) + 4;
-                    f_q[ch] <= 16'((32'sh10 - (q & 7)) <<< (4 - (q >>> 3)));
+                    begin f_q_we <= 1'b1; f_q_wd <= 16'((32'sh10 - (q & 7)) <<< (4 - (q >>> 3))); end
                 end
-                f_kt[ch] <= (info[10:0] != 0) ? {4'd0, 1'b1, info[10:0]} : 16'd0;
+                begin f_kt_we <= 1'b1; f_kt_wd <= (info[10:0] != 0) ? {4'd0, 1'b1, info[10:0]} : 16'd0; end
             end
-            6'h22: f_speed[ch] <= d;
-            6'h23: l_lamod[ch] <= d;
-            6'h24: l_speed[ch] <= d;
-            6'h25: l_fmod[ch] <= d;
-            6'h26: e_aspd[ch] <= d;
-            6'h27: e_alvl[ch] <= d;
-            6'h28: begin e_dspd[ch] <= d; if (d[7]) e_mode[ch] <= DECAY; end
-            6'h29: e_dlvl[ch] <= d;
-            6'h30: s_format[ch] <= d;
-            6'h31: s_address[ch] <= {d, s_address[ch][15:0]};
-            6'h32: s_address[ch] <= {s_address[ch][23:16], d, s_address[ch][7:0]};
-            6'h33: s_address[ch] <= {s_address[ch][23:8], d};
-            6'h34: s_pitch[ch] <= {d, s_pitch[ch][7:0]};
-            6'h35: s_pitch[ch] <= {s_pitch[ch][15:8], d};
-            6'h36: s_loop[ch] <= {d, s_loop[ch][7:0]};
-            6'h37: s_loop[ch] <= {s_loop[ch][15:8], d};
+            6'h22: begin f_speed_we <= 1'b1; f_speed_wd <= d; end
+            6'h23: begin l_lamod_we <= 1'b1; l_lamod_wd <= d; end
+            6'h24: begin l_speed_we <= 1'b1; l_speed_wd <= d; end
+            6'h25: begin l_fmod_we <= 1'b1; l_fmod_wd <= d; end
+            6'h26: begin e_aspd_we <= 1'b1; e_aspd_wd <= d; end
+            6'h27: begin e_alvl_we <= 1'b1; e_alvl_wd <= d; end
+            6'h28: begin begin e_dspd_we <= 1'b1; e_dspd_wd <= d; end if (d[7]) begin e_mode_we <= 1'b1; e_mode_wd <= DECAY; end end
+            6'h29: begin e_dlvl_we <= 1'b1; e_dlvl_wd <= d; end
+            6'h30: begin s_format_we <= 1'b1; s_format_wd <= d; end
+            6'h31: begin s_address_we <= 1'b1; s_address_wd <= {d, s_address[ch][15:0]}; end
+            6'h32: begin s_address_we <= 1'b1; s_address_wd <= {s_address[ch][23:16], d, s_address[ch][7:0]}; end
+            6'h33: begin s_address_we <= 1'b1; s_address_wd <= {s_address[ch][23:8], d}; end
+            6'h34: begin s_pitch_we <= 1'b1; s_pitch_wd <= {d, s_pitch[ch][7:0]}; end
+            6'h35: begin s_pitch_we <= 1'b1; s_pitch_wd <= {s_pitch[ch][15:8], d}; end
+            6'h36: begin s_loop_we <= 1'b1; s_loop_wd <= {d, s_loop[ch][7:0]}; end
+            6'h37: begin s_loop_we <= 1'b1; s_loop_wd <= {s_loop[ch][15:8], d}; end
             default: ;
             endcase
         end
@@ -579,18 +675,67 @@ module swp00_awm (
     task automatic keyon_ch;
         begin
             // streaming
-            s_pos[ch] <= -$signed({16'd0, s_start[ch]});
-            s_pos_dec[ch] <= $signed({16'd0, (s_phase[ch] << 1) & 16'h7ffe});
-            s_dpcm_s0[ch] <= 0; s_dpcm_s1[ch] <= 0;
-            s_dpcm_pos[ch] <= 32'(-$signed({16'd0, s_start[ch]}) + 1);
-            s_dpcm_delta[ch] <= 0; s_first[ch] <= 1'b1; s_done[ch] <= 1'b0;
+            begin s_pos_we <= 1'b1; s_pos_wd <= -$signed({16'd0, s_start[ch]}); end
+            begin s_pos_dec_we <= 1'b1; s_pos_dec_wd <= $signed({16'd0, (s_phase[ch] << 1) & 16'h7ffe}); end
+            begin s_dpcm_s0_we <= 1'b1; s_dpcm_s0_wd <= 0; end begin s_dpcm_s1_we <= 1'b1; s_dpcm_s1_wd <= 0; end
+            begin s_dpcm_pos_we <= 1'b1; s_dpcm_pos_wd <= 32'(-$signed({16'd0, s_start[ch]}) + 1); end
+            begin s_dpcm_delta_we <= 1'b1; s_dpcm_delta_wd <= 0; end begin s_first_we <= 1'b1; s_first_wd <= 1'b1; end begin s_done_we <= 1'b1; s_done_wd <= 1'b0; end
             // envelope
-            if (e_dspd[ch][7]) begin e_level[ch] <= 0; e_mode[ch] <= DECAY; end
-            else begin e_level[ch] <= e_aspd[ch][7] ? {4'd0, e_alvl[ch], 4'd0} : 16'd0; e_mode[ch] <= ATTACK; end
+            if (e_dspd[ch][7]) begin begin e_level_we <= 1'b1; e_level_wd <= 0; end begin e_mode_we <= 1'b1; e_mode_wd <= DECAY; end end
+            else begin begin e_level_we <= 1'b1; e_level_wd <= e_aspd[ch][7] ? {4'd0, e_alvl[ch], 4'd0} : 16'd0; end begin e_mode_we <= 1'b1; e_mode_wd <= ATTACK; end end
             // filter
-            f_b[ch] <= 0; f_l[ch] <= 0;
-            if (f_speed[ch][7]) begin f_sweep[ch] <= SWEEP_UP; f_k[ch] <= 16'h800; end else f_k[ch] <= f_kt[ch];
+            begin f_b_we <= 1'b1; f_b_wd <= 0; end begin f_l_we <= 1'b1; f_l_wd <= 0; end
+            if (f_speed[ch][7]) begin begin f_sweep_we <= 1'b1; f_sweep_wd <= SWEEP_UP; end begin f_k_we <= 1'b1; f_k_wd <= 16'h800; end end else begin f_k_we <= 1'b1; f_k_wd <= f_kt[ch]; end
         end
     endtask
+
+    // ------------------------------------------------------- the RAM write ports
+    always @(posedge clk) begin
+        if (s_phase_we) s_phase[wa_a] <= s_phase_wd;
+        if (s_start_we) s_start[wa_a] <= s_start_wd;
+        if (s_loop_we) s_loop[wa_a] <= s_loop_wd;
+        if (s_pitch_we) s_pitch[wa_a] <= s_pitch_wd;
+        if (s_address_we) s_address[wa_a] <= s_address_wd;
+        if (s_format_we) s_format[wa_a] <= s_format_wd;
+        if (s_pos_we) s_pos[wa_a] <= s_pos_wd;
+        if (s_pos_dec_we) s_pos_dec[wa_a] <= s_pos_dec_wd;
+        if (s_dpcm_delta_we) s_dpcm_delta[wa_a] <= s_dpcm_delta_wd;
+        if (s_dpcm_pos_we) s_dpcm_pos[wa_a] <= s_dpcm_pos_wd;
+        if (s_dpcm_s0_we) s_dpcm_s0[wa_a] <= s_dpcm_s0_wd;
+        if (s_dpcm_s1_we) s_dpcm_s1[wa_a] <= s_dpcm_s1_wd;
+        if (s_last_we) s_last[wa_a] <= s_last_wd;
+        if (s_first_we) s_first[wa_a] <= s_first_wd;
+        if (s_done_we) s_done[wa_a] <= s_done_wd;
+        if (e_aspd_we) e_aspd[wa_a] <= e_aspd_wd;
+        if (e_alvl_we) e_alvl[wa_a] <= e_alvl_wd;
+        if (e_dspd_we) e_dspd[wa_a] <= e_dspd_wd;
+        if (e_dlvl_we) e_dlvl[wa_a] <= e_dlvl_wd;
+        if (e_level_we) e_level[wa_a] <= e_level_wd;
+        if (e_mode_we) e_mode[wa_a] <= e_mode_wd;
+        if (f_q_we) f_q[wa_a] <= f_q_wd;
+        if (f_k_we) f_k[wa_a] <= f_k_wd;
+        if (f_kt_we) f_kt[wa_a] <= f_kt_wd;
+        if (f_info_we) f_info[wa_a] <= f_info_wd;
+        if (f_b_we) f_b[wa_a] <= f_b_wd;
+        if (f_l_we) f_l[wa_a] <= f_l_wd;
+        if (f_speed_we) f_speed[wa_a] <= f_speed_wd;
+        if (f_sweep_we) f_sweep[wa_a] <= f_sweep_wd;
+        if (l_counter_we) l_counter[wa_a] <= l_counter_wd;
+        if (l_speed_we) l_speed[wa_a] <= l_speed_wd;
+        if (l_lamod_we) l_lamod[wa_a] <= l_lamod_wd;
+        if (l_fmod_we) l_fmod[wa_a] <= l_fmod_wd;
+        if (m_cglo_we) m_cglo[wa_b] <= m_cglo_wd;
+        if (m_cpanl_we) m_cpanl[wa_b] <= m_cpanl_wd;
+        if (m_cpanr_we) m_cpanr[wa_b] <= m_cpanr_wd;
+        if (m_tglo_we) m_tglo[wa_b] <= m_tglo_wd;
+        if (m_tpanl_we) m_tpanl[wa_b] <= m_tpanl_wd;
+        if (m_tpanr_we) m_tpanr[wa_b] <= m_tpanr_wd;
+        if (m_glo_we) m_glo[wa_b] <= m_glo_wd;
+        if (m_pan_we) m_pan[wa_b] <= m_pan_wd;
+        if (m_dry_we) m_dry[wa_b] <= m_dry_wd;
+        if (m_rev_we) m_rev[wa_b] <= m_rev_wd;
+        if (m_cho_we) m_cho[wa_b] <= m_cho_wd;
+        if (m_var_we) m_var[wa_b] <= m_var_wd;
+    end
 endmodule
 `default_nettype wire

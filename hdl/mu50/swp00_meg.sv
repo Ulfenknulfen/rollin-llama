@@ -171,6 +171,10 @@ module swp00_meg #(parameter UCODE = "meg_ucode.hex", parameter integer NWORDS =
     wire stall = a_busy || b_busy || acc_busy || port_busy || q_busy || (op == O_END && (p1_v || p2_v || p3_v || !mem_idle || pend[8] || pend[9]));
     wire issue = (st == S_RUN) && iw_v && !stall;
     wire taken = issue && ((op == O_JMP) || (op == O_JEQ && control[7:6] == fk[1:0]));
+    // the microcode ROM: one registered read with an enable (a block RAM)
+    wire       u_ld = (st == S_LOAD && ld_i == 3'd6) || (issue && op != O_END);
+    wire [9:0] u_a  = (st == S_LOAD) ? 10'd0 : taken ? fx[9:0] : pc;
+    always @(posedge clk) if (u_ld) iw <= ucode[u_a];
 
     // ALU result
     reg [31:0] alu;
@@ -290,7 +294,7 @@ module swp00_meg #(parameter UCODE = "meg_ucode.hex", parameter integer NWORDS =
                 // the buses into r1..r7 (memory returns and products never
                 // target them), then the first word
                 ld_i <= ld_i + 3'd1;
-                if (ld_i == 3'd6) begin iw <= ucode[0]; iw_v <= 1'b1; pc <= 10'd1; st <= S_RUN; end
+                if (ld_i == 3'd6) begin iw_v <= 1'b1; pc <= 10'd1; st <= S_RUN; end
             end
             S_RUN: begin
                 if (issue) begin
@@ -298,8 +302,8 @@ module swp00_meg #(parameter UCODE = "meg_ucode.hex", parameter integer NWORDS =
                         iw_v <= 1'b0; st <= S_OUT;
                     end else begin
                         // next word (or the jump target)
-                        if (taken) begin iw <= ucode[fx[9:0]]; pc <= fx[9:0] + 10'd1; end
-                        else begin iw <= ucode[pc]; pc <= pc + 10'd1; end
+                        if (taken) pc <= fx[9:0] + 10'd1;
+                        else pc <= pc + 10'd1;
                         if (is_mul) begin
                             p1_v <= 1'b1; p1_d <= fd; p1_sh <= fx[4:0]; p1_lo <= (op == O_MULU);
                             p1_kind <= (op == O_MAC) ? 2'd1 : (op == O_MACZ) ? 2'd2 : 2'd0;
