@@ -17,3 +17,10 @@ obj_meg/Vswp00_meg: $(MEG_SRCS) tb_meg.cpp swp00_model.cpp swp00_model.h mame_sh
 	  -GUCODE='"$(CURDIR)/../../hdl/mu50/meg_ucode.hex"' \
 	  -CFLAGS "-O2 -std=c++17 -I$(CURDIR)" $(MEG_SRCS) tb_meg.cpp swp00_model.cpp -o Vswp00_meg > build_meg.log 2>&1 || (tail -30 build_meg.log; false)
 meg: obj_meg/Vswp00_meg
+
+SWP_SRCS = ../../hdl/mu50/swp00_awm.sv ../../hdl/mu50/swp00_wcache.sv ../../hdl/mu50/swp00_meg.sv ../../hdl/mu50/swp00.sv
+obj_swp/Vswp00: $(SWP_SRCS) tb_swp.cpp swp00_model.cpp swp00_model.h mame_shim.h ../../hdl/mu50/meg_ucode.hex
+	verilator --cc --exe --build -j 2 -O3 -Wno-fatal -Wno-WIDTH --top-module swp00 -Mdir obj_swp \
+	  -GUCODE='"$(CURDIR)/../../hdl/mu50/meg_ucode.hex"' \
+	  -CFLAGS "-O2 -std=c++17 -I$(CURDIR)" $(SWP_SRCS) tb_swp.cpp swp00_model.cpp -o Vswp00 > build_swp.log 2>&1 || (tail -30 build_swp.log; false)
+swp: obj_swp/Vswp00

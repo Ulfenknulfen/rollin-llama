@@ -4,3 +4,5 @@ build_awm.log
 tb_megc
 obj_meg/
 build_meg.log
+obj_swp/
+build_swp.log

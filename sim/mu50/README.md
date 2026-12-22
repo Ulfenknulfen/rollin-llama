@@ -37,3 +37,8 @@ buffer, filled by writes and read misses) takes the PSRAM accesses from 56 to
 Bit-exact: the GM test (760,000 samples) and 1,300,000 samples of fx3
 (reverb, chorus and variation types of all four variants). Frame: 981 clocks
 average, 1350 max (budget at 64.512 MHz: 1463).
+
+`tb_swp` (`make swp`): hdl/mu50/swp00.sv, the whole chip as the H8 sees it
+(write queues tagged by sample, hand-over AWM -> MEG, wave cache and effects
+memory on one PSRAM model). Bit-exact over 300,000 samples of the stress test;
+715 clocks per sample unpaced, PSRAM busy 36 %.
