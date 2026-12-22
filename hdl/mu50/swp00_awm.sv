@@ -20,8 +20,9 @@
 // caller holds them while busy (MAME applies a write between two samples and
 // brings the stream up to date before a read).
 //
-// Wave bytes come through a byte read port (rd_*), a cache in front of the
-// PSRAM (swp00_wcache.sv); its latency is free.
+// Wave data comes through a word read port (rd_*: the aligned 32-bit word
+// holding a byte address), a cache in front of the PSRAM (swp00_wcache.sv);
+// its latency is free.
 // =============================================================================
 module swp00_awm (
     input  wire        clk, rst,
@@ -37,11 +38,11 @@ module swp00_awm (
     output wire        busy,
     output reg         done,
     output reg signed [31:0] o_dry_l, o_dry_r, o_rev, o_cho_l, o_cho_r, o_var_l, o_var_r,
-    // wave bytes
+    // wave words
     output reg         rd_req,
     output reg  [23:0] rd_byte_addr,
     input  wire        rd_ack,
-    input  wire [7:0]  rd_byte
+    input  wire [31:0] rd_word
 );
     // ---------------------------------------------------------------- helpers
     // interpolation subblock: the step for a 00-7f(+) speed on this sample
@@ -127,9 +128,17 @@ module swp00_awm (
     reg [31:0] sc;
     // per-channel working values
     reg signed [31:0] w_amod, w_fmod, w_lmod;
-    reg [7:0]  rb [0:7];                 // wave bytes read for this sample
-    reg [2:0]  rb_n, rb_i;               // bytes to read, next
+    reg [31:0] win [0:2];                // the words holding this sample's bytes
+    reg [1:0]  wi;                       // next word
+    reg [21:0] w_last;                   // address of the last word needed
     reg [23:0] rb_base;
+    wire [95:0] winb = {win[2], win[1], win[0]};
+    wire [7:0] rb [0:7];
+    genvar gb;
+    generate for (gb = 0; gb < 8; gb = gb + 1) begin : g_rb
+        assign rb[gb] = winb[{rb_base[1:0], 3'd0} + gb * 8 +: 8];
+    end endgenerate
+    reg        lw_v; reg [21:0] lw_a; reg [31:0] lw_d;   // dpcm: the last word read
     reg signed [15:0] v0, v1, w_sample;
     reg        w_trig;
     reg signed [31:0] w_pos, w_pos_dec;
@@ -199,7 +208,7 @@ module swp00_awm (
                 if (e_mode[ch] != DECAY_DONE || e_level[ch] < 16'sh800) begin
                     w_pos <= s_pos[ch]; w_pos_dec <= s_pos_dec[ch]; w_dpos <= s_dpcm_pos[ch];
                     w_s0 <= s_dpcm_s0[ch]; w_s1 <= s_dpcm_s1[ch]; w_dd <= s_dpcm_delta[ch];
-                    w_trig <= 1'b0;
+                    w_trig <= 1'b0; lw_v <= 1'b0;
                     if (s_done[ch]) begin w_sample <= s_last[ch]; a_st <= A_FLT0; end
                     else a_st <= (fmt[7:6] == 2'd3) ? A_DPCM : A_RD0;
                 end else
@@ -207,39 +216,42 @@ module swp00_awm (
             end
             // ---------------------------------------------------- uncompressed reads
             A_RD0: begin : rd0
-                reg [23:0] adr;
+                reg [23:0] adr, last;
                 case (fmt[7:6])
-                2'd0: begin adr = s_address[ch] + 24'(w_pos << 1); rb_base <= adr; rb_n <= 3'd3; end
-                2'd1: begin adr = s_address[ch] + 24'((w_pos >>> 2) * 6); rb_base <= adr; rb_n <= 3'd7; end
-                default: begin adr = s_address[ch] + 24'(w_pos); rb_base <= adr; rb_n <= 3'd1; end
+                2'd0: begin adr = s_address[ch] + 24'(w_pos << 1); last = adr + 24'd3; end
+                2'd1: begin adr = s_address[ch] + 24'((w_pos >>> 2) * 6); last = adr + 24'd7; end
+                default: begin adr = s_address[ch] + 24'(w_pos); last = adr + 24'd1; end
                 endcase
-                rb_i <= 3'd0; rd_req <= 1'b1; rd_byte_addr <= adr; a_st <= A_RDW;
+                rb_base <= adr; w_last <= last[23:2];
+                wi <= 2'd0; rd_req <= 1'b1; rd_byte_addr <= {adr[23:2], 2'b00}; a_st <= A_RDW;
             end
             A_RDW: if (rd_ack) begin
-                rb[rb_i] <= rd_byte;
-                if (rb_i == rb_n) begin rd_req <= 1'b0; a_st <= A_INT; end
-                else begin rb_i <= rb_i + 3'd1; rd_byte_addr <= rb_base + 24'(rb_i) + 24'd1; end
+                win[wi] <= rd_word;
+                if (rd_byte_addr[23:2] == w_last) begin rd_req <= 1'b0; a_st <= A_INT; end
+                else begin wi <= wi + 2'd1; rd_byte_addr <= rd_byte_addr + 24'd4; end
             end
             // ---------------------------------------------------- dpcm: step to pos + 2
-            A_DPCM: begin
-                if (w_dpos != 32'(w_pos + 32'sd2)) begin
-                    rd_req <= 1'b1; rd_byte_addr <= s_address[ch] + 24'(w_dpos); a_st <= A_DPCMW;
-                end else begin
+            A_DPCM: begin : dstep
+                reg [23:0] ba; reg [7:0] byt; reg [2:0] scale; reg signed [31:0] lim, delta, smp;
+                ba = s_address[ch] + 24'(w_dpos);
+                if (w_dpos == 32'(w_pos + 32'sd2)) begin
                     v0 <= w_s0; v1 <= w_s1; a_st <= A_INT;
-                end
-            end
-            A_DPCMW: if (rd_ack) begin : dstep
-                reg [2:0] scale; reg signed [31:0] lim, delta, smp;
-                rd_req <= 1'b0;
+                end else if (!(lw_v && lw_a == ba[23:2])) begin
+                    rd_req <= 1'b1; rd_byte_addr <= {ba[23:2], 2'b00}; a_st <= A_DPCMW;
+                end else begin
+                byt = lw_d[{ba[1:0], 3'd0} +: 8];
                 scale = fmt[4:2]; lim = max_value(scale);
-                delta = w_dd + 32'(dpcm_expand(rd_byte));
+                delta = w_dd + 32'(dpcm_expand(byt));
                 smp = 32'(w_s1) + (delta <<< scale);
                 if (smp < -32'sh8000) begin smp = -32'sh8000; delta = 0; end
                 else if (smp > lim) begin smp = lim; delta = 0; end
                 w_s0 <= w_s1; w_s1 <= smp[15:0];
                 case (fmt[1:0]) 2'd0: w_dd <= tdiv8(delta * 7); 2'd1: w_dd <= tdiv4(delta * 3); 2'd2: w_dd <= tdiv2(delta); default: w_dd <= 0; endcase
                 w_dpos <= w_dpos + 32'd1;
-                a_st <= A_DPCM;
+                end
+            end
+            A_DPCMW: if (rd_ack) begin
+                rd_req <= 1'b0; lw_v <= 1'b1; lw_a <= rd_byte_addr[23:2]; lw_d <= rd_word; a_st <= A_DPCM;
             end
             // ---------------------------------------------------- unpack, interpolate
             A_INT: begin
