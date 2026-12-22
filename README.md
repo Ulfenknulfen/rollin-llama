@@ -98,7 +98,7 @@ part of the release.
 The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
 mk1, purple SC-55 mk2 and amber GS2K breathe slowly when idle. Yellow BB_BTS
 (light pink in Beep mode) double-blinks instead and sky blue OPL3 (violet with
-its other sets) blinks the number of its instrument set and white FB01
+its other sets) blinks the number of its instrument set and dark wine red FB01
 double-blinks, all at 65 % brightness. All of them light at full brightness with each
 MIDI message.
 
@@ -399,7 +399,7 @@ where neither the web flasher nor ROLLIN.COM is an option.
 | `RollinLlama_OPL3.mid` | `OPL3` (Yamaha YMF262, General MIDI) | sky blue, double blink |
 | `RollinLlama_OPL3_DMX_on.mid` | `OPL3`, DMXOPL instruments | violet, double blink |
 | `RollinLlama_OPL3_DMX_off.mid` | `OPL3`, SB16 Windows Instruments | sky blue, double blink |
-| `RollinLlama_FB01.mid` | `FB01` (Yamaha FB-01) | white, double blink |
+| `RollinLlama_FB01.mid` | `FB01` (Yamaha FB-01) | dark wine red (#721510), double blink |
 
 The choice is remembered across power cycles, as with the button; Beep
 mode and the DMXOPL bank are not (their start values are, under

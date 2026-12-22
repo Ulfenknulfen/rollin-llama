@@ -126,7 +126,7 @@ int main(void)
     status_persona_running(9);                         // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 36, 16, 8, STATUS_RUNNING);
     status_persona_running(STATUS_PERSONA_FB01);
-    expect("FB01-white-double-midi", 36, 16, 8, 3, 0, STATUS_RUNNING);
+    expect("FB01-wine-double-midi", 12, 1, 1, 3, 0, STATUS_RUNNING);
 
     // the user's LED settings: effect and colour on their own, live
     status_set_led_cfg(cfg);

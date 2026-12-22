@@ -62,6 +62,7 @@ static int      have_baseline;
 #define LED_ROSE    60,  5, 12   // BB_Beep (PROVISIONAL: red + a little green/blue, lighter than purple)
 #define LED_SKY      6, 20, 60   // OPL3    (PROVISIONAL: lighter than the MT-32's blue; check on the card)
 #define LED_VIOLET  24,  0, 60   // OPL3 with DMXOPL (PROVISIONAL: blue with some red, bluer than mk2 purple)
+#define LED_WINE    12,  1,  1   // FB01: #721510 through the LED's calibration, as a user colour would be (WHITE read as light green)
 
 // Bring-up blink: dimmer than the error red on purpose, so a card that is
 // merely working never reads as alarming, and so the two red states differ in
@@ -118,7 +119,7 @@ static int led_now(uint16_t rgb[3])
         { STATUS_PERSONA_BB_BTS,   1, { LED_YELLOW } },
         { STATUS_PERSONA_OPL3,     1, { LED_SKY } },
         { STATUS_PERSONA_OPL3_DMX, 1, { LED_VIOLET } },
-        { STATUS_PERSONA_FB01,     1, { LED_WHITE } },
+        { STATUS_PERSONA_FB01,     1, { LED_WINE } },
     };
     static const uint8_t white[3] = { LED_WHITE };
     const uint8_t *pal = white;

@@ -938,7 +938,7 @@ const SYNTHS = [
     params: [{ h: 'Start' },
              { i: 0, label: 'Starts in', options: ['BTS mode', 'Beep mode'], start: 0 },
              ...LED_PARAMS(1, 1, '#ffff00')] },
-  { kind: 8, id: 'FB01',    label: 'FB-01',      params: [...FB_PARAMS, ...LED_PARAMS(20, 1, '#ffffff')] },
+  { kind: 8, id: 'FB01',    label: 'FB-01',      params: [...FB_PARAMS, ...LED_PARAMS(20, 1, '#721510')] },
   { kind: 7, id: 'OPL3',    label: 'OPL3',       startOnly: true,
     params: [{ h: 'Start' },
              { i: 0, label: 'Starts with', options: ['SB16 Windows Instruments', 'DMXOPL', 'Own set 1', 'Own set 2', 'Own set 3', 'Own set 4'], start: 0, defText: 'SB16', banks: true },
