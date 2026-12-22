@@ -1886,6 +1886,9 @@ void swp00_device::sound_stream_update(sound_stream &stream)
 			m_mixer[chan].step(sample2, envelope_level, amod, dry_l, dry_r, rev, cho_l, cho_r, var_l, var_r);
 		}
 
+		// (sim/mu50: the AWM2 buses, for tb_awm)
+		rl_bus[0] = dry_l; rl_bus[1] = dry_r; rl_bus[2] = rev; rl_bus[3] = cho_l; rl_bus[4] = cho_r; rl_bus[5] = var_l; rl_bus[6] = var_r;
+
 		// Variation block
 		//   Update the output volume
 		m_var_vol = m9(m_var_vol, 0xbd) + m_const[0xbc];

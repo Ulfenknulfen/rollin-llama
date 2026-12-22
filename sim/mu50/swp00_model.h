@@ -17,6 +17,9 @@ public:
 	void write(u16 offset, u8 data);
 	u8 read(u16 offset);
 	void sample(s32 &l, s32 &r);
+	s32 rl_bus[7] = {};
+	bool rl_dbg_active(int c) const { return m_envelope[c].active(); }
+	std::string rl_dbg(int c) const { char b[256]; auto &s = m_streaming[c]; auto &e = m_envelope[c]; auto &f = m_filter[c]; snprintf(b, sizeof b, "pos %d dec %d fmt %02x pitch %04x addr %06x loop %04x env %d mode %d k %04x b %d l %d done %d", s.m_pos, s.m_pos_dec, s.m_format, s.m_pitch, s.m_address, s.m_loop, e.m_envelope_level, e.m_envelope_mode, f.m_k, f.m_b, f.m_l, s.m_done); return b; }
 
 	void require_sync();
 
