@@ -122,10 +122,8 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
         .r_valid, .r_ready, .r_data, .meg_frame_clks, .wc_hits, .wc_misses);
 
     // ---------------------------------------------------------------- RAMs
-    reg [7:0] ram_h [0:32767], ram_l [0:32767];         // 64 KB at 0x200000, high (even) and low (odd) bytes
     reg [7:0] iram_h [0:255], iram_l [0:255];           // 0xfffd10-0xffff0f
 
-    always @(posedge clk) host_rdata <= {ram_h[host_addr], ram_l[host_addr]};
 
     // ---------------------------------------------------------------- bus
     wire [23:0] a = b_addr_c;
@@ -137,13 +135,21 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
     wire [7:0] ia = 8'((a - 24'hfffd10) >> 1);
     localparam [3:0] G_IDLE = 0, G_IO = 1, G_SYNC = 2, G_ACK = 3, G_BND = 4, G_ROM = 5, G_SWP = 6, G_SWP2 = 7, G_MEM = 8, G_BCHK = 9;
     reg [3:0] g;
+    // 64 KB at 0x200000 in block RAM, high (even) and low (odd) bytes; port A follows the bus address
+    wire [7:0] ram_qh, ram_ql, hq_h, hq_l;
+    wire ram_wh = (g == G_MEM) && is_ram && (b_kind == 2'd2 || (b_kind == 2'd3 && !a[0]));
+    wire ram_wl = (g == G_MEM) && is_ram && (b_kind == 2'd2 || (b_kind == 2'd3 &&  a[0]));
+    mu50_ram_lane u_ram_h (.clk, .a_we(ram_wh), .a_addr(a[15:1]), .a_d(b_kind == 2'd2 ? b_wdata[15:8] : b_wdata[7:0]), .a_q(ram_qh),
+                           .b_we(host_we && rst), .b_addr(host_addr), .b_d(host_wdata[15:8]), .b_q(hq_h));
+    mu50_ram_lane u_ram_l (.clk, .a_we(ram_wl), .a_addr(a[15:1]), .a_d(b_wdata[7:0]), .a_q(ram_ql),
+                           .b_we(host_we && rst), .b_addr(host_addr), .b_d(host_wdata[7:0]), .b_q(hq_l));
+    always @(*) host_rdata = {hq_h, hq_l};
     reg rd_v; reg [7:0] rd_a; reg [15:0] rd_d; reg s_second;
     assign io_rd_v = rd_v; assign io_rd_addr = rd_a; assign io_rd_data = rd_d;
     always @(posedge clk) begin
         b_ack <= 1'b0; rd_v <= 1'b0; bnd_take <= 1'b0;
         if (rst) begin
             g <= G_IDLE; io_req <= 0; sync_req <= 0; bnd_req <= 0; rom_req <= 0; s_req <= 0;
-            if (host_we) begin ram_h[host_addr] <= host_wdata[15:8]; ram_l[host_addr] <= host_wdata[7:0]; end
         end
         else case (g)
         G_IDLE: if (b_req_c && !b_ack && !bnd_take && !hold) begin
@@ -163,12 +169,9 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
         G_MEM: begin
             // RAM, on-chip RAM, unmapped: one clock
             if (is_ram) begin
-                case (b_kind)
-                2'd0: b_rdata <= {ram_h[a[15:1]], ram_l[a[15:1]]};
-                2'd1: b_rdata <= {2{a[0] ? ram_l[a[15:1]] : ram_h[a[15:1]]}};
-                2'd2: begin ram_h[a[15:1]] <= b_wdata[15:8]; ram_l[a[15:1]] <= b_wdata[7:0]; end
-                default: if (a[0]) ram_l[a[15:1]] <= b_wdata[7:0]; else ram_h[a[15:1]] <= b_wdata[7:0];
-                endcase
+                // the address has been on port A since G_IDLE: q is its word; writes go with ram_wh / ram_wl
+                if (b_kind == 2'd0) b_rdata <= {ram_qh, ram_ql};
+                else if (b_kind == 2'd1) b_rdata <= {2{a[0] ? ram_ql : ram_qh}};
             end else if (is_iram) begin
                 case (b_kind)
                 2'd0: b_rdata <= {iram_h[ia], iram_l[ia]};

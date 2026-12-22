@@ -38,7 +38,7 @@ obj_h8io/Vh8io_top: $(H8IO_SRCS) ../../hdl/mu50/h8h_core_body.svh ../../hdl/mu50
 h8io: obj_h8io/Vh8io_top
 
 MU50_SRCS = ../../hdl/mu50/h8h_core.sv ../../hdl/mu50/h83003_io.sv ../../hdl/mu50/mu50_board.sv ../../hdl/mu50/swp00_awm.sv \
-  ../../hdl/mu50/swp00_wcache.sv ../../hdl/mu50/swp00_meg.sv ../../hdl/mu50/swp00.sv ../../hdl/mu50/mu50_core.sv
+  ../../hdl/mu50/swp00_wcache.sv ../../hdl/mu50/swp00_meg.sv ../../hdl/mu50/swp00.sv ../../hdl/mu50/mu50_ram.sv ../../hdl/mu50/mu50_core.sv
 obj_mu50/Vmu50_core: $(MU50_SRCS) ../../hdl/mu50/h8h_core_body.svh ../../hdl/mu50/h8h_helpers.svh ../../hdl/mu50/meg_ucode.hex tb_mu50.cpp
 	verilator --cc --exe --build -j 2 -O3 -Wno-fatal -Wno-WIDTH --top-module mu50_core -Mdir obj_mu50 -I../../hdl/mu50 \
 	  -GUCODE='"$(CURDIR)/../../hdl/mu50/meg_ucode.hex"' \

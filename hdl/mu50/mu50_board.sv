@@ -48,8 +48,10 @@ module mu50_board (
     reg [7:0] cur_p6, cur_p9, cur_pa, cur_pb, cur_pc;
 
     // ---------------------------------------------------------------- HD44780
-    reg [1023:0] ddram;                                 // packed: a clear is one assignment
-    reg [511:0]  cgram;
+    reg [7:0]  ddram [0:127];                           // distributed RAM: one write port, a clear runs 128 clocks
+    reg [7:0]  cgram [0:63];
+    reg        clr_act; reg [6:0] clr_i;
+    reg        m_we, m_cg; reg [6:0] m_a; reg [7:0] m_d;
     integer    ac;                                      // MAME's int m_ac
     reg        cg;                                      // active RAM: CGRAM
     reg        on, cur_on, blink_on, shift_on, first_cmd;
@@ -59,7 +61,7 @@ module mu50_board (
     reg [63:0] busy_until;
     localparam [63:0] BUSY10 = 64'd371, BUSY410 = 64'd15186;   // ceil(n * 1e7 / 270000)
 
-    assign disp_data = disp_addr[7] ? cgram[disp_addr[5:0] * 8 +: 8] : ddram[disp_addr[6:0] * 8 +: 8];
+    assign disp_data = disp_addr[7] ? cgram[disp_addr[5:0]] : ddram[disp_addr[6:0]];
     assign disp_shift = 7'(disp_sh);
     assign disp_on = on;
     assign leds = ~cur_pb[6:2];
@@ -87,7 +89,7 @@ module mu50_board (
 
     // the PA read
     wire [7:0] lcd_status = {now < busy_until, 7'(ac)};
-    wire [7:0] lcd_data = cg ? cgram[ac[5:0] * 8 +: 8] : ddram[ac[6:0] * 8 +: 8];
+    wire [7:0] lcd_data = cg ? cgram[ac[5:0]] : ddram[ac[6:0]];
     always @(*) begin
         case (pr_port)
         4'd6:  pr_data = cur_p6;
@@ -106,11 +108,12 @@ module mu50_board (
 
     integer i;
     always @(posedge clk) begin
-        lcd_wv <= 1'b0;
+        lcd_wv <= 1'b0; m_we <= 1'b0;
+        if (clr_act) begin clr_i <= clr_i + 7'd1; if (clr_i == 7'd127) clr_act <= 1'b0; end
         if (rst) begin
             // after machine_start (all 0xff) and the ports' reset writes
             cur_p6 <= 8'h7e; cur_p9 <= 8'h3f; cur_pa <= 8'hff; cur_pb <= 8'hff; cur_pc <= 8'hff;
-            ddram <= {128{8'h20}}; cgram <= 512'd0;
+            clr_act <= 1'b1; clr_i <= 7'd0; m_we <= 1'b0;
             ac <= 0; cg <= 1'b0; on <= 1'b0; cur_on <= 1'b0; blink_on <= 1'b0; shift_on <= 1'b0; dir <= 1;
             len8 <= 1'b1; two_line <= 1'b0; char_size <= 4'd8; disp_sh <= 0; first_cmd <= 1'b1;
             busy_until <= BUSY410;                      // device_reset at time 0
@@ -128,7 +131,7 @@ module mu50_board (
                     lcd_wv <= 1'b1; lcd_rs <= cur_p6[2]; lcd_d <= cur_pa;
                     if (cur_p6[2]) begin
                         // data_write
-                        if (cg) cgram[ac[5:0] * 8 +: 8] <= cur_pa; else ddram[ac[6:0] * 8 +: 8] <= cur_pa;
+                        m_we <= 1'b1; m_cg <= cg; m_a <= ac[6:0]; m_d <= cur_pa;
                         busy_until <= now + BUSY10;
                         ac <= step(ac, dir, cg, two_line);
                         if (shift_on) disp_sh <= shifted(disp_sh, dir);
@@ -163,7 +166,7 @@ module mu50_board (
                                 ac <= 0; cg <= 1'b0; dir <= 1; disp_sh <= 0; busy_until <= now + BUSY410;
                             end else if (ir[0]) begin
                                 ac <= 0; cg <= 1'b0; dir <= 1; disp_sh <= 0; busy_until <= now + BUSY410;
-                                ddram <= {128{8'h20}};
+                                clr_act <= 1'b1; clr_i <= 7'd0;
                             end
                             if (!(ir[1:0] == 2'b01 && ir[7:2] == 6'd0)) first_cmd <= 1'b0;
                         end
@@ -179,5 +182,12 @@ module mu50_board (
             endcase
         end
     end
+    // the display memories: data writes, the clear, and CGRAM zeroed at reset (with the DDRAM clear)
+    always @(posedge clk) begin
+        if (m_we) begin if (m_cg) cgram[m_a[5:0]] <= m_d; else ddram[m_a] <= m_d; end
+        else if (clr_act) begin ddram[clr_i] <= 8'h20; if (rst_clr) cgram[clr_i[5:0]] <= 8'h00; end
+    end
+    reg rst_clr;
+    always @(posedge clk) if (rst) rst_clr <= 1'b1; else if (clr_act && clr_i == 7'd127) rst_clr <= 1'b0;
 endmodule
 `default_nettype wire

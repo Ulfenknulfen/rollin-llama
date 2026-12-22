@@ -25,6 +25,7 @@ read_verilog -sv $REPO/hdl/mu50/swp00_awm.sv
 read_verilog -sv $REPO/hdl/mu50/swp00_wcache.sv
 read_verilog -sv $REPO/hdl/mu50/swp00_meg.sv
 read_verilog -sv $REPO/hdl/mu50/swp00.sv
+read_verilog -sv $REPO/hdl/mu50/mu50_ram.sv
 read_verilog -sv $REPO/hdl/mu50/mu50_core.sv
 read_verilog -sv $REPO/hdl/fb01/fb_ram_dump.sv
 read_verilog -sv $REPO/hdl/mu50/mu50_card.sv
