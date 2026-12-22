@@ -313,6 +313,10 @@ static void boot_current(void)
     int idx = psel_current();
     if (running >= 0 && bat_of(psel_kind(running)))
         fb01_bat_save(0);                  // away from the FB-01 / MU50: its RAM to the battery, if SysEx changed it
+    // the FB-01 plays its own kind of music: what it set up means nothing to
+    // the others, and theirs nothing to it (midi_state.h)
+    if ((running >= 0 && psel_kind(running) == PSEL_KIND_FB01) || psel_kind(psel_current()) == PSEL_KIND_FB01)
+        midi_state_clear();
     fb01_bat_running(0);
     midi_merge_set_pace_us(MIDI_PACE_US);
     midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
