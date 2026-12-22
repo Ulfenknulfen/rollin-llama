@@ -1,0 +1,5 @@
+obj/
+obj_core/
+build.log
+build_core.log
+nv_out.bin

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// fb01_bat.h — the FB-01's battery: its 16 KB RAM kept in the board's flash.
+// fb01_bat.h — the FB-01's battery: its 16 KB RAM kept in the board's flash;
+// the JV-880's 32 KB NVRAM the same way (JV880_BAT: read out in two halves).
 //
 // The original keeps its configurations, voice banks and settings in a RAM
 // with a battery. The persona's RAM is block RAM in the FPGA: before every
@@ -27,6 +28,13 @@
 #define FB01_BAT_HW       0x704000u     /* rl_top_bb: the RAM, 8 K halfwords */
 #define FB01_BAT_DUMP_HW  0x706000u     /* rl_top_bb: a write sends the RAM out */
 #define FB01_BAT_IDLE_MS  10000u
+#define JV880_BAT_BYTES   32768u
+#define JV880_BAT_HW      0x710000u     /* jv880_core: the NVRAM image, 16 K halfwords */
+#define JV880_BAT_DUMP_HW 0x714000u     /* jv880_core: + 0 / + 1 sends the low / high 16 KB out */
+
+// one battery: where it is kept, how big, where it is pushed, how read out
+typedef struct { uint32_t flash_off, bytes, hw, dump_hw; } bat_desc_t;
+extern const bat_desc_t FB01_BAT, JV880_BAT;
 
 void fb01_bat_init(void);
 // What a save runs while it waits and between its flash sectors: the link
@@ -35,21 +43,22 @@ void fb01_bat_init(void);
 // hal_midi_pump alone.
 void fb01_bat_set_service(void (*fn)(void));
 // 1: a stored RAM; *im is the image to push (flash_off, bytes, hw_addr)
-int  fb01_bat_image(rl_image_t *im);
+int  fb01_bat_image(const bat_desc_t *d, rl_image_t *im);
 // the merge's tap: SysEx while the FB01 runs makes the RAM worth saving;
 // every message counts as MIDI for the idle time
 void fb01_bat_tap(const uint8_t *b, uint16_t n);
-// running: the FB01 persona runs (and gets the MIDI)
-void fb01_bat_running(int running);
+// the persona with this battery runs (and gets the MIDI); 0: none
+void fb01_bat_running(const bat_desc_t *d);
+const bat_desc_t *fb01_bat_current(void);
 // a 0xAA link packet (link_rx)
 void fb01_bat_packet(const uint8_t *p, unsigned n);
 // the main loop: the idle save. now = hal_millis()
 void fb01_bat_poll(uint32_t now);
 // 1: a stored RAM
-int  fb01_bat_stored(void);
+int  fb01_bat_stored(const bat_desc_t *d);
 // read out and store now, if worth it (force: even without SysEx since the
 // last save). 0 stored or nothing to do, < 0 the read-out failed.
 int  fb01_bat_save(int force);
 // the battery out: no stored RAM any more
-int  fb01_bat_clear(void);
+int  fb01_bat_clear(const bat_desc_t *d);
 #endif

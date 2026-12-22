@@ -4,6 +4,41 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-22 — JV-880 in place of the SC-55 mk1
+
+- Commits: `JV-880 (WIP): ...` (HDL, simulation), `JV-880: firmware, tools,
+  Web Llamero; the mk1's place`
+- FPGA (new bitstream `jv880_card.bit`, build/jv880): `hdl/jv880`.
+  `h8532_cpu_jv.sv` is ext/sc55-hdl's H8/532 (commit 4fc077d) with a `jv`
+  strap for Nuked-SC55's `mcu_jv880` deltas (gate array at 0xF000, page map
+  with NVRAM, IRQ0 from the gate array, MIDI through the H8's serial port,
+  A/D, panel matrix); the submodule is untouched. `synth_top_jv880` (mk2 PCM,
+  no sub-MCU, PCM time x25/29, real-time overlap), `jv880_cpu_mem` (32 KB
+  NVRAM with a second port), `jv880_core` (sc55mk1_core's pacing: 20 MHz,
+  32 kHz; NVRAM image at bulk 0x710000, read-out at 0x714000/1, panel keys
+  0x715000/1), `rl_top_jv880` (telemetry fmt 0x56).
+- Simulation (`sim/jv880`): bit-exact against Nuked-SC55 -jv880 (with the
+  interpolation table ext/sc55-hdl implements): 7 s, every sample and the
+  CPU cycle count; Factory preset by keys gives Nuked's NVRAM. The card core
+  in live mode: 32,000 frames/s, battery read-out, Factory preset through the
+  key window.
+- Flash/manifest: record 2 is `jv880` (was `sc55mk1`): bitstream 0x3B0000,
+  rom1 0x850000, waves + rom2 0x1B80000 (upper 16 MB, 4.25 MB), battery
+  0xF48000. `tools/rl_jv880_sector.py` writes it into
+  `build/v8-data-sector.hex` from the JV-880 ROMs alone. RLRM fmt 3: bit 31
+  of the extent marks a volatile persona (the JV-880 runs 1 MB into the
+  sc55mk2's PSRAM base); with one present the firmware fills every persona
+  solo, and a fill drops the personas it overlaps from the resident set.
+- Firmware: kind 9 `jv880` (LED green, LCD in the display section);
+  `fb01_bat` takes a descriptor (FB-01 16 KB, JV-880 32 KB in two halves);
+  the NVRAM is pushed after the content check. With no battery stored the
+  board runs Factory preset itself through the key window (Utility, nine
+  dial steps, Enter, Enter) and stores the result.
+- Web Llamero: JV-880 ROMs (v1.0.1), its 2 x 24 display; the SC-55 mk1 is
+  gone from the ROM list.
+- Why: the user drops the SC-55 mk1 for a JV-880 (and later the MT-32 for a
+  DB50XG); the JV-880 runs on the same CPU and PCM chip.
+
 ## 2026-12-21 — FB01: a battery
 
 - Commit: `FB01: a battery, its RAM kept in the board's flash`

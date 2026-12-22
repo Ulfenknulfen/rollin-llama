@@ -19,13 +19,14 @@
 //                                                untouched by release UF2s
 //   0x030000  mt32    bitstream          1.75 MB
 //   0x1F0000  cm32l   bitstream          1.75 MB
-//   0x3B0000  sc55mk1 bitstream          1.75 MB
+//   0x3B0000  jv880   bitstream          1.75 MB  (was the sc55mk1's)
 //   0x570000  sc55mk2 bitstream          1.75 MB
 //   0x730000  mt32    data                576 KB  PCM lower 512 KB + control ROM
 //   0x7C0000  cm32l   data                576 KB  PCM upper 512 KB + control ROM;
 //                                                the PCM lower half is an image
 //                                                record pointing at mt32's copy
-//   0x850000  sc55mk1 data             3.2813 MB  3 wave ROMs + rom2, rom1 at
+//   0x850000  jv880   rom1                 32 KB  (the rest of the old sc55mk1
+//                                                data slot is free; it held 3 wave ROMs + rom2, rom1 at
 //                                                +0x340000
 //   0xB98000  fb01    program ROM          32 KB  pushed into block RAM
 //   0xBA0000  gs2k    bitstream          1.75 MB
@@ -43,9 +44,11 @@
 //                                                them from the user's files, no release does
 //   0xF40000  FB-01 battery RAM     16 + 4 KB  its RAM and a header (fb01_bat.h), written
 //                                                by the board itself, no release does
+//   0xF48000  JV-880 battery NVRAM  32 + 4 KB  the same for the JV-880
 //   upper 16 MB (4-byte-address commands only, hal_pico.c)
 //   0x1000000 sc55mk2 wave ROMs + rom2    3.5 MB
 //   0x1380000 gs2k    samples               8 MB
+//   0x1B80000 jv880   waves + rom2       4.25 MB
 //   0x1B80000 free
 //
 // Bitstreams are stored as Vivado writes them (bitstream compression on,
@@ -66,6 +69,7 @@
 #define RL_FLASH_OPL3_DMX_SLOT  0x002000u
 #define RL_FLASH_OPL3_USER_N    4           /* the user's own banks, in the slots right behind it */
 #define RL_FLASH_FB01_BAT_OFF   0xF40000u   /* the FB-01's RAM, then its header sector (fb01_bat.h) */
+#define RL_FLASH_JV880_BAT_OFF  0xF48000u   /* the JV-880's NVRAM (32 KB), then its header sector */
 
 /* Expected bulk-push hashes: 'RLPH', u32 count, then one u64 per persona in
  * manifest order. Past the 80-byte records but inside the same 4 KB manifest
@@ -87,7 +91,11 @@
  * In fmt 2 personas may SHARE a base (the CM-32L's PCM lower half is the
  * MT-32 PCM), and the cold fill sends an image already sent to the same
  * physical address from the same flash bytes only once (persona.c
- * fill_dup); the hash_cold values assume that. Both fmts are accepted.
+ * fill_dup); the hash_cold values assume that. fmt 3: bit 31 of extent_hw
+ * marks a VOLATILE persona, whose data overlaps another's (the JV-880 runs
+ * into the sc55mk2's base): the firmware then never cold-fills, every
+ * persona fills solo, and a fill drops the personas it overlaps from the
+ * resident set (persona.c). All three fmts are accepted.
  * Absent: ps_base_valid is 0 and every switch does a full push at base 0. */
 #define RL_RES_TBL_OFF          0x020400u
 /* "RLSH": u32 magic, u32 fmt (1), u32 n, u32 0, then per persona in
@@ -168,6 +176,8 @@ typedef struct {
                                              // SDRAM, as opposed to the right
                                              // NUMBER of them (wr_cnt).
     uint32_t          ps_base_hw;            // resident map: PSRAM base (halfwords)
+    uint32_t          ps_ext_hw;             // ...its extent (halfwords), and
+    int               ps_volatile;           // ...overlaps another's (RLRM fmt 3)
     uint64_t          hash_cold, hash_warm;  // ...and the two expected fill hashes
     int               ps_base_valid;         // RLRM present: resident map in force
     uint64_t          hash_solo;             // RLSH: expected hash of this persona's solo fill

@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
             else { m->enc_pulse = 1; m->enc_dir = n; ki++; break; }
             ki++;
         }
-        m->btn = btn;
+        m->btn = btn; m->overlap = getenv("JV_OVERLAP") ? 1 : 0;
         m->mem_ack = mem_pend; m->mem_rdata = mem_q;
         m->wv_ack = wv_pend; m->wv_data = wv_q;
         m->clk = 1; m->eval();

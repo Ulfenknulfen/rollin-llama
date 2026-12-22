@@ -30,6 +30,12 @@ REFERENCE = {
     "sc55-mk2/sc55mk2_waverom2.bin":  (1048576, "4d91cdeaed048d653dbf846a221003c3a3f08279"),
     # v2.09; v2.06 (4916469e1d40692c0a1de09fed0b95e2ceccc01e) works as well
     "fb01/fb01_rom.bin":              (32768,   "049c482d6c91b7e2846757dd0f5138e0d8b687f0"),
+    # jv880: Roland JV-880 v1.0.1 (rom2 v1.0.0, 282116e8e8471053cf159d22675931592b7f7c8f, is not taken:
+    # the data-sector hashes are made from v1.0.1)
+    "jv880/jv880_rom1.bin":           (32768,   "6c1b59905b361ac3c4803d39589406bc3e1d0647"),
+    "jv880/jv880_rom2.bin":           (262144,  "38ec496f16dfa02d35f934cf32d8302aaf5f236e"),
+    "jv880/jv880_waverom1.bin":       (2097152, "37e28498351fb502f6d43398d288a026c02b446d"),
+    "jv880/jv880_waverom2.bin":       (2097152, "963ce75b6668dab377d3a2fd895630a745491be5"),
     # gs2k: the Yamaha MU2000 v2.01 program ROM halves + the four wave ROMs (the flasher's converter input;
     # docs/gs2kpack.js GS2K_ROMS)
     "mu2000/mu2000-v2.01-h.bin":      (2097152, "00d008b6a2536a71681ce2f4fd1a5853406f82f2"),

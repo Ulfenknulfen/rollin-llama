@@ -5,7 +5,7 @@
 // direct-select, both resolved against the flash manifest by NAME.
 //
 // The cycle is keyed on manifest names, not indices, so its order holds
-// whatever the manifest record order: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
+// whatever the manifest record order: mt32, cm32l, sc55mk1, jv880, sc55mk2, gs2k,
 // BB_BTS, FB01, OPL3, then any unrecognized names in manifest order. An image with
 // fewer personas yields a shorter cycle.
 //
@@ -34,8 +34,8 @@
 // Keep in step with status.h's STATUS_PERSONA_*: the LED table is keyed on
 // these same numbers.
 static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k",
-                                          "BB_BTS", 0 /* unused */, "OPL3", "FB01" };
-static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1,
+                                          "BB_BTS", 0 /* unused */, "OPL3", "FB01", "jv880" };
+static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1, PSEL_KIND_JV880,
                                   PSEL_KIND_MK2, PSEL_KIND_GS2K,
                                   PSEL_KIND_BB_BTS, PSEL_KIND_FB01, PSEL_KIND_OPL3 };
 
