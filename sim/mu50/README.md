@@ -21,3 +21,10 @@ modulation, filter and sustain controllers). Frame time: 370 clocks average
 there; a DPCM channel whose stream position ran far ahead (reprogrammed
 without key-on) steps every byte in between, as MAME does, and one such
 frame took 190,000 clocks: the output FIFO's lead has to cover that.
+
+`tb_megc`: the effects (MEG) as microcode. hdl/mu50/mkmeg.py writes MAME's
+effects code statement by statement in a small DSL and assembles it
+(meg_ucode.hex for the HDL, meg_ucode.h here); `meg_interp.h` runs it.
+Bit-exact against the model, the model's buses in: the GM test, the stress
+test, and 240 s through every reverb and chorus type and all four variation
+variants. Per sample: 465-474 instructions, 43-46 delay reads, 13-15 writes.
