@@ -4,7 +4,7 @@
 """rl_mkflash.py: build the Rollin' Llama flash image and the release UF2s.
 
 The image is the 32 MB boot flash (W25Q256 class) of a rev 1.1 card in the v8
-map, with eight personas: mt32, cm32l, sc55mk1, sc55mk2, gs2k, BB_BTS, OPL3
+map, with eight personas: mt32, cm32l, mu50 (in place of the sc55mk1), sc55mk2, gs2k, BB_BTS, OPL3
 and FB01. The last three are one bitstream (rl_top_bb: the BeepBlaster 2.0,
 hdl/bb, an OPL3, hdl/opl3, and a Yamaha FB-01, hdl/fb01): their records point at the same slot and differ in the
 select value. The BeepBlaster's Beep mode has no record: the firmware sets its
@@ -16,11 +16,11 @@ select bit (persona_select.h PSEL_SEL_BEEP).
     0x021000  settings record                      written by the firmware, never here
     0x030000  mt32 bitstream              1.75 MB
     0x1F0000  cm32l bitstream             1.75 MB
-    0x3B0000  sc55mk1 bitstream           1.75 MB
+    0x3B0000  mu50 bitstream              1.75 MB  (was the sc55mk1's)
     0x570000  sc55mk2 bitstream           1.75 MB
     0x730000  mt32 data                    576 KB  PCM lower half + control ROM
     0x7C0000  cm32l data                   576 KB  PCM upper half + control ROM
-    0x850000  sc55mk1 data              3.2813 MB  wave ROMs + rom2, rom1 at 0xB90000
+    0x850000  mu50 program ROM             512 KB  (the rest of the old sc55mk1 data slot is free)
     0xB98000  fb01 program ROM              32 KB
     0xBA0000  gs2k bitstream              1.75 MB
     0xD60000  gs2k control tables          224 KB  read by the firmware in place
@@ -31,6 +31,7 @@ select bit (persona_select.h PSEL_SEL_BEEP).
   upper 16 MB: read once per power-up with 4-byte-address commands
     0x1000000 sc55mk2 wave ROMs + rom2     3.5 MB
     0x1380000 gs2k samples                   8 MB
+    0x1B80000 mu50 waves                     4 MB
 
 The manifest ("RLFL", version 7, eight 80-byte records) holds the absolute
 offset and length of every bitstream and data image, so the firmware knows
@@ -85,7 +86,7 @@ VER_BLK_OFF    = 0x020300            # "RLVR": release version block
 VER_BLK_MAGIC  = 0x52564C52
 RES_TBL_OFF    = 0x020400            # "RLRM": resident map, per-persona PSRAM
 RES_TBL_MAGIC  = 0x4D524C52          # base + the two fill hashes (see resident_map)
-RES_TBL_FMT    = 2                   # 2: the cold fill sends a shared image once
+RES_TBL_FMT    = 3                   # 2: the cold fill sends a shared image once; 3: + volatile personas
 SOLO_TBL_OFF   = 0x020500            # "RLSH": per persona the hash of its solo fill
 SOLO_TBL_MAGIC = 0x48534C52
 FWTAB_TBL_OFF  = 0x020600            # "RLFT": per persona CRC-32 + length of its
@@ -106,6 +107,17 @@ DATA_SLOT        = 0x090000          # mt32 / cm32l data: 512 KB PCM + 64 KB con
 SC55MK1_DATA_OFF = 0x850000
 SC55MK1_DATA_SLOT = 0x348000
 SC55MK1_ROM1_OFF = 0xB90000          # 32 KB, the end of the sc55mk1 data slot
+# mu50 (in the sc55mk1's manifest record, bitstream slot and PSRAM base; the
+# sc55mk1 data slot is free but for its first 512 KB): the waves in the upper
+# 16 MB after the gs2k samples, the program ROM at the old sc55mk1 data slot,
+# the battery RAM (written by the board) in the lower gap after the FB-01's
+MU50_PROG_OFF    = 0x850000          # 512 KB, PSRAM hw 0x200000
+MU50_PROG_HW     = 0x200000
+MU50_UPPER_OFF   = 0x1B80000         # xq057c0 + xq058c0: 4 MB, PSRAM hw 0
+MU50_UPPER_SLOT  = 0x400000
+MU50_PSRAM_BASE  = 0x080000          # the sc55mk1's base: the MU50 runs into the sc55mk2's and further
+MU50_EXTENT_HW   = 0x2D0000          # + the MEG delay memory the card zeroes (hdl/mu50/mu50_card.sv)
+FMT_MU50         = 0x57
 GS2K_CTL_OFF     = 0xD60000
 GS2K_CTL_SLOT    = 0x038000          # 224 KB (the tables are 217 KB); was 512 KB before the bb slot
 FB01_ROM_OFF     = 0xB98000          # 32 KB, up to the gs2k bitstream
@@ -125,10 +137,16 @@ MAGIC          = 0x4C464C52          # "RLFL"
 MANIFEST_VER   = 7                   # up to eight records, RLPH at 0x020700 (6: up to seven; 5: five, RLPH at 0x020200)
 CODEC_STORED   = 0                   # RL_CODEC_STORED, the only codec the firmware takes
 REC_OFF, REC_LEN = 12, 80            # manifest header, record stride
-PERSONAS       = ('mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01')   # manifest order
-BITSTREAMS     = ('mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'bb')   # the --<name>-bit files
-BIT_OF         = dict(mt32='mt32', cm32l='cm32l', sc55mk1='sc55mk1', sc55mk2='sc55mk2', gs2k='gs2k',
+PERSONAS       = ('mt32', 'cm32l', 'mu50', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01')   # manifest order
+BITSTREAMS     = ('mt32', 'cm32l', 'mu50', 'sc55mk2', 'gs2k', 'bb')   # the --<name>-bit files
+BIT_OF         = dict(mt32='mt32', cm32l='cm32l', mu50='mu50', sc55mk2='sc55mk2', gs2k='gs2k',
                       BB_BTS='bb', OPL3='bb', FB01='bb')            # persona -> its bitstream
+# Volatile personas (RLRM fmt 3, bit 31 of the extent): their PSRAM data does
+# not fit next to the others' and overlaps another persona's. The firmware
+# never cold-fills while one exists (every persona fills solo, once per
+# power-up), and a fill of either drops the other from the resident set.
+VOLATILE       = {'mu50': MU50_PSRAM_BASE}
+EXTENT_MIN     = {'mu50': MU50_EXTENT_HW}   # PSRAM a persona uses past its images
 SEL_BB_BTS     = 0x0000              # rl_top_bb: sel[0] = the BeepBlaster's mode jumper, set by the firmware
 SEL_OPL3       = 0x0002              # rl_top_bb: sel[1] = the OPL3
 SEL_FB01       = 0x0004              # rl_top_bb: sel[2] = the FB-01
@@ -267,6 +285,20 @@ def mk2_images(romdir):
     return [(0x000000, w1 + w2 + r2)]
 
 
+def mu50_images(romdir):
+    """The MU50's data: (waves for PSRAM hw 0, program ROM for hw 0x200000),
+    both as the files are (hdl/mu50/mu50_card.sv)."""
+    from rl_roms import verify
+    def slurp(n):
+        return verify(os.path.join(romdir, n))
+    w = bytes(slurp('xq057c0.ic18')) + bytes(slurp('xq058c0.ic19'))
+    p = bytes(slurp('xr174c0.ic7'))
+    for nm, b, want in (('waves', w, 0x400000), ('program', p, 0x80000)):
+        if len(b) != want:
+            sys.exit(f"mu50 {nm}: {len(b)} bytes, expected {want}")
+    return w, p
+
+
 def push_hash(images, chunk=1024):
     """The hash rl_bulk_rx accumulates over a persona's push, computed here.
 
@@ -342,13 +374,18 @@ def resident_map(personas, img):
     ext = {}
     for name, imgs, _ in personas:
         top = max((hw + ln // 2 for _, ln, hw in imgs if is_psram(hw)), default=0)
-        ext[name] = (top + BASE_UNIT_HW - 1) // BASE_UNIT_HW * BASE_UNIT_HW
+        ext[name] = (max(top, EXTENT_MIN.get(name, 0)) + BASE_UNIT_HW - 1) // BASE_UNIT_HW * BASE_UNIT_HW
     base = {}
     nxt = 0
     for k, (name, imgs, _) in enumerate(personas):
         mine = {(o, ln, hw) for o, ln, hw in imgs if is_psram(hw)}
         if not mine:                            # no PSRAM data (BB_BTS, OPL3): base 0, no space
             base[name] = 0
+            continue
+        if name in VOLATILE:                    # a fixed base, allowed to overlap (RLRM fmt 3)
+            base[name] = VOLATILE[name]
+            if base[name] + ext[name] > PSRAM_HW:
+                sys.exit(f"resident map: volatile {name} runs past the 16 MB")
             continue
         share = next((pn for pn, pimgs, _ in personas[:k]
                       if mine & {(o, ln, hw) for o, ln, hw in pimgs if is_psram(hw)}), None)
@@ -357,7 +394,7 @@ def resident_map(personas, img):
     if nxt > PSRAM_HW:
         sys.exit(f"resident map: {nxt:#x} halfwords of PSRAM needed, {PSRAM_HW:#x} available")
     placed = [(base[n] + hw, base[n] + hw + ln // 2, n, o) for n, imgs, _ in personas
-              for o, ln, hw in imgs if is_psram(hw)]
+              for o, ln, hw in imgs if is_psram(hw) and n not in VOLATILE]
     for i, (lo, hi, n, o) in enumerate(placed):
         for lo2, hi2, n2, o2 in placed[i + 1:]:
             if lo < hi2 and lo2 < hi and (lo, hi, o) != (lo2, hi2, o2):
@@ -382,11 +419,14 @@ def resident_map(personas, img):
         return seq
     def bram_seq(name, imgs):
         return [reg(base[name])] + [(hw, bytes(img[o:o + ln])) for o, ln, hw in imgs if not is_psram(hw)]
-    fill = [x for name, imgs, _ in personas for x in psram_seq(name, imgs)]
+    # the cold fill leaves the volatile personas out (the firmware does not
+    # cold-fill at all while one exists: these values are for a map without)
+    fill = [x for name, imgs, _ in personas if name not in VOLATILE for x in psram_seq(name, imgs)]
     out = []
     for name, imgs, _ in personas:
-        out.append((base[name], ext[name],
-                    push_hash(fill + bram_seq(name, imgs)), push_hash(bram_seq(name, imgs))))
+        out.append((base[name], ext[name] | (0x80000000 if name in VOLATILE else 0),
+                    0 if name in VOLATILE else push_hash(fill + bram_seq(name, imgs)),
+                    push_hash(bram_seq(name, imgs))))
     return out
 
 
@@ -547,7 +587,7 @@ def read_data_sector(path):
     return sec
 
 
-BIT_SLOTS = dict(mt32=MT32_BIT_OFF, cm32l=CM32L_BIT_OFF, sc55mk1=SC55MK1_BIT_OFF,
+BIT_SLOTS = dict(mt32=MT32_BIT_OFF, cm32l=CM32L_BIT_OFF, mu50=SC55MK1_BIT_OFF,
                  sc55mk2=MK2_BIT_OFF, gs2k=GS2K_BIT_OFF, BB_BTS=BB_BIT_OFF,
                  OPL3=BB_BIT_OFF, FB01=BB_BIT_OFF)
 
@@ -612,8 +652,7 @@ def main():
     ap.add_argument('--mt32-ctl', help='sim/mt32top/ctl.mem, the control ROM')
     ap.add_argument('--cm32l-sdram', help='sim/cm32ltop/sdram_init.mem, the sim PSRAM image')
     ap.add_argument('--cm32l-ctl', help='sim/cm32ltop/ctl.mem')
-    ap.add_argument('--sc55mk1-sdram', help='sim/sc55mk1top/sdram_init_pack.mem, the sim PSRAM image (wave ROMs + rom2)')
-    ap.add_argument('--sc55mk1-rom1', help='sc55mk1_rom1.bin, the 32 KB H8 CPU ROM')
+    ap.add_argument('--mu50-roms', help='dir with xr174c0.ic7, xq057c0.ic18, xq058c0.ic19 (MAME mu50 v1.05)')
     ap.add_argument('--sc55mk2-roms', help='dir with sc55mk2_waverom{1,2}.bin, sc55mk2_rom2.bin, '
                                            'sc55mk2_rom1.bin and sc55mk2_rom_sm.bin')
     ap.add_argument('--gs2k-pack', help='GS2K pack dir: samples.bin + ctl.bin (make gs2k-pack)')
@@ -623,15 +662,8 @@ def main():
                     help='mt32 telemetry format id (default 0x33; 0x35 for a build with -tclargs instr)')
     ap.add_argument('--cm32l-fmt', type=fmt, default=FMT_CM32L,
                     help='cm32l telemetry format id (default 0x34; 0x36 for a build with -tclargs instr)')
-    ap.add_argument('--sc55mk1-fmt', type=fmt, default=FMT_SC55MK1,
-                    help='sc55mk1 telemetry format id (default 0x51; 0x53 for a build with -tclargs instr)')
     ap.add_argument('--sc55mk2-fmt', type=fmt, default=FMT_MK2,
                     help='sc55mk2 telemetry format id (default 0x52; 0x54 for a build with -tclargs instr)')
-    ap.add_argument('--sc55mk1-sel', type=fmt, default=SEL_LIVE,
-                    help='the select halfword the firmware writes to the sc55mk1 '
-                         'select register after the push ([2:0] piece, [3] demo, '
-                         '[4] live). Default 0x0010, live MIDI. The image holds no '
-                         'test pieces, so other values select pieces that are not there')
     ap.add_argument('--opl3-dmx', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'opl3-dmxopl.bin'),
                     help='the OPL3 DMXOPL bank block (default build/opl3-dmxopl.bin, tools/opl3_mkdmx.py)')
     ap.add_argument('-o', '--out', required=True, help='the 32 MB .img')
@@ -664,8 +696,8 @@ def main():
 
     if a.data_sector:
         return build_romfree(a, img, place)
-    for need in ('mt32_sdram', 'mt32_ctl', 'cm32l_sdram', 'cm32l_ctl', 'sc55mk1_sdram',
-                 'sc55mk1_rom1', 'sc55mk2_roms', 'gs2k_pack'):
+    for need in ('mt32_sdram', 'mt32_ctl', 'cm32l_sdram', 'cm32l_ctl', 'mu50_roms',
+                 'sc55mk2_roms', 'gs2k_pack'):
         if getattr(a, need) is None:
             sys.exit(f"--{need.replace('_', '-')} is required (or --data-sector for a build without ROMs)")
 
@@ -673,7 +705,7 @@ def main():
     place_opl3_dmx(a, place)
 
     bits = {b: read_bit(getattr(a, b + '_bit')) for b in BITSTREAMS}
-    place(SC55MK1_BIT_OFF, bits['sc55mk1'], 'sc55mk1 bitstream', BIT_SLOT)
+    place(SC55MK1_BIT_OFF, bits['mu50'], 'mu50 bitstream', BIT_SLOT)
     place(MT32_BIT_OFF, bits['mt32'], 'mt32 bitstream', BIT_SLOT)
     place(CM32L_BIT_OFF, bits['cm32l'], 'cm32l bitstream', BIT_SLOT)
 
@@ -699,16 +731,11 @@ def main():
 
     from rl_roms import verify as verify_rom
 
-    # sc55mk1: wave ROMs + rom2 into PSRAM, rom1 into its BRAM window
-    sc55mk1_segs = rom_only(mem_segments(read_word_mem(a.sc55mk1_sdram)), 'sc55mk1 psram')
-    sc55mk1_imgs, _ = place_segs(SC55MK1_DATA_OFF, SC55MK1_ROM1_OFF - SC55MK1_DATA_OFF,
-                                 sc55mk1_segs, 'sc55mk1 psram')
-    sc55mk1_rom1 = bytes(verify_rom(a.sc55mk1_rom1))
-    if len(sc55mk1_rom1) != 32768:
-        sys.exit(f"sc55mk1 rom1: {len(sc55mk1_rom1)} bytes, expected 32768")
-    place(SC55MK1_ROM1_OFF, sc55mk1_rom1, 'sc55mk1 rom1',
-          SC55MK1_DATA_OFF + SC55MK1_DATA_SLOT - SC55MK1_ROM1_OFF)
-    sc55mk1_imgs += [(SC55MK1_ROM1_OFF, len(sc55mk1_rom1), ROM1_WINDOW_HW)]
+    # mu50: the waves (from the upper 16 MB) and the program ROM into PSRAM
+    mu_w, mu_p = mu50_images(a.mu50_roms)
+    place(MU50_UPPER_OFF, mu_w, 'mu50 waves (upper)', MU50_UPPER_SLOT)
+    place(MU50_PROG_OFF, mu_p, 'mu50 program', 0x80000)
+    mu50_imgs = [(MU50_UPPER_OFF, len(mu_w), 0), (MU50_PROG_OFF, len(mu_p), MU50_PROG_HW)]
 
     # mt32: the 512 KB PCM into PSRAM, the control ROM into its BRAM window
     mt32_segs = rom_only(mem_segments(read_word_mem(a.mt32_sdram), max_segs=2), 'mt32 psram')
@@ -798,7 +825,7 @@ def main():
     man = struct.pack('<III', MAGIC, MANIFEST_VER, len(PERSONAS))
     man += persona('mt32', mt32_imgs, SEL_REG_HW, SEL_LIVE, a.mt32_fmt)
     man += persona('cm32l', cm32l_imgs, SEL_REG_HW, SEL_LIVE, a.cm32l_fmt)
-    man += persona('sc55mk1', sc55mk1_imgs, SEL_REG_HW, a.sc55mk1_sel, a.sc55mk1_fmt)
+    man += persona('mu50', mu50_imgs, SEL_REG_HW, SEL_LIVE, FMT_MU50)
     man += persona('sc55mk2', mk2_imgs, SEL_REG_HW, SEL_LIVE, a.sc55mk2_fmt)
     man += persona('gs2k', gs2k_imgs, SEL_HW_GS2K, 0, FMT_GS2K)
     man += persona('BB_BTS', [], SEL_REG_HW, SEL_BB_BTS, FMT_BB)
@@ -812,7 +839,7 @@ def main():
     # manifest sector, so one sector write updates both.
     gs2k_pushed = [im for im in gs2k_imgs if im[2] != FW_TABLE_HW]
     # FB01's entry is empty here, so all its hashes come out as "none"
-    all_imgs = [mt32_imgs, cm32l_imgs, sc55mk1_imgs, mk2_imgs, gs2k_pushed, [], [], []]
+    all_imgs = [mt32_imgs, cm32l_imgs, mu50_imgs, mk2_imgs, gs2k_pushed, [], [], []]
     tbl = struct.pack('<II', PUSH_TBL_MAGIC, len(all_imgs))
     for imgs in all_imgs:
         tbl += struct.pack('<Q', push_hash([(hw, bytes(img[o:o+ln])) for o, ln, hw in imgs]))
@@ -830,10 +857,10 @@ def main():
         rtbl += struct.pack('<IIQQ', b, e, hc, hw_)
     img[RES_TBL_OFF:RES_TBL_OFF + len(rtbl)] = rtbl
     write_solo(img, solo_hashes(res_in, res, img))
-    write_fwtab(img, [mt32_imgs, cm32l_imgs, sc55mk1_imgs, mk2_imgs, gs2k_imgs, [], [], []])
+    write_fwtab(img, [mt32_imgs, cm32l_imgs, mu50_imgs, mk2_imgs, gs2k_imgs, [], [], []])
     print(f"  {'resident map':14s} @0x{RES_TBL_OFF:06X}  {len(rtbl):>9,} bytes: " +
           ', '.join(f"{n} @{b:#x}" for n, (b, e, _, _) in zip(PERSONAS, res)) +
-          f"  (top {max(b + e for b, e, _, _ in res):#x} of {PSRAM_HW:#x} halfwords)")
+          f"  (top {max(b + (e & 0x7FFFFFFF) for b, e, _, _ in res):#x} of {PSRAM_HW:#x} halfwords)")
     print(f"  {f'manifest v{MANIFEST_VER}':14s} @0x{MANIFEST_OFF:06X}  {len(man):>9,} bytes "
           f"({len(PERSONAS)} personas, bitstreams stored)")
 

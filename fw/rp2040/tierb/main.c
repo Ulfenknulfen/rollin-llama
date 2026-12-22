@@ -252,26 +252,33 @@ static void opl3_start(void)
 // every message the persona gets: the display copy and the music's state
 static void midi_tap(const uint8_t *b, uint16_t n) { midi_state_tap(b, n); display_midi(b, n); fb01_bat_tap(b, n); }
 
-// the FB-01's battery (fb01_bat.h): its RAM behind its ROM at the start,
-// SysEx 13 from the host, run from the main loop
+// the batteries (fb01_bat.h): the FB-01's RAM behind its ROM, the MU50's
+// RAM behind its ROMs at the start (an empty one sets itself up), SysEx 13 from the host, run from the
+// main loop
+static const bat_desc_t *bat_of(int kind)
+{
+    return kind == PSEL_KIND_FB01 ? &FB01_BAT : kind == PSEL_KIND_MU50 ? &MU50_BAT : 0;
+}
 static int bat_image(const rl_persona_t *p, rl_image_t *im)
 {
     for (int i = 0; i < rl_manifest_count(); i++)
-        if (rl_manifest_persona(i) == p) return psel_kind(i) == PSEL_KIND_FB01 && fb01_bat_image(im);
+        if (rl_manifest_persona(i) == p) return fb01_bat_image(bat_of(psel_kind(i)), im);
     return 0;
 }
 static volatile int bat_op = -1;
 static void bat_cmd(int op) { bat_op = op; }
+// SysEx 13 acts on the running persona's battery (the FB-01's when none runs)
 static void bat_run(void)
 {
     int op = bat_op;
     if (op < 0) return;
     bat_op = -1;
-    int fb = running >= 0 && psel_kind(running) == PSEL_KIND_FB01;
-    int r = op == 1 ? (!fb ? 3 : fb01_bat_save(1) ? 2 : 0) : op == 2 ? (fb01_bat_clear() ? 2 : 0) : 0;
-    uint8_t m[] = { 0xF0, 0x7D, 'R', 'L', 0x13, (uint8_t)op, (uint8_t)r, (uint8_t)fb01_bat_stored(), 0xF7 };
+    const bat_desc_t *d = running >= 0 ? bat_of(psel_kind(running)) : 0;
+    int r = op == 1 ? (!d ? 3 : fb01_bat_save(1) ? 2 : 0) : op == 2 ? (fb01_bat_clear(d ? d : &FB01_BAT) ? 2 : 0) : 0;
+    uint8_t m[] = { 0xF0, 0x7D, 'R', 'L', 0x13, (uint8_t)op, (uint8_t)r, (uint8_t)fb01_bat_stored(d ? d : &FB01_BAT), 0xF7 };
     hal_midi_reply(m, sizeof m);
 }
+
 // the link: audio to USB inside the feed, telemetry to the status failsafe
 static void link_drain(void)
 {
@@ -304,8 +311,8 @@ static void opl3_switch(int b)
 static void boot_current(void)
 {
     int idx = psel_current();
-    if (running >= 0 && psel_kind(running) == PSEL_KIND_FB01)
-        fb01_bat_save(0);                  // away from the FB-01: its RAM to the battery, if SysEx changed it
+    if (running >= 0 && bat_of(psel_kind(running)))
+        fb01_bat_save(0);                  // away from the FB-01 / MU50: its RAM to the battery, if SysEx changed it
     fb01_bat_running(0);
     midi_merge_set_pace_us(MIDI_PACE_US);
     midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
@@ -367,7 +374,7 @@ static void boot_current(void)
             synthdef_apply(MIDI_SRC_USB);
             midi_state_replay(replay_out);   // the music's instruments and effects, behind them
         }
-        fb01_bat_running(psel_kind(idx) == PSEL_KIND_FB01);   // after the board's own SysEx: that changes nothing to keep
+        fb01_bat_running(bat_of(psel_kind(idx)));   // after the board's own SysEx: that changes nothing to keep
         psel_report(idx, synth_ok ? PSEL_STATE_RUNNING : PSEL_STATE_FAILED);
     } else {
         status_error();

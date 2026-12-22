@@ -89,6 +89,30 @@ static int image_blank(const rl_image_t *im)
     return 1;
 }
 
+// A volatile persona (RLRM fmt 3) anywhere in the manifest: no cold fill at
+// all, every persona fills solo (its hash_cold is not made for it).
+static int any_volatile(void)
+{
+    for (int q = 0; q < rl_manifest_count(); q++)
+        if (rl_manifest_persona(q)->ps_volatile) return 1;
+    return 0;
+}
+
+// p's PSRAM range overlaps q's, and they do not simply share a base (the
+// MT-32 / CM-32L PCM half, which both hold the same way)
+static int overlaps(const rl_persona_t *p, const rl_persona_t *q)
+{
+    if (p == q || !p->ps_ext_hw || !q->ps_ext_hw || p->ps_base_hw == q->ps_base_hw) return 0;
+    return p->ps_base_hw < q->ps_base_hw + q->ps_ext_hw && q->ps_base_hw < p->ps_base_hw + p->ps_ext_hw;
+}
+// a fill of p's data happened (or failed half-way): the personas whose data
+// it overlaps are no longer in place
+static void drop_overlapped(const rl_persona_t *p)
+{
+    for (int q = 0; q < rl_manifest_count(); q++)
+        if (overlaps(p, rl_manifest_persona(q))) res_mask &= ~(1u << q);
+}
+
 // Once per power-up: does every persona's PSRAM data read non-blank? If not,
 // the full cold fill's hash cannot match, and trying it would only cost the
 // whole fill before the solo fallback.
@@ -139,7 +163,7 @@ static int wait_boot_telemetry(uint8_t fmt, uint32_t timeout_ms)
 // +signon_probe; cm32l queues, mk2 is ready at 44.8 ms). Each format reports
 // readiness in its telemetry:
 //   0x33/0x34 mt32/cm32l, 0x35/0x36 instrumented: signon_sticky, [4] bit 1
-//   0x51/0x52 sc55mk1/mk2, 0x53/0x54 instrumented: RX-enable latch, [37] bit 1
+//   0x51/0x52 sc55mk1/mk2, 0x53/0x54 instrumented, 0x57 mu50: RX-enable latch, [37] bit 1
 //   0x60/0x61 gs2k: [37] bit 1, equal to boot_done (no synth firmware)
 //   0x70 BB_BTS: [37] bit 1, both BeepBlaster MCUs up and settled; FB01: its
 //        firmware has switched the MIDI receiver on, but see FB01_SPLASH_MS
@@ -160,6 +184,7 @@ static int wait_fw_ready(uint8_t fmt, uint32_t timeout_ms)
             case 0x35: case 0x36: ready = (pl[4]  & 2) != 0; break;
             case 0x51: case 0x52:
             case 0x53: case 0x54:
+            case 0x57:                         // the MU50: SCI1's receiver is on
             case 0x60: case 0x61:
             case 0x70:            ready = (pl[37] & 2) != 0; break;
             default:              ready = 1;                 break;
@@ -388,7 +413,7 @@ persona_status_t persona_boot(const rl_persona_t *p)
         // them too).
         if (res_mask & (1u << idx))
             mode = FILL_WARM;
-        else if (p->solo_valid && (solo_only || !all_data_present()))
+        else if (p->solo_valid && (solo_only || any_volatile() || !all_data_present()))
             mode = FILL_SOLO;
         else
             mode = FILL_FULL;
@@ -450,6 +475,7 @@ persona_status_t persona_boot(const rl_persona_t *p)
                 // had bytes overwritten by the failed push
                 for (int q = 0; q < rl_manifest_count(); q++)
                     if (rl_manifest_persona(q)->ps_base_hw == p->ps_base_hw) res_mask &= ~(1u << q);
+                drop_overlapped(p);
                 g_resident_diag[4]++;
             }
             { midi_merge_set_discard(0); return PERSONA_ERR_PUSH_HASH; }
@@ -457,7 +483,15 @@ persona_status_t persona_boot(const rl_persona_t *p)
     }
     if (mode == FILL_WARM)      g_resident_diag[1]++;
     else if (mode == FILL_FULL) { res_mask = (1u << rl_manifest_count()) - 1u; g_resident_diag[0]++; }
-    else if (mode == FILL_SOLO) { res_mask |= 1u << idx; g_resident_diag[3]++; }
+    else if (mode == FILL_SOLO) { drop_overlapped(p); res_mask |= 1u << idx; g_resident_diag[3]++; }
+
+    // the board's own image of a resident-map persona (the MU50's RAM
+    // battery): after the content check, so the tables' hashes stay those of
+    // the ROM data alone
+    if (p->ps_base_valid && !own_hash(p) && extra_image) {
+        rl_image_t ex;
+        if (extra_image(p, &ex)) push_image(&ex);
+    }
 
     g_boot_diag[3] = hal_millis();
     bulk_write_halfword(p->sel_hw, (uint16_t)(p->sel_val | sel_bits));

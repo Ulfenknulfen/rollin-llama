@@ -30,6 +30,10 @@ REFERENCE = {
     "sc55-mk2/sc55mk2_waverom2.bin":  (1048576, "4d91cdeaed048d653dbf846a221003c3a3f08279"),
     # v2.09; v2.06 (4916469e1d40692c0a1de09fed0b95e2ceccc01e) works as well
     "fb01/fb01_rom.bin":              (32768,   "049c482d6c91b7e2846757dd0f5138e0d8b687f0"),
+    # mu50: Yamaha MU50 v1.05 (MAME's mu50 set: program ROM xr174c0, wave ROMs xq057c0 + xq058c0)
+    "mu50/xr174c0.ic7":               (524288,  "9ca892920598f9fdf08544dac4c0e54e7d46ee3c"),
+    "mu50/xq057c0.ic18":              (2097152, "32f653c7644d060f5a6d63a435ae3a7412386d92"),
+    "mu50/xq058c0.ic19":              (2097152, "adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de"),
     # gs2k: the Yamaha MU2000 v2.01 program ROM halves + the four wave ROMs (the flasher's converter input;
     # docs/gs2kpack.js GS2K_ROMS)
     "mu2000/mu2000-v2.01-h.bin":      (2097152, "00d008b6a2536a71681ce2f4fd1a5853406f82f2"),

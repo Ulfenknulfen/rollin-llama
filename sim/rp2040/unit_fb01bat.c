@@ -7,7 +7,7 @@
 static int failures;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL "); printf(__VA_ARGS__); printf("\n"); failures++; } } while (0)
 
-static uint8_t flash[0x10000];           // 0xF40000.. as 0..
+static uint8_t flash[0x20000];           // 0xF40000.. as 0..
 #define F(o) (flash + ((o) - RL_FLASH_FB01_BAT_OFF))
 static int erases;
 static uint32_t now;
@@ -28,19 +28,26 @@ uint32_t rl_crc32(uint32_t c, const uint8_t *p, uint32_t n)
     while (n--) { c ^= *p++; for (int k = 0; k < 8; k++) c = c & 1 ? (c >> 1) ^ 0xEDB88320u : c >> 1; }
     return ~c;
 }
-// the card: its RAM, and what a dump request sends
-static uint8_t ram[16384];
-static int dump_req, drop_page = -1;
-void bulk_write_halfword(uint32_t hw, uint16_t v) { (void)v; if (hw == FB01_BAT_DUMP_HW) dump_req = 1; }
+// the card: its RAM (the FB-01's 16 KB, or the MU50's 64 KB in four
+// quarters), and what a dump request sends
+static uint8_t ram[16384], mram[65536];
+static int dump_req, dump_half, drop_page = -1;
+void bulk_write_halfword(uint32_t hw, uint16_t v)
+{
+    (void)v;
+    if (hw == FB01_BAT_DUMP_HW) { dump_req = 1; dump_half = -1; }
+    if (hw >= MU50_BAT_DUMP_HW && hw < MU50_BAT_DUMP_HW + 4) { dump_req = 1; dump_half = hw & 3; }
+}
 void link_rx_service(void)
 {
     now++;
     if (!dump_req) return;
     dump_req = 0;
+    const uint8_t *src = dump_half < 0 ? ram : mram + dump_half * 16384;
     for (int pg = 0; pg < 256; pg++) {
         if (pg == drop_page) continue;
         uint8_t p[69] = { 0xAA, (uint8_t)pg, (uint8_t)pg };
-        memcpy(p + 3, ram + pg * 64, 64);
+        memcpy(p + 3, src + pg * 64, 64);
         fb01_bat_packet(p, sizeof p);
     }
 }
@@ -54,22 +61,22 @@ int main(void)
     for (int i = 0; i < 16384; i++) ram[i] = (uint8_t)(i * 31 + 7);
     rl_image_t im;
     fb01_bat_init();
-    CHECK(!fb01_bat_image(&im) && !fb01_bat_stored(), "blank flash: no battery");
+    CHECK(!fb01_bat_image(&FB01_BAT, &im) && !fb01_bat_stored(&FB01_BAT), "blank flash: no battery");
     const uint8_t note[] = { 0x90, 60, 100 }, syx[] = { 0xF0, 0x43, 0x10, 0x15, 0x00, 0x03, 0xF7 };
     fb01_bat_tap(syx, sizeof syx);
     CHECK(fb01_bat_save(0) == 0 && erases == 0, "not running: SysEx counts for nothing, nothing saved");
-    fb01_bat_running(1);
+    fb01_bat_running(&FB01_BAT);
     fb01_bat_tap(note, sizeof note);
     CHECK(fb01_bat_save(0) == 0 && erases == 0, "notes only: nothing saved");
     fb01_bat_tap(syx, sizeof syx);
     CHECK(fb01_bat_save(0) == 0 && erases == 5, "SysEx: four sectors and the header (%d)", erases);
-    CHECK(fb01_bat_image(&im) && im.flash_off == RL_FLASH_FB01_BAT_OFF && im.bytes == 16384 && im.hw_addr == 0x704000 && !memcmp(F(RL_FLASH_FB01_BAT_OFF), ram, 16384),
+    CHECK(fb01_bat_image(&FB01_BAT, &im) && im.flash_off == RL_FLASH_FB01_BAT_OFF && im.bytes == 16384 && im.hw_addr == 0x704000 && !memcmp(F(RL_FLASH_FB01_BAT_OFF), ram, 16384),
           "the image: the card's RAM, pushed to 0x704000");
     erases = 0; fb01_bat_tap(syx, sizeof syx);
     CHECK(fb01_bat_save(0) == 0 && erases == 0, "the same RAM again: no flash write");
     ram[9000] ^= 0x55; fb01_bat_tap(syx, sizeof syx);
     CHECK(fb01_bat_save(0) == 0 && erases == 2, "one byte: its sector and the header (%d)", erases);
-    CHECK(fb01_bat_image(&im), "still there");
+    CHECK(fb01_bat_image(&FB01_BAT, &im), "still there");
     // a lost packet: twice tried, nothing written
     erases = 0; ram[100] ^= 1; drop_page = 7; fb01_bat_tap(syx, sizeof syx);
     CHECK(fb01_bat_save(0) < 0 && erases == 0, "a packet missing: nothing written");
@@ -80,8 +87,8 @@ int main(void)
     now = 15100; fb01_bat_poll(now); CHECK(erases == 2, "10 s quiet: saved (%d)", erases);
     erases = 0; now = 40000; fb01_bat_poll(now); CHECK(erases == 0, "saved: nothing more");
     // a damaged image is no battery
-    F(RL_FLASH_FB01_BAT_OFF)[5] ^= 1; CHECK(!fb01_bat_image(&im), "a damaged image: no battery");
-    F(RL_FLASH_FB01_BAT_OFF)[5] ^= 1; CHECK(fb01_bat_image(&im), "repaired: there again");
+    F(RL_FLASH_FB01_BAT_OFF)[5] ^= 1; CHECK(!fb01_bat_image(&FB01_BAT, &im), "a damaged image: no battery");
+    F(RL_FLASH_FB01_BAT_OFF)[5] ^= 1; CHECK(fb01_bat_image(&FB01_BAT, &im), "repaired: there again");
     // forced save without SysEx (the host's "save now")
     erases = 0; ram[200] ^= 1; CHECK(fb01_bat_save(1) == 0 && erases == 2, "save now: written without SysEx");
     // the service: the main loop's link drain (telemetry for the status failsafe) runs while it waits and after every sector
@@ -94,8 +101,21 @@ int main(void)
     CHECK(now - t0 < 500, "a whole save well under the failsafe's 500 ms per gap (%u ms total)", now - t0);
     fb01_bat_set_service(0);
     // out with the battery
-    CHECK(fb01_bat_clear() == 0 && !fb01_bat_image(&im) && !fb01_bat_stored(), "taken out");
-    erases = 0; CHECK(fb01_bat_clear() == 0 && erases == 0, "out twice: no write");
+    CHECK(fb01_bat_clear(&FB01_BAT) == 0 && !fb01_bat_image(&FB01_BAT, &im) && !fb01_bat_stored(&FB01_BAT), "taken out");
+    erases = 0; CHECK(fb01_bat_clear(&FB01_BAT) == 0 && erases == 0, "out twice: no write");
+    // the MU50: 64 KB, read out in four quarters, kept at its own place
+    for (int i = 0; i < 65536; i++) mram[i] = (uint8_t)(i * 13 + (i >> 9));
+    CHECK(!fb01_bat_stored(&MU50_BAT), "MU50: no battery yet");
+    fb01_bat_running(&MU50_BAT);
+    erases = 0; CHECK(fb01_bat_save(1) == 0 && erases == 17, "MU50: sixteen sectors and the header (%d)", erases);
+    CHECK(fb01_bat_image(&MU50_BAT, &im) && im.flash_off == RL_FLASH_MU50_BAT_OFF && im.bytes == 65536 && im.hw_addr == 0x710000
+          && !memcmp(F(RL_FLASH_MU50_BAT_OFF), mram, 65536), "MU50: all four quarters, pushed to 0x710000");
+    mram[50000] ^= 1; erases = 0;
+    CHECK(fb01_bat_save(1) == 0 && erases == 2 && !memcmp(F(RL_FLASH_MU50_BAT_OFF), mram, 65536), "MU50: a byte in the fourth quarter: its sector and the header (%d)", erases);
+    drop_page = 9; erases = 0; mram[60000] ^= 1;
+    CHECK(fb01_bat_save(1) < 0 && erases == 0, "MU50: a packet missing: nothing written");
+    drop_page = -1;
+    CHECK(fb01_bat_clear(&MU50_BAT) == 0 && !fb01_bat_stored(&MU50_BAT) && !fb01_bat_stored(&FB01_BAT), "MU50 out, the FB-01's stays out");
     printf(failures ? "UNIT FB01BAT: %d FAILED\n" : "UNIT FB01BAT: all pass\n", failures);
     return failures != 0;
 }

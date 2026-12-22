@@ -70,7 +70,8 @@ module h83003_io (
     input  wire        bnd_rx,
     input  wire        bnd_u,
     input  wire        bnd_s,
-    output reg  [1:0]  sci_tx                           // the transmit lines
+    output reg  [1:0]  sci_tx,                          // the transmit lines
+    output wire [1:0]  sci_re                           // the receivers are on (SCR.RE)
 );
     // ---------------------------------------------------------------- interrupt controller
     reg [63:0] pending;
@@ -174,15 +175,16 @@ module h83003_io (
     function automatic [7:0] svec(input reg u, input integer k); svec = (u ? 8'd56 : 8'd52) + 8'(k); endfunction
     // clock_start from scratch: event = (t / step + 1) * step (+ step when started inside a tick), sequentially
     reg        cs_u, cs_add; reg [63:0] cs_t, cs_x, cs_r; reg [6:0] cs_i; reg [4:0] cs_ret;
-    reg [63:0] e_lim; reg e_now;
+    reg [63:0] e_lim; reg e_now; reg [2:0] em_i;
     reg        su;
+    assign sci_re = {s_scr[1][4], s_scr[0][4]};
 
     // ---------------------------------------------------------------- sequencer
     // operations: U = update_counter(ch, time), R = recalc_event(ch, time),
     // E = run the events up to `now`
     localparam [4:0] S_IDLE = 0, S_ACC = 1, S_U0 = 2, S_U1 = 3, S_UMOD = 4, S_U2 = 5, S_R = 6, S_E0 = 7, S_E1 = 8,
                      S_DONE = 9, S_TSTR = 10, S_T1 = 11, S_POST = 12, S_T2 = 13, S_EA = 14,
-                     S_ES = 15, S_CS = 16, S_CSD = 17, S_B0 = 18, S_B1 = 19, S_B2 = 20;
+                     S_ES = 15, S_CS = 16, S_CSD = 17, S_B0 = 18, S_B1 = 19, S_B2 = 20, S_EM = 21;
     reg [4:0]  st, ret_u, ret_r, ret_e;
     reg [2:0]  ch, ev_dev;
     reg [63:0] u_time, r_time;
@@ -538,14 +540,26 @@ module h83003_io (
             end
             // ---------------------------------------------------- internal_update: events <= now
             S_E0: begin : e0
-                reg [63:0] m; integer d;
-                m = adc_ev;
-                for (d = 0; d < 2; d = d + 1) if (s_ev[d] != 64'd0 && (m == 64'd0 || s_ev[d] < m)) m = s_ev[d];
-                for (d = 0; d < 5; d = d + 1) if (t_ev[d] != 64'd0 && (m == 64'd0 || t_ev[d] < m)) m = t_ev[d];
-                if (m == 64'd0 || m > e_lim) begin
+                // anything due up to e_lim? (eight compares side by side; the earliest is looked for only then)
+                reg due; integer d;
+                due = (adc_ev != 64'd0 && adc_ev <= e_lim);
+                for (d = 0; d < 2; d = d + 1) if (s_ev[d] != 64'd0 && s_ev[d] <= e_lim) due = 1'b1;
+                for (d = 0; d < 5; d = d + 1) if (t_ev[d] != 64'd0 && t_ev[d] <= e_lim) due = 1'b1;
+                if (!due) begin
                     if (e_from_acc) begin e_from_acc <= 1'b0; st <= ret_e; end
                     else begin sync_ack <= 1'b1; st <= S_IDLE; end
-                end else begin e_min <= m; ev_dev <= 3'd0; st <= S_EA; end
+                end else begin e_min <= 64'hffffffffffffffff; em_i <= 3'd0; st <= S_EM; end
+            end
+            S_EM: begin : em
+                // the earliest event, one unit a clock: adc, sci0, sci1, timer0..4
+                reg [63:0] v;
+                case (em_i)
+                3'd0: v = adc_ev; 3'd1: v = s_ev[0]; 3'd2: v = s_ev[1];
+                default: v = t_ev[em_i - 3'd3];
+                endcase
+                if (v != 64'd0 && v < e_min) e_min <= v;
+                if (em_i == 3'd7) begin ev_dev <= 3'd0; st <= S_EA; end
+                em_i <= em_i + 3'd1;
             end
             S_EA: begin
                 // the A/D first (device order): timeout() at the event time, or at `now` when a register write

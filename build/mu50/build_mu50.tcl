@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# build_mu50.tcl: Rollin' Llama CARD bitstream, Yamaha MU50 persona
+# (rl_top_mu50). The build/jv880 recipe with the MU50 sources: hdl/mu50 (the
+# H8/3003 generated from MAME's h8.lst, its peripherals, the SWP00 with the
+# MEG microcode meg_ucode.hex) and the card shell.
+# XC7S50-2CSGA324, production pinout (board/rl_sc55_common.xdc).
+# Run from an empty build dir; REPO = the rollin-llama checkout. The program
+# ROM, the waves and the battery RAM are pushed by the firmware at boot.
+set REPO [file normalize [file dirname [info script]]/../..]
+source $REPO/build/common/source_stamp.tcl
+set SRC_ENV {}
+set SRC_STAMP [source_stamp $REPO $SRC_ENV]
+set PART xc7s50csga324-2
+
+# a missing $readmemh file (the MEG microcode) is an error, not a warning
+set_msg_config -id {Synth 8-4445} -new_severity ERROR
+# Vivado resolves $readmemh relative to the run directory: stage the microcode here
+file copy -force $REPO/hdl/mu50/meg_ucode.hex meg_ucode.hex
+
+# the MU50
+read_verilog -sv $REPO/hdl/mu50/h8h_core.sv
+read_verilog -sv $REPO/hdl/mu50/h83003_io.sv
+read_verilog -sv $REPO/hdl/mu50/mu50_board.sv
+read_verilog -sv $REPO/hdl/mu50/swp00_awm.sv
+read_verilog -sv $REPO/hdl/mu50/swp00_wcache.sv
+read_verilog -sv $REPO/hdl/mu50/swp00_meg.sv
+read_verilog -sv $REPO/hdl/mu50/swp00.sv
+read_verilog -sv $REPO/hdl/mu50/mu50_core.sv
+read_verilog -sv $REPO/hdl/fb01/fb_ram_dump.sv
+read_verilog -sv $REPO/hdl/mu50/mu50_card.sv
+
+# card infrastructure
+read_verilog -sv $REPO/hdl/card/rl_psram_ctrl.sv
+read_verilog -sv $REPO/hdl/card/rl_psram_bridge.sv
+read_verilog -sv $REPO/hdl/card/rl_afifo.sv
+read_verilog -sv $REPO/hdl/card/rl_bulk_rx.sv
+read_verilog -sv $REPO/hdl/card/rl_uart.sv
+read_verilog -sv $REPO/hdl/card/rl_audio_stream.sv
+read_verilog -sv $REPO/hdl/card/rl_disp_stream.sv
+read_verilog -sv $REPO/hdl/card/rl_aux_mux.sv
+read_verilog -sv $REPO/hdl/card/rl_i2s_tx.sv
+read_verilog -sv $REPO/hdl/card/rl_dac_gain.sv
+read_verilog -sv $REPO/hdl/card/rl_vol_rom.sv
+read_verilog -sv $REPO/hdl/card/rl_analog_stage.sv
+read_verilog -sv $REPO/hdl/card/rl_analog_coef.sv
+read_verilog -sv $REPO/hdl/card/rl_clkgen.sv
+read_verilog -sv $REPO/hdl/mu50/rl_top_mu50.sv
+
+read_xdc $REPO/board/rl_sc55_common.xdc
+
+synth_design -top rl_top_mu50 -part $PART \
+    -include_dirs [list $REPO/hdl/mu50] \
+    -verilog_define SYNTHESIS \
+    -directive AreaOptimized_high -resource_sharing on -control_set_opt_threshold 16
+# post-synthesis block RAM count (see build_jv880.tcl for why post-synthesis)
+set nb [llength [get_cells -hier -filter {REF_NAME =~ RAMB36E1}]]
+set nb18 [llength [get_cells -hier -filter {REF_NAME =~ RAMB18E1}]]
+puts "MU50_BRAM36 $nb  MU50_BRAM18 $nb18"
+# floor: the 64 KB RAM alone is 16 RAMB36
+set nb_floor 16
+if {$nb < $nb_floor} { error "only $nb RAMB36E1 (expected >= $nb_floor post-synth) - a memory was optimised away" }
+source $REPO/build/common/rom_check.tcl
+assert_rom_bram u_meg/ucode 1          ;# the MEG microcode: contents from meg_ucode.hex
+assert_bram_present u_core/u_core/ram 8 ;# the 64 KB RAM: boot-pushed, the battery
+assert_bram_present rc_dat 2            ;# the program ROM cache
+
+opt_design -directive ExploreArea
+place_design -directive AltSpreadLogic_high
+phys_opt_design
+route_design -directive AlternateCLBRouting
+phys_opt_design
+report_utilization -file mu50_util.rpt
+report_timing_summary -file mu50_timing.rpt
+report_drc -file mu50_drc.rpt
+puts "MU50_WNS [get_property SLACK [get_timing_paths -setup -max_paths 1]]"
+set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+write_bitstream -force mu50_card.bit
+write_source_stamp $REPO $SRC_ENV $SRC_STAMP mu50_card.bit mu50_card.src
+write_checkpoint -force mu50_card.dcp
+puts "== MU50-CARD-BUILD-DONE =="

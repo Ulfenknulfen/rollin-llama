@@ -1,0 +1,110 @@
+// tb_card.cpp: hdl/mu50/mu50_card.sv (the module the bitstream uses) against
+// a C++ stand-in for the PSRAM bridge (CPU port with the flag protocol, wave
+// port, burst port, with latencies like the card's), as the card runs it:
+// program ROM and waves preloaded, the battery RAM pushed through its window,
+// boot_done, MIDI bytes on the link at their times, a 44.1 kHz DAC draining
+// the audio and holding the core (aud_hold), the LCD writes counted, then the
+// battery read-out of all four quarters compared with the core's RAM.
+//   tb_card <xr174c0.ic7> <waves 4 MB> <nvram> <seconds> <out.s16> [midi.txt]
+// midi.txt: lines "ms hex hex ..." (the times from the start of the run)
+#include "Vmu50_card.h"
+#include "Vmu50_card___024root.h"
+#include "verilated.h"
+#include <cstdio>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+#include <deque>
+#include <string>
+static std::vector<uint8_t> slurp(const char *p) { FILE *f = fopen(p, "rb"); if (!f) { perror(p); exit(1); } std::vector<uint8_t> d; uint8_t b[65536]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) d.insert(d.end(), b, b + n); fclose(f); return d; }
+static Vmu50_card *dut; static uint64_t cyc;
+static std::vector<uint16_t> mem(0x300000, 0);
+static const double CLK = 64512000.0;
+static int bfsm, blat, fsm, lat, gfsm, glat, gn; static uint32_t baddr, maddr, gaddr;
+static std::deque<int32_t> fifo; static long underruns, frames_out; static double dac_next;
+static std::vector<uint8_t> pk, dmp(65536); static int pk_ok, pk_bad, dq;
+static long disp_writes;
+static void service() {
+    // wave port: 12 clocks
+    switch (bfsm) {
+    case 0: dut->wvb_gnt = 0; dut->wvb_rvalid = 0; if (dut->wvb_req) { baddr = dut->wvb_addr & ~1u; dut->wvb_gnt = 1; blat = 12; bfsm = 1; } break;
+    case 1: dut->wvb_gnt = 0; if (--blat == 0) { dut->wvb_rword = (uint32_t)mem[baddr + 1] << 16 | mem[baddr]; dut->wvb_rvalid = 1; bfsm = 2; } break;
+    case 2: dut->wvb_rvalid = 0; bfsm = 0; break;
+    }
+    // CPU port: posted writes flag after 3, reads after 12
+    switch (fsm) {
+    case 0: dut->br_rflag = 0; dut->br_wflag = 0; if (dut->br_rreq) { maddr = dut->br_addr; lat = 12; fsm = 1; } else if (dut->br_wreq) { maddr = dut->br_addr; lat = 3; fsm = 3; } break;
+    case 1: if (--lat == 0) { dut->br_rdata = mem[maddr]; dut->br_rflag = 1; fsm = 2; } break;
+    case 2: if (!dut->br_rreq) { dut->br_rflag = 0; fsm = 0; } break;
+    case 3: if (--lat == 0) { mem[maddr] = dut->br_wdata; dut->br_wflag = 1; fsm = 4; } break;
+    case 4: if (!dut->br_wreq) { dut->br_wflag = 0; fsm = 0; } break;
+    }
+    // burst port: 4 words, first after 16, then every 2
+    switch (gfsm) {
+    case 0: dut->gsb_gnt = 0; dut->gsb_rvalid = 0; if (dut->gsb_req) { gaddr = dut->gsb_addr; dut->gsb_gnt = 1; glat = 16; gn = 0; gfsm = 1; } break;
+    case 1: dut->gsb_gnt = 0; dut->gsb_rvalid = 0; if (--glat == 0) { uint32_t a = gaddr + 2 * gn; dut->gsb_word = (uint32_t)mem[a + 1] << 16 | mem[a]; dut->gsb_rvalid = 1;
+            if (++gn == 4) gfsm = 0; else glat = 2; } break;
+    }
+    // the read-out consumer: a byte every 16 clocks
+    dut->dmp_ready = 0;
+    if (dut->dmp_valid && (cyc % 16) == 0) {
+        dut->dmp_ready = 1; pk.push_back(dut->dmp_byte);
+        if (pk.size() == 69) {
+            uint16_t c = 0xFFFF;
+            for (int i = 0; i < 67; i++) { c ^= pk[i] << 8; for (int k = 0; k < 8; k++) c = (c & 0x8000) ? (c << 1) ^ 0x1021 : c << 1; }
+            if (pk[0] == 0xAA && c == (pk[67] | pk[68] << 8)) { memcpy(&dmp[dq * 16384 + pk[2] * 64], &pk[3], 64); pk_ok++; } else pk_bad++;
+            pk.clear();
+        }
+    }
+}
+static void tick() {
+    service();
+    dut->clk = 0; dut->eval(); dut->clk = 1; dut->eval(); cyc++;
+    if (dut->aud_v) { fifo.push_back(dut->aud_l); fifo.push_back(dut->aud_r); }
+    if (dut->disp_v) disp_writes++;
+}
+static void push(uint32_t a, uint16_t d) { dut->bl_hi_req = 1; dut->bl_hi_addr = a; dut->bl_hi_wdata = d; do tick(); while (!dut->bl_hi_ack); dut->bl_hi_req = 0; tick(); }
+int main(int argc, char **argv) {
+    Verilated::commandArgs(argc, argv);
+    if (argc < 6) { fprintf(stderr, "tb_card <xr174c0.ic7> <waves> <nvram> <seconds> <out.s16> [midi.txt]\n"); return 2; }
+    auto prog = slurp(argv[1]), wave = slurp(argv[2]), nv = slurp(argv[3]);
+    double secs = atof(argv[4]); FILE *out = fopen(argv[5], "wb");
+    for (size_t i = 0; i + 1 < wave.size(); i += 2) mem[i / 2] = wave[i] | wave[i + 1] << 8;
+    for (size_t i = 0; i + 1 < prog.size(); i += 2) mem[0x200000 + i / 2] = prog[i] | prog[i + 1] << 8;
+    for (int i = 0x240000; i < 0x2D0000; i++) mem[i] = 0x5a5a;   // the delay memory must be zeroed by the card
+    struct ev { double t; std::vector<uint8_t> b; }; std::vector<ev> evs;
+    if (argc > 6) { FILE *f = fopen(argv[6], "r"); char line[4096];
+        while (f && fgets(line, sizeof line, f)) { char *p = line; double ms = strtod(p, &p); ev e{ms / 1000.0, {}}; for (;;) { char *q; long v = strtol(p, &q, 16); if (q == p) break; e.b.push_back((uint8_t)v); p = q; } evs.push_back(e); } }
+    dut = new Vmu50_card;
+    dut->rst = 1; dut->boot_done = 0; dut->bl_hi_req = 0; dut->ext_midi_wr = 0; dut->aud_hold = 0;
+    for (int i = 0; i < 8; i++) tick();
+    dut->rst = 0; for (int i = 0; i < 2000; i++) tick();
+    for (int w = 0; w < 0x8000; w++) push(0x710000 + w, nv[2 * w] | nv[2 * w + 1] << 8);
+    dut->boot_done = 1;
+    uint64_t start = cyc; size_t evi = 0; std::deque<uint8_t> midi; double midi_next = 0; bool started = false; uint64_t run_at = 0;
+    dac_next = cyc;
+    while ((cyc - start) < secs * CLK) {
+        double t = (cyc - start) / CLK;
+        while (evi < evs.size() && evs[evi].t <= t) { for (auto b : evs[evi].b) midi.push_back(b); evi++; }
+        dut->ext_midi_wr = 0;
+        if (!midi.empty() && cyc >= midi_next) { dut->ext_midi_wr = 1; dut->ext_midi_byte = midi.front(); midi.pop_front(); midi_next = cyc + 320 * CLK / 1e6; }
+        if (dut->running && !started) { started = true; run_at = cyc; fprintf(stderr, "core running after %.1f ms (delay memory zeroed)\n", (cyc - start) / CLK * 1e3); }
+        // the DAC: one frame every 1/44100 s, from the core's start
+        if (started && cyc >= dac_next) {
+            dac_next += CLK / 44100.0;
+            if (fifo.size() >= 2) { int16_t s[2] = { (int16_t)(fifo[0] >> 2), (int16_t)(fifo[1] >> 2) }; fwrite(s, 2, 2, out); fifo.pop_front(); fifo.pop_front(); frames_out++; }
+            else if (cyc - run_at > CLK * 0.05) underruns++;
+        }
+        dut->aud_hold = fifo.size() >= 2 * 1024;
+        tick();
+        if (((cyc - start) % (uint64_t)CLK) == 0) fprintf(stderr, "%.0f s: %ld frames out, %ld underruns, LCD writes %ld, ROM misses %u, MIDI drops %u, fw_ready %d\n", t, frames_out, underruns, disp_writes, dut->rom_miss_ctr, dut->midi_drop_ctr, dut->fw_ready);
+    }
+    // the battery read-out of all four quarters
+    for (int q = 0; q < 4; q++) { dq = q; push(0x718000 + q, 0); for (long i = 0; i < 400000 && pk_ok < 256 * (q + 1); i++) tick(); }
+    long nbad = 0; for (int i = 0; i < 65536; i++) { int w = i >> 1; uint8_t hi = dut->rootp->mu50_card__DOT__u_core__DOT__ram_h[w], lo = dut->rootp->mu50_card__DOT__u_core__DOT__ram_l[w]; if (dmp[i] != ((i & 1) ? hi : lo)) nbad++; }
+    printf("%ld frames out, %ld underruns, LCD writes %ld, ROM misses %u, wave cache %u/%u; read-out %d packets (%d bad), %ld bytes differ from the RAM\n",
+           frames_out, underruns, disp_writes, dut->rom_miss_ctr, dut->wc_hits, dut->wc_misses, pk_ok, pk_bad, nbad);
+    fclose(out);
+    return underruns || nbad || pk_bad;
+}

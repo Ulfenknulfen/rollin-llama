@@ -4,6 +4,40 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-22 — Yamaha MU50 in place of the SC-55 mk1
+
+- Commits: `MU50: ...` (reference, HDL, simulation), `MU50: card core, top,
+  firmware, tools, Web Llamero; the mk1's place`
+- Reference: `ref/mu50` (a patch to MAME f8e4e45 with logging and two
+  determinism switches: the HD44780 busy flag counted in CPU cycles, MIDI
+  bytes on SCI1's line at fixed times).
+- FPGA (new bitstream `mu50_card.bit`, build/mu50): `hdl/mu50`. The H8/3003
+  core is generated from MAME's h8.lst (`mkh8.py`); `h83003_io` (intc, ITU,
+  SCI, ports, A/D, refresh) keeps MAME's event rules; `mu50_board` (ports,
+  LCD's HD44780); the SWP00 (`swp00_awm` 32 AWM2 channels with a wave cache,
+  `swp00_meg` the effects as microcode from `mkmeg.py`). `mu50_core` joins
+  them with MAME's stream rule for the CPU-to-sample time. `mu50_card`: ROM
+  cache, PSRAM hub, MIDI onto SCI1's line, battery RAM window 0x710000,
+  read-out 0x718000+q, keys 0x719000. `rl_top_mu50`: VCO 903.168 MHz, sys
+  64.512, PSRAM 129.024, audio 11.2896 MHz = 256 x 44.1 kHz; telemetry fmt
+  0x57.
+- Simulation (`sim/mu50`): every unit bit-exact against MAME; the whole MU50
+  8 s with 2400 notes: every sample equal. The card core with a bridge
+  stand-in: real-time pacing, battery read-out.
+- Flash/manifest: record 2 is `mu50` (was `sc55mk1`): bitstream 0x3B0000,
+  program ROM 0x850000 (PSRAM hw 0x200000), waves 0x1B80000 (4 MB, PSRAM hw
+  0), battery 0xF48000 (64 + 4 KB). `tools/rl_mu50_sector.py` writes it into
+  `build/v8-data-sector.hex` from the MU50 ROMs alone. RLRM fmt 3 (volatile
+  persona: the MU50's PSRAM runs into others'; every persona fills solo).
+- Firmware: kind 9 `mu50` (LED green, LCD in the display section);
+  `fb01_bat` takes a descriptor (FB-01 16 KB, MU50 64 KB in four quarters,
+  stored in two 32 KB pieces); the RAM is pushed after the content check; an
+  empty one sets itself up.
+- Web Llamero: MU50 ROMs (MAME's mu50 set, v1.05), its two LCD lines; the
+  SC-55 mk1 is gone from the ROM list.
+- Why: the user drops the SC-55 mk1 (later the MT-32) for GM/XG synths; the
+  MU50 is the DB50XG's sibling with a display.
+
 ## 2026-12-21 — FB01: a battery
 
 - Commit: `FB01: a battery, its RAM kept in the board's flash`

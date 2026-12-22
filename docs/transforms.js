@@ -68,6 +68,12 @@ export function extractOriginals(personaId, images) {
       if (byHw(0x700000)) out['fb01_rom.bin'] = byHw(0x700000);
       break;
     }
+    case 'mu50': {                        // image 0: the two wave ROMs as they are; hw 0x200000: the program ROM
+      const w = byHw(0x000000);
+      if (w) { out['xq057c0.ic18'] = slice(w, 0, 0x200000); out['xq058c0.ic19'] = slice(w, 0x200000, 0x400000); }
+      if (byHw(0x200000)) out['xr174c0.ic7'] = byHw(0x200000);
+      break;
+    }
     case 'mt32': {
       const sdram = byHw(0x000000), ctl = byHw(0x700000);
       if (sdram) out['MT32_PCM.ROM'] = unshufflePcm(sdram);
@@ -125,6 +131,11 @@ export function filePlan(personaId, rec = null) {
   switch (personaId) {
     case 'FB01': return {
       'fb01_rom.bin': { parts: [{ hw: 0x700000, off: 0, len: 32768 }], xform: 'raw' },
+    };
+    case 'mu50': return {
+      'xr174c0.ic7':  { parts: [{ hw: 0x200000, off: 0, len: 0x80000 }], xform: 'raw' },
+      'xq057c0.ic18': { parts: [{ hw: 0x000000, off: 0x000000, len: 0x200000 }], xform: 'raw' },
+      'xq058c0.ic19': { parts: [{ hw: 0x000000, off: 0x200000, len: 0x200000 }], xform: 'raw' },
     };
     case 'mt32': return {
       'MT32_CONTROL.ROM': { parts: [{ hw: 0x700000, off: 0, len: 65536 }], xform: 'raw' },

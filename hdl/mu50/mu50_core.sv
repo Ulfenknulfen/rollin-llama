@@ -29,7 +29,7 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
     output reg  [18:1] rom_addr,
     input  wire        rom_ack,
     input  wire [15:0] rom_data,
-    // RAM from the host while rst is held (battery backup)
+    // RAM from the host: written while rst is held, read at any time (battery backup)
     input  wire        host_we,
     input  wire [15:1] host_addr,
     input  wire [15:0] host_wdata,
@@ -59,6 +59,9 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
     input  wire        bnd_u, bnd_s,
     output reg         bnd_take,
     output wire [1:0]  sci_tx,
+    output wire [1:0]  sci_re,
+    output wire        lcd_wv, lcd_rs,
+    output wire [7:0]  lcd_d,
     // panel
     input  wire [7:0]  key_o0, key_o1, key_o2,
     input  wire [7:0]  disp_addr,
@@ -91,9 +94,9 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
         .io_ack, .io_rdata, .io_mine, .now(vcyc), .sync_req, .sync_ack, .irq_vector(irq_vec), .cpu_irq_ack(irq_ack), .cpu_irq_vec(ack_vec),
         .cpu_filt_upd(filt_upd), .cpu_ccr(ccr), .syscr, .inj_v(1'b0), .inj_vec(8'd0), .inj_set(1'b0),
         .pw_v, .pw_port, .pw_data, .pr_v, .pr_port, .pr_data, .adc_in,
-        .bnd_req, .bnd_ack, .bnd_t, .bnd_rx(1'b1), .bnd_u, .bnd_s, .sci_tx);
+        .bnd_req, .bnd_ack, .bnd_t, .bnd_rx(1'b1), .bnd_u, .bnd_s, .sci_tx, .sci_re);
     mu50_board u_board (.clk, .rst, .now(vcyc), .pw_v, .pw_port, .pw_data, .pr_v, .pr_port, .pr_data, .adc_in,
-        .key_o0, .key_o1, .key_o2, .disp_addr, .disp_data, .disp_shift, .disp_on, .leds, .contrast);
+        .key_o0, .key_o1, .key_o2, .disp_addr, .disp_data, .disp_shift, .disp_on, .leds, .contrast, .lcd_wv, .lcd_rs, .lcd_d);
 
     // ---------------------------------------------------------------- sample ticks from the CPU's time
     localparam [63:0] P_AS = 64'd22675736961451, C_AS = 64'd100000000000;
@@ -122,6 +125,8 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
     reg [7:0] ram_h [0:32767], ram_l [0:32767];         // 64 KB at 0x200000, high (even) and low (odd) bytes
     reg [7:0] iram_h [0:255], iram_l [0:255];           // 0xfffd10-0xffff0f
 
+    always @(posedge clk) host_rdata <= {ram_h[host_addr], ram_l[host_addr]};
+
     // ---------------------------------------------------------------- bus
     wire [23:0] a = b_addr_c;
     wire is_io   = a >= 24'hffff1c;
@@ -139,7 +144,6 @@ module mu50_core #(parameter UCODE = "meg_ucode.hex") (
         if (rst) begin
             g <= G_IDLE; io_req <= 0; sync_req <= 0; bnd_req <= 0; rom_req <= 0; s_req <= 0;
             if (host_we) begin ram_h[host_addr] <= host_wdata[15:8]; ram_l[host_addr] <= host_wdata[7:0]; end
-            host_rdata <= {ram_h[host_addr], ram_l[host_addr]};
         end
         else case (g)
         G_IDLE: if (b_req_c && !b_ack && !bnd_take && !hold) begin

@@ -37,7 +37,11 @@ module mu50_board (
     output wire [6:0]  disp_shift,
     output wire        disp_on,
     output wire [4:0]  leds,
-    output wire [2:0]  contrast
+    output wire [2:0]  contrast,
+    // every LCD write (register select, data) for the host's display stream
+    output reg         lcd_wv,
+    output reg         lcd_rs,
+    output reg  [7:0]  lcd_d
 );
     assign adc_in = {10'd0, 10'h200, 10'd0, 10'd0, 10'd0, 10'h3ff, 10'd0, 10'h3ff};
 
@@ -102,6 +106,7 @@ module mu50_board (
 
     integer i;
     always @(posedge clk) begin
+        lcd_wv <= 1'b0;
         if (rst) begin
             // after machine_start (all 0xff) and the ports' reset writes
             cur_p6 <= 8'h7e; cur_p9 <= 8'h3f; cur_pa <= 8'hff; cur_pb <= 8'hff; cur_pc <= 8'hff;
@@ -120,6 +125,7 @@ module mu50_board (
                 reg [7:0] d; reg [7:0] ir;
                 d = pw_data ^ 8'h01;
                 if (cur_p6[0] && !d[0] && !cur_p6[1]) begin
+                    lcd_wv <= 1'b1; lcd_rs <= cur_p6[2]; lcd_d <= cur_pa;
                     if (cur_p6[2]) begin
                         // data_write
                         if (cg) cgram[ac[5:0] * 8 +: 8] <= cur_pa; else ddram[ac[6:0] * 8 +: 8] <= cur_pa;
