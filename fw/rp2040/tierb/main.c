@@ -311,8 +311,12 @@ static void opl3_switch(int b)
 static void boot_current(void)
 {
     int idx = psel_current();
-    if (running >= 0 && bat_of(psel_kind(running)))
-        fb01_bat_save(0);                  // away from the FB-01 / MU50: its RAM to the battery, if SysEx changed it
+    // away from the FB-01 / MU50: its RAM to the battery, if SysEx changed it.
+    // Not while the host takes USB audio: a flash write parks core 1 (USB) for
+    // ~50 ms a sector, and Windows' playback crackled after that gap until it
+    // was restarted. Then only SysEx 13 (Web Llamero's "Store now") saves.
+    if (running >= 0 && bat_of(psel_kind(running)) && !usb_audio_streaming)
+        fb01_bat_save(0);
     fb01_bat_running(0);
     midi_merge_set_pace_us(MIDI_PACE_US);
     midi_merge_set_sink(0);                // a gs2k / OPL3 switching away: its voices die with the bitstream
@@ -515,7 +519,7 @@ int main(void)
             display_tick(hal_millis());
             if (synthdef_take_led()) status_led_refresh();
             bat_run();
-            fb01_bat_poll(hal_millis());
+            if (!usb_audio_streaming) fb01_bat_poll(hal_millis());   // the idle save: not under USB audio (above, boot_current)
             status_led_tick(hal_millis());
             {   // DAC volume idle auto-save (volume.h: never on the change itself)
                 static uint32_t midi_seen, last_midi_ms;
