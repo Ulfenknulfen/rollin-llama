@@ -312,6 +312,21 @@ int main(int argc, char **argv)
         CHECK(settings_decode(out, &w) == 0 && w.synth[118] == 4 && w.volume == 90 && w.synth[119] == 0xFF && w.synth[144] == 0xFF, "FB01 block broken: the rest stays");
         erase_sector(); memcpy(SEC, out, sizeof out); dump("fb01_broken");
     }
+    // the MU50's block behind the FB01's, the same way; either can be there alone
+    {
+        rl_settings_t u, w; uint8_t out[RL_SETTINGS_REC_LEN];
+        memset(&u, 0, sizeof u); strcpy(u.last_persona, "MU50"); u.volume = 80; memset(u.synth, 0xFF, RL_SYNTH_BYTES);
+        u.synth[SYNTHDEF_MU_OFS] = 70; u.synth[RL_SYNTH_BYTES - 1] = 5;
+        settings_encode(&u, out);
+        CHECK(RL_SETTINGS_MU_OFF == 174 && RL_SETTINGS_REC_LEN == 194 && RL_SETTINGS_REC_LEN <= RL_SETTINGS_SLOT_LEN, "MU50 block: where it is");
+        CHECK(out[143] == 0xFF && out[174] == 'M' && out[175] == 'U' && out[176] == 15, "MU50 block without an FB01 block");
+        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "MU50 block round trip");
+        erase_sector(); memcpy(SEC, out, sizeof out); dump("mu50");
+        u.synth[119] = 1; settings_encode(&u, out);
+        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "FB01 and MU50 blocks round trip");
+        out[180] ^= 1;
+        CHECK(settings_decode(out, &w) == 0 && w.synth[119] == 1 && w.synth[SYNTHDEF_MU_OFS] == 0xFF, "MU50 block broken: the rest stays");
+    }
     // a version-2 record (24 bytes, crc over 0..21) reads with every synth parameter original
     {
         uint8_t v2[RL_SETTINGS_V2_LEN];

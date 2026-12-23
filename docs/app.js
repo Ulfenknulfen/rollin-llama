@@ -922,11 +922,28 @@ const FB_PARAMS = [
   { i: 12, label: 'Playing mode', options: ['Poly', 'Mono'], start: -1, defText: 'from the voice' },
   ...FB_INST('Instrument 2', 13, true, 'Plays in every setup but Single.'),
 ];
+// The MU50 (synthdef.c mu_par): XG parameter changes; "original" is what XG
+// System On leaves, and the board sends it itself.
+const MU_PARAMS = [
+  { h: 'System' },
+  { i: 0, label: 'Master tune', min: 0, max: 127, start: 64, fmt: v => sgn(v - 64) + ' cent' },
+  { i: 1, label: 'Master volume', min: 0, max: 127, start: 127 },
+  { i: 2, label: 'Transpose', min: 0x28, max: 0x58, start: 0x40, fmt: v => sgn(v - 64) + ' st' },
+  { h: 'Reverb' },
+  { i: 3, label: 'Reverb type', options: ['Off', 'Hall 1', 'Hall 2', 'Room 1', 'Room 2', 'Room 3', 'Stage 1', 'Stage 2', 'Plate'], start: 1 },
+  { i: 4, label: 'Return', min: 0, max: 127, start: 64 },
+  { i: 7, label: 'Send, all parts', min: 0, max: 127, start: 40 },
+  { h: 'Chorus' },
+  { i: 5, label: 'Chorus type', options: ['Off', 'Chorus 1', 'Chorus 2', 'Chorus 3', 'Celeste 1', 'Celeste 2', 'Celeste 3', 'Flanger 1', 'Flanger 2'], start: 1 },
+  { i: 6, label: 'Return', min: 0, max: 127, start: 64 },
+  { i: 8, label: 'Send, all parts', min: 0, max: 127, start: 0 },
+];
 // firmware persona kinds (persona_select.h PSEL_KIND_*)
 const SYNTHS = [
   { kind: 1, id: 'mt32',    label: 'MT-32',      params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#0000ff')] },
   { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#00ffff')] },
-  { kind: 0, id: 'sc55mk1', label: 'SC-55 mk1',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#00ff00')] },
+  // this fork: the MU50 in the SC-55 mk1's place
+  { kind: 9, id: 'mu50',    label: 'MU50',       params: [...MU_PARAMS, ...LED_PARAMS(9, 0, '#00ff00')] },
   { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#be00ff')] },
   // the GS2K's reverb resets to a hall of its own that no GS reverb type gives
   // (synth_ctl.c rv_preset(8), gs2k_meg_tables.h meg_pre: hall family,
@@ -995,7 +1012,7 @@ function dt1(model, a, data) {
 function synthOriginalMsgs(s, vals, only) {
   const out = [], pv = i => (vals[i]?.set ? vals[i].value : null);
   const def = i => s.params.find(p => p.i === i)?.start;
-  if (s.kind === 8) return out;          // the FB01: the board does it
+  if (s.kind === 8 || s.kind === 9) return out;   // the FB01 and the MU50: the board does it
   if (s.kind === 1 || s.kind === 2) {
     const addr = [0x00, 0x01, 0x02, 0x03, 0x16];
     for (let i = 0; i < 5; i++)

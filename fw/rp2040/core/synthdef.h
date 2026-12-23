@@ -42,7 +42,9 @@
 #define SYNTHDEF_BRIGHT_OFS (SYNTHDEF_IDLE_OFS + 7)                      // 112: the sixth, one per kind (v7)
 #define SYNTHDEF_FB_OFS    (SYNTHDEF_BRIGHT_OFS + 7)                     // 119: up to here the v7 record: kinds 0..5, then the OPL3
 #define SYNTHDEF_FB_N      20 // FB01: see synthdef.c fb_par; then its LED's six, all in one block
-#define RL_SYNTH_BYTES  (SYNTHDEF_FB_OFS + SYNTHDEF_FB_N + SYNTHDEF_LED_N)   // 145
+#define SYNTHDEF_MU_OFS    (SYNTHDEF_FB_OFS + SYNTHDEF_FB_N + SYNTHDEF_LED_N)   // 145: the MU50's, behind the FB01's
+#define SYNTHDEF_MU_N      9  // MU50: see synthdef.c mu_par; then its LED's six, all in one block
+#define RL_SYNTH_BYTES  (SYNTHDEF_MU_OFS + SYNTHDEF_MU_N + SYNTHDEF_LED_N)   // 160
 // BB_BTS and OPL3 send no MIDI. Their parameter 0 is the switch's start
 // value (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL, 2..5 = a bank of the user's), read by main.c when the
 // persona is entered. The OPL3's parameter 1 is the SB16 output filter

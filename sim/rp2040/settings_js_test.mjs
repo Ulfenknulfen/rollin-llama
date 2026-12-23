@@ -69,5 +69,13 @@ for (let fl = 0; fl < 4; fl++) {
   check(g.valid && g.synth[118] === 4 && g.synth[119] === 0xff && g.synth[144] === 0xff, 'FB01 block broken: the rest stays');
 }
 
+// the MU50's block, alone (no FB01 block in front of it)
+{
+  const img = new Uint8Array(readFileSync(join(dir, 'mu50.bin'))), f = decodeSettingsSector(img);
+  check(f.valid && f.volume === 80 && f.synth[145] === 70 && f.synth[159] === 5 && f.synth[119] === 0xff, 'MU50 block reads');
+  const enc = encodeSettings(f);
+  check(enc.every((b, i) => b === img[i]), 'MU50 block: the same bytes as the firmware writes');
+}
+
 console.log(`settings_js_test: ${n} images, ${fails ? 'FAIL' : 'ALL PASS'}`);
 process.exit(fails ? 1 : 0);

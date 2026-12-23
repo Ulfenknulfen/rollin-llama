@@ -275,6 +275,31 @@ int main(void)
         CMD(0x0A, F);             CHECK(units == 0, "FB01 not running: nothing sent");
     }
 
+    {   // the MU50: XG parameter changes, the sends as CCs, XG System On as a reset
+        const int M = PSEL_KIND_MU50;
+        CHECK(synthdef_count(M) == SYNTHDEF_MU_N + SYNTHDEF_LED_N, "MU50: 9 + the LED's 6");
+        synthdef_running(M);
+        clear(); synthdef_apply(0); CHECK(units == 0, "MU50 all original: nothing");
+        synthdef_set(M, 0, 74); synthdef_set(M, 1, 100); synthdef_set(M, 3, 3); synthdef_set(M, 4, 90); synthdef_set(M, 7, 20);
+        synthdef_set(M, 5, 99); CHECK(synthdef_get(M, 5) == 8, "chorus type clamps to 8");
+        clear(); synthdef_apply(0);
+        { uint8_t m[] = { 0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x00, 0x00, 0x04, 0x06, 0x04, 0xF7 }; CHECK(has(m, sizeof m), "XG master tune +10 cents"); }
+        { uint8_t m[] = { 0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x04, 100, 0xF7 }; CHECK(has(m, sizeof m), "XG master volume"); }
+        { uint8_t m[] = { 0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x00, 0x02, 0x00, 0xF7 }; CHECK(has(m, sizeof m), "XG reverb Room 1"); }
+        { uint8_t m[] = { 0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x0C, 90, 0xF7 }; CHECK(has(m, sizeof m), "XG reverb return"); }
+        { uint8_t m[] = { 0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x20, 0x43, 0x01, 0xF7 }; CHECK(has(m, sizeof m), "XG chorus Flanger 2"); }
+        { uint8_t m[] = { 0xBF, 91, 20 }; CHECK(has(m, sizeof m), "reverb send on channel 16"); }
+        CHECK(units == 5 + 16, "MU50 units %d", units);
+        { uint8_t r[] = { 0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 5 + 16, "XG System On -> apply"); }
+        { uint8_t r[] = { 0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 5 + 16, "GM System On -> apply"); }
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)M, 3, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c);
+          uint8_t a[] = { 0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x00, 0x01, 0x00, 0xF7 }, b[] = { 0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x0C, 90, 0xF7 };
+          CHECK(units == 2 && has(a, sizeof a) && has(b, sizeof b), "reverb type to original: Hall 1, then the user's return (%d)", units); }
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, (uint8_t)M, 0xF7 }; clear(); synthdef_cmd(c, sizeof c);
+          CHECK(units == 7 + 32 && synthdef_get(M, 0) == -1, "0A: every XG default sent (%d)", units); }
+        synthdef_running(PSEL_KIND_MT32);
+    }
+
     printf("unit_synthdef: %s\n", fails ? "FAIL" : "ALL PASS");
     return fails != 0;
 }

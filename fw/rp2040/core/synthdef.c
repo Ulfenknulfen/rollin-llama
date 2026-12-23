@@ -27,6 +27,14 @@
 // voice), so they go out in the table's order and take what is behind them
 // along. The FB-01 has no reset message; back to original is the
 // configuration again and then the user's values.
+//
+// MU50 (Yamaha XG parameter change, F0 43 10 4C a2 a1 a0 data F7): master
+// tune 00 00 00 (four nibbles, as GS), master volume 00 00 04, transpose
+// 00 00 06 (0x28..0x58), reverb type 02 01 00 and chorus type 02 01 20 (two
+// bytes, type and variation; stored as an index into mu_rev / mu_cho), their
+// returns 02 01 0C and 02 01 2C, and the parts' reverb and chorus sends as
+// CC 91 / CC 93 on all 16 channels. A type comes before its return. XG
+// System On counts as a reset as GS Reset and GM System On do.
 // =============================================================================
 #include "synthdef.h"
 #include "persona_select.h"
@@ -50,6 +58,14 @@ static const uint8_t mt_hi[SYNTHDEF_MT_N]   = { 127, 3, 7, 7, 100 };
 static const uint8_t gs_lo[SYNTHDEF_GS_N] = { 0, 0, 0x28, 1, 0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0, 0 };
 static const uint8_t gs_hi[SYNTHDEF_GS_N] = { 127, 127, 0x58, 127, 7,7,7,127,127,127, 7,7,127,127,127,127,127,127, 127, 127 };
 static uint8_t gs_addr(int i) { return (uint8_t)(i < 10 ? 0x30 + (i - 4) : 0x38 + (i - 10)); }   // 40 01 xx, i in 4..17
+
+// MU50: [0] tune, [1] volume, [2] transpose, [3] reverb type, [4] reverb
+// return, [5] chorus type, [6] chorus return, [7] reverb send (CC 91),
+// [8] chorus send (CC 93)
+static const uint8_t mu_lo[SYNTHDEF_MU_N] = { 0, 0, 0x28, 0, 0, 0, 0, 0, 0 };
+static const uint8_t mu_hi[SYNTHDEF_MU_N] = { 127, 127, 0x58, 8, 127, 8, 127, 127, 127 };
+static const uint8_t mu_rev[9][2] = { {0x00,0}, {0x01,0}, {0x01,1}, {0x02,0}, {0x02,1}, {0x02,2}, {0x03,0}, {0x03,1}, {0x04,0} };   // off, Hall 1, 2, Room 1-3, Stage 1, 2, Plate
+static const uint8_t mu_cho[9][2] = { {0x00,0}, {0x41,0}, {0x41,1}, {0x41,2}, {0x42,0}, {0x42,1}, {0x42,2}, {0x43,0}, {0x43,1} };   // off, Chorus 1-3, Celeste 1-3, Flanger 1, 2
 
 // FB01: the message's group byte, its parameter, the highest value here
 static const struct { uint8_t grp, par, hi; } fb_par[SYNTHDEF_FB_N] = {
@@ -75,6 +91,7 @@ static int block(int kind, int *n)
     case PSEL_KIND_BB_BTS:  *n = 1; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N;
     case PSEL_KIND_OPL3:    *n = 2; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 1;
     case PSEL_KIND_FB01:    *n = SYNTHDEF_FB_N; return SYNTHDEF_FB_OFS;
+    case PSEL_KIND_MU50:    *n = SYNTHDEF_MU_N; return SYNTHDEF_MU_OFS;
     default:                *n = 0; return -1;
     }
 }
@@ -84,11 +101,12 @@ static int has_stage(int kind) { return kind >= 0 && kind < SYNTHDEF_STAGE_N; }
 // then the LED's five: four stored behind the stages (records before v6 end
 // there), the fifth and sixth, idle time and brightness, one per kind each
 // behind those (records before v7 end there)
-static int has_led(int kind) { return (kind >= 0 && kind <= PSEL_KIND_BB_BTS) || kind == PSEL_KIND_OPL3 || kind == PSEL_KIND_FB01; }
+static int has_led(int kind) { return (kind >= 0 && kind <= PSEL_KIND_BB_BTS) || kind == PSEL_KIND_OPL3 || kind == PSEL_KIND_FB01 || kind == PSEL_KIND_MU50; }
 static int led_idx(int kind) { return kind == PSEL_KIND_OPL3 ? 6 : kind; }
 static int led_at(int kind, int k)           // index into v of the LED's parameter k, 0..5
 {
     if (kind == PSEL_KIND_FB01) return SYNTHDEF_FB_OFS + SYNTHDEF_FB_N + k;   // all six behind its own
+    if (kind == PSEL_KIND_MU50) return SYNTHDEF_MU_OFS + SYNTHDEF_MU_N + k;   // the same
     return k < SYNTHDEF_LED_ST ? SYNTHDEF_LED_OFS + SYNTHDEF_LED_ST * led_idx(kind) + k
          : (k == SYNTHDEF_LED_ST ? SYNTHDEF_IDLE_OFS : SYNTHDEF_BRIGHT_OFS) + led_idx(kind);
 }
@@ -130,8 +148,9 @@ int synthdef_set(int kind, int par, int value)
     if (value >= 0) {
         int led = par >= led_par(kind), st = !led && has_stage(kind) && par == led_par(kind) - 1;
         int idle = par >= led_par(kind) + SYNTHDEF_LED_ST;
-        int lo = idle ? 1 : st || led ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : 0;
+        int lo = idle ? 1 : st || led ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : kind == PSEL_KIND_MU50 ? mu_lo[par] : 0;
         int hi = idle ? 10 : led ? (par == led_par(kind) ? 2 : 127) : st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par]
+           : kind == PSEL_KIND_MU50 ? mu_hi[par]
            : kind == PSEL_KIND_FB01 ? fb_par[par].hi
            : kind == PSEL_KIND_OPL3 && par == 0 ? PSEL_BANK_MAX : 1;   // the OPL3's start bank; the switches: 0 / 1
         w = (uint8_t)(value < lo ? lo : value > hi ? hi : value);
@@ -237,10 +256,57 @@ static void fb_original(int src, int par)
     fb_emit(src, -1);
 }
 
+// MU50: an XG parameter change
+static void xg(int src, uint8_t a2, uint8_t a1, uint8_t a0, const uint8_t *d, int nd)
+{
+    uint8_t m[16];
+    int k = 0;
+    m[k++] = 0xF0; m[k++] = 0x43; m[k++] = 0x10; m[k++] = 0x4C; m[k++] = a2; m[k++] = a1; m[k++] = a0;
+    for (int i = 0; i < nd; i++) m[k++] = d[i];
+    m[k++] = 0xF7;
+    midi_merge_inject(src, m, (uint16_t)k);
+}
+static void mu_send(int src, int i, uint8_t x)
+{
+    switch (i) {
+    case 0: { int raw = 1024 + ((int)x - 64) * 10;          // 0.1 cent units, centre 0x400
+              uint8_t d[4] = { (uint8_t)(raw >> 12 & 15), (uint8_t)(raw >> 8 & 15), (uint8_t)(raw >> 4 & 15), (uint8_t)(raw & 15) };
+              xg(src, 0x00, 0x00, 0x00, d, 4); break; }
+    case 1: xg(src, 0x00, 0x00, 0x04, &x, 1); break;
+    case 2: xg(src, 0x00, 0x00, 0x06, &x, 1); break;
+    case 3: xg(src, 0x02, 0x01, 0x00, mu_rev[x], 2); break;
+    case 4: xg(src, 0x02, 0x01, 0x0C, &x, 1); break;
+    case 5: xg(src, 0x02, 0x01, 0x20, mu_cho[x], 2); break;
+    case 6: xg(src, 0x02, 0x01, 0x2C, &x, 1); break;
+    default:
+        for (int c = 0; c < 16; c++) {
+            uint8_t m[3] = { (uint8_t)(0xB0 | c), (uint8_t)(i == 7 ? 91 : 93), x };
+            midi_merge_inject(src, m, 3);
+        }
+    }
+}
+static void mu_emit(int src, int only)
+{
+    const uint8_t *p = v + SYNTHDEF_MU_OFS;
+    for (int i = 0; i < SYNTHDEF_MU_N; i++)
+        if (p[i] != SYNTHDEF_UNSET && (only < 0 || only == i)) mu_send(src, i, p[i]);
+}
+// back to original, par < 0 = everything: what XG System On leaves (0 cent,
+// volume 127, no transpose, Hall 1 and Chorus 1 at return 64, sends 40 and 0)
+static void mu_original(int src, int par)
+{
+    static const uint8_t def[SYNTHDEF_MU_N] = { 64, 127, 0x40, 1, 64, 1, 64, 40, 0 };
+    const uint8_t *p = v + SYNTHDEF_MU_OFS;
+    for (int i = 0; i < SYNTHDEF_MU_N; i++)
+        if (par < 0 ? p[i] == SYNTHDEF_UNSET : par == i) mu_send(src, i, def[i]);
+    if (par == 3 || par == 5) mu_emit(src, par + 1);   // a type takes its return along: the user's again
+}
+
 static void emit(int src, int kind, int only)   // only >= 0: that parameter alone
 {
     int n, o = block(kind, &n);
     if (v && kind == PSEL_KIND_FB01) { fb_emit(src, only); return; }
+    if (v && kind == PSEL_KIND_MU50) { mu_emit(src, only); return; }
     if (kind == PSEL_KIND_OPL3 && v && (only < 0 || only == 1)) {   // the SB16 filter: bank 1 register 0xFF
         bulk_write_halfword(0x800000u + 0x1FF, v[o + 1] != 0);   // original = on
         return;
@@ -287,12 +353,14 @@ static int is_reset(int kind, const uint8_t *s, uint16_t n)
         return n >= 10 && s[1] == 0x41 && s[3] == 0x16 && s[4] == 0x12 && s[5] == 0x7F;
     if (n == 11 && s[1] == 0x41 && s[3] == 0x42 && s[4] == 0x12 && s[5] == 0x40 && s[6] == 0x00 && s[7] == 0x7F)
         return 1;                                      // GS Reset
+    if (n == 9 && s[1] == 0x43 && (s[2] & 0xF0) == 0x10 && s[3] == 0x4C && s[4] == 0x00 && s[5] == 0x00 && s[6] == 0x7E && s[7] == 0x00)
+        return 1;                                      // XG System On
     return n == 6 && s[1] == 0x7E && s[3] == 0x09 && (s[4] == 0x01 || s[4] == 0x03);   // GM / GM2 System On
 }
 
 void synthdef_post(int src, const uint8_t *syx, uint16_t len)
 {
-    if (!(is_mt(running) || is_gs(running))) return;
+    if (!(is_mt(running) || is_gs(running) || running == PSEL_KIND_MU50)) return;
     if (is_reset(running, syx, len)) emit(src, running, -1);
 }
 
@@ -321,6 +389,11 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         if (par >= led_par(kind)) { led_req = 1; return; }
         if (kind == PSEL_KIND_FB01) { if (set) emit(MIDI_SRC_USB, kind, par); else fb_original(MIDI_SRC_USB, par); return; }
         if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way
+        if (kind == PSEL_KIND_MU50) {      // a type takes its return along: the user's again behind it
+            if (set) { emit(MIDI_SRC_USB, kind, par); if (par == 3 || par == 5) emit(MIDI_SRC_USB, kind, par + 1); }
+            else mu_original(MIDI_SRC_USB, par);
+            return;
+        }
         if (slot(kind, par) >= SYNTHDEF_STAGE_OFS) { synthdef_stage_push(kind); return; }   // so is the output stage
         if (!(is_mt(kind) || is_gs(kind))) return;
         // the new value now; a GS reverb or chorus macro resets its block's
@@ -341,6 +414,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         for (int i = 0, n = synthdef_count(kind); i < n; i++) v[slot(kind, i)] = SYNTHDEF_UNSET;
         if (kind == running) led_req = 1;
         if (kind == running && kind == PSEL_KIND_FB01) fb_original(MIDI_SRC_USB, -1);
+        if (kind == running && kind == PSEL_KIND_MU50) mu_original(MIDI_SRC_USB, -1);
         gs2k_hall(kind);
         if (kind == running && has_stage(kind)) synthdef_stage_push(kind);   // the output stage off now (original)
         if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter on now (original)

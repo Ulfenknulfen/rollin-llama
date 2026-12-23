@@ -40,6 +40,14 @@ Newest first. Each entry names the commit, what changed and why.
 - MIDI into the MU50 card: the stop bit lasts its time (bytes close together
   were framing errors, "Illegal Data!" and no sound); bytes only once the
   MU50 listens (SCI1 RE and RIE), from a status byte on.
+- Synth start values for the MU50 (kind 9, synthdef.c mu_par): master tune,
+  volume, transpose, reverb and chorus type and return, the parts' sends, and
+  its LED; XG parameter changes, again behind XG System On / GM On / GS Reset.
+  Stored in the settings record as an "MU" block behind the FB01's (offset 174,
+  record 194 bytes; docs/settings.js the same). Web Llamero: the MU50 tab in
+  place of the SC-55 mk1's.
+- Batteries (FB-01, MU50) are not saved automatically while the host takes
+  USB audio: the flash write parks USB, and Windows crackled after the gap.
 - Why: the user drops the SC-55 mk1 (later the MT-32) for GM/XG synths; the
   MU50 is the DB50XG's sibling with a display.
 

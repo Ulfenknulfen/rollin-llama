@@ -43,6 +43,16 @@ int settings_encode(const rl_settings_t *s, uint8_t *r)
         x[3 + RL_SETTINGS_FB_N] = (uint8_t)c; x[4 + RL_SETTINGS_FB_N] = (uint8_t)(c >> 8);
         break;
     }
+    // the MU50's block behind that, the same way
+    uint8_t *y = r + RL_SETTINGS_MU_OFF;
+    memcpy(y + 3, s->synth + SYNTHDEF_MU_OFS, RL_SETTINGS_MU_N);
+    for (int i = 0; i < RL_SETTINGS_MU_N; i++) {
+        if (y[3 + i] == SYNTHDEF_UNSET) continue;
+        y[0] = 'M'; y[1] = 'U'; y[2] = RL_SETTINGS_MU_N;
+        c = rec_crc(y, 3 + RL_SETTINGS_MU_N);
+        y[3 + RL_SETTINGS_MU_N] = (uint8_t)c; y[4 + RL_SETTINGS_MU_N] = (uint8_t)(c >> 8);
+        break;
+    }
     return REC_LEN;
 }
 
@@ -67,6 +77,10 @@ int settings_decode(const uint8_t *r, rl_settings_t *s)
         if (v == 7 && x[0] == 'F' && x[1] == 'B' && x[2] == RL_SETTINGS_FB_N
             && (uint16_t)(x[3 + RL_SETTINGS_FB_N] | (x[4 + RL_SETTINGS_FB_N] << 8)) == rec_crc(x, 3 + RL_SETTINGS_FB_N))
             memcpy(s->synth + SYNTHDEF_FB_OFS, x + 3, RL_SETTINGS_FB_N);
+        const uint8_t *y = r + RL_SETTINGS_MU_OFF;      // the MU50's block
+        if (v == 7 && y[0] == 'M' && y[1] == 'U' && y[2] == RL_SETTINGS_MU_N
+            && (uint16_t)(y[3 + RL_SETTINGS_MU_N] | (y[4 + RL_SETTINGS_MU_N] << 8)) == rec_crc(y, 3 + RL_SETTINGS_MU_N))
+            memcpy(s->synth + SYNTHDEF_MU_OFS, y + 3, RL_SETTINGS_MU_N);
     } else
         return -1;
     if (v < 5) {                                    // the output stage was two flags, one per family
