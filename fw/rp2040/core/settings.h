@@ -40,7 +40,7 @@
 //       "FB" | u8 n (26) | u8 synth[119..144] | u16 crc16 over "FB", n and
 //       the n bytes. Not a version 8: firmware and flashers that do not know
 //       it still read the record in front of it.
-//   174 the MU50's values the same way: "MU" | u8 n (15) | u8 synth[145..159]
+//   174 the MU50's values the same way: "MU" | u8 n (16) | u8 synth[145..160]
 //       | u16 crc16 (only if any is set, else 0xFF)
 // A version-1 record (22 bytes: crc over 0..19 at offset 20, no volume) is
 // still accepted and reads as volume 127, a version-2 record reads with
@@ -68,8 +68,8 @@
 #define RL_SETTINGS_V7_LEN   (24 + SYNTHDEF_FB_OFS)  /* v7 record bytes incl. crc: 143 */
 #define RL_SETTINGS_FB_N     (SYNTHDEF_MU_OFS - SYNTHDEF_FB_OFS)                /* 26 */
 #define RL_SETTINGS_MU_OFF   (RL_SETTINGS_V7_LEN + 3 + RL_SETTINGS_FB_N + 2)    /* 174: the MU50's block */
-#define RL_SETTINGS_MU_N     (RL_SYNTH_BYTES - SYNTHDEF_MU_OFS)                 /* 15 */
-#define RL_SETTINGS_REC_LEN  (RL_SETTINGS_MU_OFF + 3 + RL_SETTINGS_MU_N + 2)    /* with the FB01's and MU50's blocks: 194 */
+#define RL_SETTINGS_MU_N     (RL_SYNTH_BYTES - SYNTHDEF_MU_OFS)                 /* 16 */
+#define RL_SETTINGS_REC_LEN  (RL_SETTINGS_MU_OFF + 3 + RL_SETTINGS_MU_N + 2)    /* with the FB01's and MU50's blocks: 195 */
 #define RL_SETTINGS_V2_LEN   24
 #define RL_SETTINGS_V1_LEN   22
 #define RL_SETTINGS_SLOT_LEN 256         /* one flash page */

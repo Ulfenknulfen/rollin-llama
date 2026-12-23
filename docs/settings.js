@@ -19,8 +19,8 @@
 // Behind it, only if any of the FB01's values is set: "FB" | u8 26 | u8
 //   synth[119..144] (its 20 parameters and its LED's six) | u16 CRC over
 //   those 29 bytes. Older firmware and flashers read the record without it.
-// Behind that (at 174), the same for the MU50: "MU" | u8 15 | u8
-//   synth[145..159] (its 9 parameters and its LED's six) | u16 CRC.
+// Behind that (at 174), the same for the MU50: "MU" | u8 16 | u8
+//   synth[145..160] (its 10 parameters and its LED's six) | u16 CRC.
 // Version 6 (129 bytes: 105 synth bytes, CRC at 127, no LED idle time or
 // brightness), version 5 (101 bytes: 77 synth bytes, CRC at 99, no LED),
 // version 4 (97 bytes: 73 synth bytes, CRC at 95, no output stages),
@@ -43,7 +43,7 @@ const FLAG_ANALOG_SC = 1 << 4;           // up to v4: the same, SC-55 mk1/mk2
 export const DEFAULT_FLAGS = 0;          // blank sector: MIDI only
 export const VOLUME_MAX = 127;           // 0 dB; 0.5 dB per step; 0 = mute
 export const DEFAULT_VOLUME = VOLUME_MAX;
-export const SYNTH_BYTES = 160;          // fw synthdef.h RL_SYNTH_BYTES
+export const SYNTH_BYTES = 161;          // fw synthdef.h RL_SYNTH_BYTES
 const STAGE_OFS = 73;                    // SYNTHDEF_STAGE_OFS: SC-55 mk1, MT-32, CM-32L, SC-55 mk2
 const LED_OFS = 77;                      // SYNTHDEF_LED_OFS
 const IDLE_OFS = 105;                    // SYNTHDEF_IDLE_OFS: the LED's idle times, then its brightness (v7)
@@ -51,7 +51,7 @@ const FB_OFS = 119;                      // SYNTHDEF_FB_OFS: the FB01's, behind 
 const MU_OFS = 145;                      // SYNTHDEF_MU_OFS: the MU50's, behind the FB01's
 const V7_LEN = 24 + FB_OFS, FB_N = MU_OFS - FB_OFS, MU_N = SYNTH_BYTES - MU_OFS;
 const MU_OFF = V7_LEN + 3 + FB_N + 2;    // 174: the MU50's block
-export const RECORD_LEN = MU_OFF + 3 + MU_N + 2;   // v7: 143, with the FB01's and MU50's blocks 194; v6 (129), v5 (101), v4 (97), v3 (96), v2 (24) and v1 (22) fit
+export const RECORD_LEN = MU_OFF + 3 + MU_N + 2;   // v7: 143, with the FB01's and MU50's blocks 195; v6 (129), v5 (101), v4 (97), v3 (96), v2 (24) and v1 (22) fit
 export const SLOT_LEN = 256;             // one flash page per log slot
 export const SLOTS = 16;
 export const SECTOR_LEN = SLOT_LEN * SLOTS;

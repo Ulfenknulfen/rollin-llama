@@ -26,8 +26,11 @@ static std::deque<int32_t> fifo; static long underruns, frames_out; static doubl
 static std::vector<uint8_t> pk, dmp(65536); static int pk_ok, pk_bad, dq;
 static long disp_writes; static uint8_t lcd[128]; static int lcd_a; static bool lcd_chg;
 static Vmu50_card *dut_;
-static char lcd_last[64];
-static void lcd_print(double t) { char l[64]; int k = 0; for (int i = 0; i < 24; i++) { uint8_t c = dut_->rootp->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[i]; l[k++] = c >= 32 && c < 127 ? c : '.'; } l[k++] = '|'; for (int i = 0; i < 24; i++) { uint8_t c = dut_->rootp->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[0x40 + i]; l[k++] = c >= 32 && c < 127 ? c : '.'; } l[k] = 0; if (strcmp(l, lcd_last)) { fprintf(stderr, "LCD @%.2f s: |%s|\n", t, l); strcpy(lcd_last, l); } lcd_chg = false; }
+static char lcd_last[128];
+static void lcd_print(double t) { char l[128]; int k = 0; for (int i = 0; i < 24; i++) { uint8_t c = dut_->rootp->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[i]; l[k++] = c >= 32 && c < 127 ? c : '.'; } l[k++] = '|'; for (int i = 0; i < 24; i++) { uint8_t c = dut_->rootp->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[0x40 + i]; l[k++] = c >= 32 && c < 127 ? c : '.'; } { auto *R = dut_->rootp; uint8_t c = R->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[0x17];   // the mode arrows: cell 0x17, rows 4/5, bits 2/3
+          uint8_t r4 = c < 16 ? R->mu50_card__DOT__u_core__DOT__u_board__DOT__cgram[(c & 7) * 8 + 4] : 0, r5 = c < 16 ? R->mu50_card__DOT__u_core__DOT__u_board__DOT__cgram[(c & 7) * 8 + 5] : 0;
+          k += sprintf(l + k, " mode%s%s%s%s", r4 & 4 ? " XG" : "", r5 & 4 ? " TG300B" : "", r4 & 8 ? " C/M" : "", r5 & 8 ? " PERFORM" : ""); }
+        l[k] = 0; if (strcmp(l, lcd_last)) { fprintf(stderr, "LCD @%.2f s: |%s|\n", t, l); strcpy(lcd_last, l); } lcd_chg = false; }
 static void service() {
     // wave port: 12 clocks
     switch (bfsm) {

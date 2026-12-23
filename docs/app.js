@@ -555,7 +555,40 @@ function lcdWanted() {
 async function lcdAsk(n) {
   try { (await midiOut('persona-status'))?.send(DISPLAY_SYX(n)); } catch (e) { /* no MIDI */ }
 }
+// The MU50's counters (SysEx 14: the card's last telemetry frame, fmt 0x57),
+// once a second while it runs: how fast its core makes sound against the
+// 44,100 frames the DAC takes, DAC frames it had nothing for, MIDI bytes the
+// card lost, program fetches from PSRAM. For finding stutters and hung notes.
+let diagTimer = null, diagLast = null;
+function updateDiag() {
+  const want = lcdWanted() && buttonId(persona.id) === 'mu50';
+  if (want && !diagTimer) {
+    diagLast = null;
+    diagTimer = setInterval(async () => { try { (await midiOut('persona-status'))?.send([0xF0, 0x7D, 0x52, 0x4C, 0x14, 0xF7]); } catch { /* no MIDI */ } }, 1000);
+  } else if (!want && diagTimer) { clearInterval(diagTimer); diagTimer = null; $('lcd-diag').classList.add('hidden'); }
+}
+function onDiag(d) {
+  const b = i => d[9 + 2 * i] << 4 | d[10 + 2 * i];
+  const le = (i, n) => { let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + b(i + k); return v; };
+  if (b(0) !== 0x57) return;
+  // the time from the card itself: a telemetry frame every 6,144,000 clocks of
+  // 64.512 MHz, in which the DAC takes exactly 4200 frames (same VCO)
+  const tf = d[5] << 21 | d[6] << 14 | d[7] << 7 | d[8];
+  const c = { tf, made: le(5, 4), pops: le(30, 3), drops: le(23, 2), rom: le(1, 4) };
+  const l = diagLast;
+  if (l && tf === l.tf) return;                // no new frame since
+  diagLast = c;
+  if (!l) return;
+  const n = tf - l.tf, dt = n * 6144000 / 64512000;
+  const made = (c.made - l.made) / dt, missing = Math.max(0, 4200 * n - ((c.pops - l.pops) & 0xFFFFFF));
+  c.gaps = (l.gaps ?? 0) + missing;
+  c.drops0 = l.drops0 ?? l.drops;
+  $('lcd-diag').textContent = tr('Core: {r} frames/s · without sound: {g} frames · MIDI bytes lost: {m} · program fetches: {f}/s',
+    { r: Math.round(made), g: c.gaps, m: (c.drops - c.drops0) & 0xFFFF, f: Math.round((c.rom - l.rom) / dt) });
+  $('lcd-diag').classList.remove('hidden');
+}
 function updateLcd() {
+  updateDiag();
   const want = lcdWanted();
   if (!want) $('display').classList.add('hidden');
   if (want && !lcdTimer) {
@@ -926,6 +959,8 @@ const FB_PARAMS = [
 // System On leaves, and the board sends it itself.
 const MU_PARAMS = [
   { h: 'System' },
+  { i: 9, label: 'Mode', options: ['XG', 'TG300B'], start: 0,
+    hint: 'TG300B is the MU50\'s GS mode (what a GS Reset switches it to). The board sends it at the start and at once when you change it; the music can switch it again (GS Reset, XG System On).' },
   { i: 0, label: 'Master tune', min: 0, max: 127, start: 64, fmt: v => sgn(v - 64) + ' cent' },
   { i: 1, label: 'Master volume', min: 0, max: 127, start: 127 },
   { i: 2, label: 'Transpose', min: 0x28, max: 0x58, start: 0x40, fmt: v => sgn(v - 64) + ' st' },
@@ -943,7 +978,7 @@ const SYNTHS = [
   { kind: 1, id: 'mt32',    label: 'MT-32',      params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#0000ff')] },
   { kind: 2, id: 'cm32l',   label: 'CM-32L',     params: [...MT_PARAMS, ...LED_PARAMS(6, 0, '#00ffff')] },
   // this fork: the MU50 in the SC-55 mk1's place
-  { kind: 9, id: 'mu50',    label: 'MU50',       params: [...MU_PARAMS, ...LED_PARAMS(9, 0, '#00ff00')] },
+  { kind: 9, id: 'mu50',    label: 'MU50',       params: [...MU_PARAMS, ...LED_PARAMS(10, 0, '#00ff00')] },
   { kind: 3, id: 'sc55mk2', label: 'SC-55 mk2',  params: [...SC55_PARAMS, ...LED_PARAMS(21, 0, '#be00ff')] },
   // the GS2K's reverb resets to a hall of its own that no GS reverb type gives
   // (synth_ctl.c rv_preset(8), gs2k_meg_tables.h meg_pre: hall family,
@@ -1398,6 +1433,8 @@ function onMidiMessage(e) {
       querySynth();
     }
   }
+  if (d.length === 90 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 && d[3] === 0x4C && d[4] === 0x14 && d[89] === 0xF7)
+    onDiag(d);
   if (d.length === 9 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x13 && d[8] === 0xF7) {
     batStored = !!d[7];

@@ -53,6 +53,11 @@ void psel_set_bank_info(int (*fn)(int bank, char name[17]));   // for SysEx 0E: 
 // SysEx 13 <op>: the FB-01's battery (fb01_bat.h), op 0 ask, 1 save now,
 // 2 take it out; fn runs later from the main loop and replies 13 <op> <result>
 void psel_set_bat_cmd(void (*fn)(int op));
+// F0 7D 52 4C 14 F7: the running card's last telemetry frame, for a look at its
+// counters -> F0 7D 52 4C 14 <frames seen, 4 x 7 bit> <40 payload bytes as
+// 80 nibbles, high first> F7 (fmt byte first; all 0 before the first frame).
+// Run from the main loop, as the battery's.
+void psel_set_diag_cmd(void (*fn)(void));
 
 // Debounced button. Feed the raw level every loop iteration (pressed = 1).
 // Returns PSEL_BTN_LONG once while a press is held PSEL_LONG_MS, else

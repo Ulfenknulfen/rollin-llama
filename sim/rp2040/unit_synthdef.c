@@ -277,7 +277,7 @@ int main(void)
 
     {   // the MU50: XG parameter changes, the sends as CCs, XG System On as a reset
         const int M = PSEL_KIND_MU50;
-        CHECK(synthdef_count(M) == SYNTHDEF_MU_N + SYNTHDEF_LED_N, "MU50: 9 + the LED's 6");
+        CHECK(synthdef_count(M) == 16, "MU50: 10 + the LED's 6");
         synthdef_running(M);
         clear(); synthdef_apply(0); CHECK(units == 0, "MU50 all original: nothing");
         synthdef_set(M, 0, 74); synthdef_set(M, 1, 100); synthdef_set(M, 3, 3); synthdef_set(M, 4, 90); synthdef_set(M, 7, 20);
@@ -296,7 +296,13 @@ int main(void)
           uint8_t a[] = { 0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x00, 0x01, 0x00, 0xF7 }, b[] = { 0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, 0x0C, 90, 0xF7 };
           CHECK(units == 2 && has(a, sizeof a) && has(b, sizeof b), "reverb type to original: Hall 1, then the user's return (%d)", units); }
         { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x0A, (uint8_t)M, 0xF7 }; clear(); synthdef_cmd(c, sizeof c);
-          CHECK(units == 7 + 32 && synthdef_get(M, 0) == -1, "0A: every XG default sent (%d)", units); }
+          CHECK(units == 1 + 7 + 32 && synthdef_get(M, 0) == -1 && out[1] == 0x43 && out[6] == 0x7E, "0A: XG System On, then every XG default (%d)", units); }
+        // the mode: first at the start, never behind the music's own reset
+        synthdef_set(M, 9, 1); synthdef_set(M, 1, 100);
+        clear(); synthdef_apply(0); CHECK(units == 2 && out[1] == 0x41 && out[7] == 0x7F, "start in TG300B: GS Reset first, then the volume (%d)", units);
+        { uint8_t r[] = { 0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00, 0xF7 }; clear(); synthdef_post(0, r, sizeof r); CHECK(units == 1, "XG System On from the music: the volume, not the mode (%d)", units); }
+        { uint8_t c[] = { 0xF0, 0x7D, 'R', 'L', 0x08, (uint8_t)M, 9, 0, 0, 0xF7 }; clear(); synthdef_cmd(c, sizeof c);
+          CHECK(units == 2 && out[1] == 0x43 && out[6] == 0x7E, "mode to original: XG System On, the volume again (%d)", units); }
         synthdef_running(PSEL_KIND_MT32);
     }
 

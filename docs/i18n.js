@@ -468,6 +468,13 @@ export const DE = {
   'Flanger 1': 'Flanger 1',
   'Flanger 2': 'Flanger 2',
   'Return': 'Return-Pegel',
+  'Core: {r} frames/s · without sound: {g} frames · MIDI bytes lost: {m} · program fetches: {f}/s':
+    'Kern: {r} Frames/s · ohne Ton: {g} Frames · MIDI-Bytes verloren: {m} · Programm-Nachladen: {f}/s',
+  'Mode': 'Modus',
+  'XG': 'XG',
+  'TG300B': 'TG300B',
+  'TG300B is the MU50\'s GS mode (what a GS Reset switches it to). The board sends it at the start and at once when you change it; the music can switch it again (GS Reset, XG System On).':
+    'TG300B ist der GS-Modus des MU50 (dorthin schaltet ein GS Reset). Das Board schickt ihn beim Start und sofort, wenn du ihn änderst; die Musik kann ihn wieder umschalten (GS Reset, XG System On).',
   'Panning delay': 'Panning-Delay',
   'Chorus 1': 'Chorus 1',
   'Chorus 2': 'Chorus 2',

@@ -34,7 +34,10 @@
 // bytes, type and variation; stored as an index into mu_rev / mu_cho), their
 // returns 02 01 0C and 02 01 2C, and the parts' reverb and chorus sends as
 // CC 91 / CC 93 on all 16 channels. A type comes before its return. XG
-// System On counts as a reset as GS Reset and GM System On do.
+// System On counts as a reset as GS Reset and GM System On do. [9] is the
+// mode the MU50 starts in: TG300B is what a GS Reset switches it to, XG
+// (original) what XG System On does; it goes first, at the start and when it
+// changes, never behind the music's own reset.
 // =============================================================================
 #include "synthdef.h"
 #include "persona_select.h"
@@ -61,9 +64,10 @@ static uint8_t gs_addr(int i) { return (uint8_t)(i < 10 ? 0x30 + (i - 4) : 0x38 
 
 // MU50: [0] tune, [1] volume, [2] transpose, [3] reverb type, [4] reverb
 // return, [5] chorus type, [6] chorus return, [7] reverb send (CC 91),
-// [8] chorus send (CC 93)
-static const uint8_t mu_lo[SYNTHDEF_MU_N] = { 0, 0, 0x28, 0, 0, 0, 0, 0, 0 };
-static const uint8_t mu_hi[SYNTHDEF_MU_N] = { 127, 127, 0x58, 8, 127, 8, 127, 127, 127 };
+// [8] chorus send (CC 93), [9] mode (0 XG, 1 TG300B)
+static const uint8_t mu_lo[SYNTHDEF_MU_N] = { 0, 0, 0x28, 0, 0, 0, 0, 0, 0, 0 };
+static const uint8_t mu_hi[SYNTHDEF_MU_N] = { 127, 127, 0x58, 8, 127, 8, 127, 127, 127, 1 };
+static int mu_start;               // synthdef_apply: the mode goes too
 static const uint8_t mu_rev[9][2] = { {0x00,0}, {0x01,0}, {0x01,1}, {0x02,0}, {0x02,1}, {0x02,2}, {0x03,0}, {0x03,1}, {0x04,0} };   // off, Hall 1, 2, Room 1-3, Stage 1, 2, Plate
 static const uint8_t mu_cho[9][2] = { {0x00,0}, {0x41,0}, {0x41,1}, {0x41,2}, {0x42,0}, {0x42,1}, {0x42,2}, {0x43,0}, {0x43,1} };   // off, Chorus 1-3, Celeste 1-3, Flanger 1, 2
 
@@ -278,6 +282,9 @@ static void mu_send(int src, int i, uint8_t x)
     case 4: xg(src, 0x02, 0x01, 0x0C, &x, 1); break;
     case 5: xg(src, 0x02, 0x01, 0x20, mu_cho[x], 2); break;
     case 6: xg(src, 0x02, 0x01, 0x2C, &x, 1); break;
+    case 9: if (x) { static const uint8_t m[] = { 0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41, 0xF7 }; midi_merge_inject(src, m, sizeof m); }
+            else   { static const uint8_t m[] = { 0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00, 0xF7 };           midi_merge_inject(src, m, sizeof m); }
+            break;
     default:
         for (int c = 0; c < 16; c++) {
             uint8_t m[3] = { (uint8_t)(0xB0 | c), (uint8_t)(i == 7 ? 91 : 93), x };
@@ -288,16 +295,19 @@ static void mu_send(int src, int i, uint8_t x)
 static void mu_emit(int src, int only)
 {
     const uint8_t *p = v + SYNTHDEF_MU_OFS;
-    for (int i = 0; i < SYNTHDEF_MU_N; i++)
+    if (p[9] != SYNTHDEF_UNSET && ((only < 0 && mu_start) || only == 9)) mu_send(src, 9, p[9]);   // first: it resets the rest
+    for (int i = 0; i < 9; i++)
         if (p[i] != SYNTHDEF_UNSET && (only < 0 || only == i)) mu_send(src, i, p[i]);
 }
 // back to original, par < 0 = everything: what XG System On leaves (0 cent,
 // volume 127, no transpose, Hall 1 and Chorus 1 at return 64, sends 40 and 0)
 static void mu_original(int src, int par)
 {
-    static const uint8_t def[SYNTHDEF_MU_N] = { 64, 127, 0x40, 1, 64, 1, 64, 40, 0 };
+    static const uint8_t def[SYNTHDEF_MU_N] = { 64, 127, 0x40, 1, 64, 1, 64, 40, 0, 0 };
     const uint8_t *p = v + SYNTHDEF_MU_OFS;
-    for (int i = 0; i < SYNTHDEF_MU_N; i++)
+    if (par == 9) { mu_send(src, 9, 0); mu_emit(src, -1); return; }   // XG again, the user's values behind it
+    if (par < 0) mu_send(src, 9, 0);                     // everything: XG first
+    for (int i = 0; i < 9; i++)
         if (par < 0 ? p[i] == SYNTHDEF_UNSET : par == i) mu_send(src, i, def[i]);
     if (par == 3 || par == 5) mu_emit(src, par + 1);   // a type takes its return along: the user's again
 }
@@ -343,7 +353,7 @@ static void emit(int src, int kind, int only)   // only >= 0: that parameter alo
             }
 }
 
-void synthdef_apply(int src) { if (running >= 0) emit(src, running, -1); }
+void synthdef_apply(int src) { if (running < 0) return; mu_start = 1; emit(src, running, -1); mu_start = 0; }
 
 
 // ---- resets ------------------------------------------------------------------------
@@ -390,7 +400,8 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         if (kind == PSEL_KIND_FB01) { if (set) emit(MIDI_SRC_USB, kind, par); else fb_original(MIDI_SRC_USB, par); return; }
         if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way
         if (kind == PSEL_KIND_MU50) {      // a type takes its return along: the user's again behind it
-            if (set) { emit(MIDI_SRC_USB, kind, par); if (par == 3 || par == 5) emit(MIDI_SRC_USB, kind, par + 1); }
+            if (set && par == 9) { emit(MIDI_SRC_USB, kind, 9); emit(MIDI_SRC_USB, kind, -1); }   // the mode resets: the rest again
+            else if (set) { emit(MIDI_SRC_USB, kind, par); if (par == 3 || par == 5) emit(MIDI_SRC_USB, kind, par + 1); }
             else mu_original(MIDI_SRC_USB, par);
             return;
         }

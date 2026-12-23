@@ -267,6 +267,21 @@ static int bat_image(const rl_persona_t *p, rl_image_t *im)
 }
 static volatile int bat_op = -1;
 static void bat_cmd(int op) { bat_op = op; }
+// SysEx 14: the last telemetry frame, from the main loop
+static volatile int diag_req;
+static void diag_cmd(void) { diag_req = 1; }
+static void diag_run(void)
+{
+    if (!diag_req) return;
+    diag_req = 0;
+    uint8_t m[5 + 4 + 80 + 1] = { 0xF0, 0x7D, 'R', 'L', 0x14 };
+    uint32_t n = telem_frames;
+    for (int i = 0; i < 4; i++) m[5 + i] = (uint8_t)(n >> (7 * (3 - i)) & 0x7F);
+    const uint8_t *pl = TELEMETRY_PAYLOAD(&telem_last);
+    for (int i = 0; i < 40; i++) { m[9 + 2 * i] = pl[i] >> 4; m[10 + 2 * i] = pl[i] & 15; }
+    m[sizeof m - 1] = 0xF7;
+    hal_midi_reply(m, sizeof m);
+}
 // SysEx 13 acts on the running persona's battery (the FB-01's when none runs)
 static void bat_run(void)
 {
@@ -477,6 +492,7 @@ int main(void)
     midi_merge_set_sysex_filter(psel_sysex_filter);
     psel_set_bank_info(bank_info);
     psel_set_bat_cmd(bat_cmd);
+    psel_set_diag_cmd(diag_cmd);
     midi_merge_set_tap(midi_tap);
     midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
     if (manifest_ok && psel_init() > 0) {
@@ -519,6 +535,7 @@ int main(void)
             display_tick(hal_millis());
             if (synthdef_take_led()) status_led_refresh();
             bat_run();
+            diag_run();
             if (!usb_audio_streaming) fb01_bat_poll(hal_millis());   // the idle save: not under USB audio (above, boot_current)
             status_led_tick(hal_millis());
             {   // DAC volume idle auto-save (volume.h: never on the change itself)

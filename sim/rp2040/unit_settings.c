@@ -318,8 +318,8 @@ int main(int argc, char **argv)
         memset(&u, 0, sizeof u); strcpy(u.last_persona, "MU50"); u.volume = 80; memset(u.synth, 0xFF, RL_SYNTH_BYTES);
         u.synth[SYNTHDEF_MU_OFS] = 70; u.synth[RL_SYNTH_BYTES - 1] = 5;
         settings_encode(&u, out);
-        CHECK(RL_SETTINGS_MU_OFF == 174 && RL_SETTINGS_REC_LEN == 194 && RL_SETTINGS_REC_LEN <= RL_SETTINGS_SLOT_LEN, "MU50 block: where it is");
-        CHECK(out[143] == 0xFF && out[174] == 'M' && out[175] == 'U' && out[176] == 15, "MU50 block without an FB01 block");
+        CHECK(RL_SETTINGS_MU_OFF == 174 && RL_SETTINGS_REC_LEN == 195 && RL_SETTINGS_REC_LEN <= RL_SETTINGS_SLOT_LEN, "MU50 block: where it is");
+        CHECK(out[143] == 0xFF && out[174] == 'M' && out[175] == 'U' && out[176] == 16, "MU50 block without an FB01 block");
         CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "MU50 block round trip");
         erase_sector(); memcpy(SEC, out, sizeof out); dump("mu50");
         u.synth[119] = 1; settings_encode(&u, out);
