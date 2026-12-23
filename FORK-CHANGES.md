@@ -60,6 +60,14 @@ Newest first. Each entry names the commit, what changed and why.
   silent for a third of a second. Cl45: frame max 208,038 -> 2,406 clocks,
   1,251 of 2,029,322 samples differ from MAME. The benches define
   RL_DPCM_EXACT and stay bit-exact.
+- MU50 AWM: the envelope's decay target is live (swp00_awm, register 0x29).
+  The firmware releases a voice as decay speed (bit 7), then target ff; MAME
+  ends the decay when the level meets the target, so with a sample between the
+  two writes a sustaining voice (level 0, target 0) stopped at full volume for
+  good: the hanging notes, at random as they hang on the sample phase. Now a
+  voice that stopped moves on when the target is raised. Cl45 in MAME: 6
+  voices still at full volume 10 s after the end; with the fix none. The
+  benches define RL_ENV_MAME (and the model the same) and stay bit-exact.
 - Why: the user drops the SC-55 mk1 (later the MT-32) for GM/XG synths; the
   MU50 is the DB50XG's sibling with a display.
 

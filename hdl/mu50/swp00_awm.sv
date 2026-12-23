@@ -682,7 +682,19 @@ module swp00_awm (
             6'h26: begin e_aspd_we <= 1'b1; e_aspd_wd <= d; end
             6'h27: begin e_alvl_we <= 1'b1; e_alvl_wd <= d; end
             6'h28: begin begin e_dspd_we <= 1'b1; e_dspd_wd <= d; end if (d[7]) begin e_mode_we <= 1'b1; e_mode_wd <= DECAY; end end
-            6'h29: begin e_dlvl_we <= 1'b1; e_dlvl_wd <= d; end
+            6'h29: begin
+                e_dlvl_we <= 1'b1; e_dlvl_wd <= d;
+`ifndef RL_ENV_MAME
+                // the target is live: a voice that stopped at its old target
+                // moves on to a higher attenuation. A release comes as speed
+                // (bit 7) then target ff; with a sample between the two, MAME
+                // stops the voice at the old target, full volume, for good:
+                // the hanging notes (random, as it hangs on the sample phase)
+                if (e_mode[ch] == DECAY_DONE && $signed({20'd0, d, 4'd0}) > 32'(e_level[ch])) begin
+                    e_mode_we <= 1'b1; e_mode_wd <= DECAY;
+                end
+`endif
+            end
             6'h30: begin s_format_we <= 1'b1; s_format_wd <= d; end
             6'h31: begin s_address_we <= 1'b1; s_address_wd <= {d, s_address[ch][15:0]}; end
             6'h32: begin s_address_we <= 1'b1; s_address_wd <= {s_address[ch][23:16], d, s_address[ch][7:0]}; end

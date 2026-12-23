@@ -624,6 +624,12 @@ u8 swp00_device::envelope_block::decay_level_r() const
 
 void swp00_device::envelope_block::decay_level_w(u8 data)
 {
+#ifndef RL_ENV_MAME
+	// the hardware's fix (swp00_awm.sv): the target is live, a voice stopped
+	// at its old target moves on to a higher attenuation
+	if(m_envelope_mode == DECAY_DONE && s32(data << 4) > s32(m_envelope_level))
+		m_envelope_mode = DECAY;
+#endif
 	m_decay_level = data;
 }
 
