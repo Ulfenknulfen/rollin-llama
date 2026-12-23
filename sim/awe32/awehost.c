@@ -28,6 +28,18 @@ void emu8k_update(emu8k_t *emu8k);
 
 static emu8k_t E; static int clk; static FILE *rlog; static long nreg;
 static const uint16_t PORT[4] = { 0x620, 0xA20, 0xA22, 0xE20 };
+#ifdef FX
+#include "emu8k_fx.h"
+static int16_t *ROMW; static int16_t RAMBUF[0x40000];
+static void w16(void *c, int port, int cmd, uint16_t v) {
+    (void)c; emufx_write(port, cmd, 0, v); nreg++;
+    if (rlog) fprintf(rlog, "%d %d %03x %04x\n", clk, port, cmd, v);
+}
+static void w32(void *c, int port, int cmd, uint32_t v) {
+    (void)c; emufx_write(port, cmd, 0, v & 0xffff); emufx_write(port, cmd, 1, v >> 16); nreg += 2;
+    if (rlog) fprintf(rlog, "%d %d %03x %08x\n", clk, port, cmd | 0x800, v);
+}
+#else
 static void w16(void *c, int port, int cmd, uint16_t v) {
     (void)c; emu8k_outw(0xE22, cmd, &E); emu8k_outw(PORT[port], v, &E); nreg++;
     if (rlog) fprintf(rlog, "%d %d %03x %04x\n", clk, port, cmd, v);
@@ -36,19 +48,26 @@ static void w32(void *c, int port, int cmd, uint32_t v) {
     (void)c; emu8k_outw(0xE22, cmd, &E); emu8k_outw(PORT[port], v & 0xffff, &E); emu8k_outw(PORT[port] + 2, v >> 16, &E); nreg += 2;
     if (rlog) fprintf(rlog, "%d %d %03x %08x\n", clk, port, cmd | 0x800, v);
 }
+#endif
 
 static FILE *out; static long written;
 static void render(long n) {           /* n samples at 44.1 kHz */
+#ifdef FX
+    for (long i = 0; i < n; i++) { int16_t s[2]; emufx_frame(&s[0], &s[1]); fwrite(s, 2, 2, out); if (getenv("DBG1") && written + i >= 8840 && written + i < 8870) { extern void emufx_dbg_v0(void); emufx_dbg_v0(); } if (getenv("FXDBG") && ((written + i) % 2205) == 0) { extern void emufx_debug(void); emufx_debug(); } }
+    written += n; return;
+#endif
     while (n > 0) {
         int k = n > 512 ? 512 : (int)n; if (getenv("DBG") && k > 64) k = 64;
+        if (getenv("DBG1") && written >= 8840 && written < 8870) { extern void dbg_v0(emu8k_t*, long); k = 1; }
         clk = E.pos + k; emu8k_update(&E);
         for (int i = 0; i < E.pos * 2; i++) {
             int v = E.buffer[i]; if (v > 32767) v = 32767; if (v < -32768) v = -32768;
             int16_t s = (int16_t)v; fwrite(&s, 2, 1, out);
         }
+        if (getenv("DBG1") && written >= 8840 && written < 8870) { extern void dbg_v0(emu8k_t*, long); dbg_v0(&E, written); }
         { extern void dbg_voices(emu8k_t*); static int once; if (getenv("DBG") && written < 1500) dbg_voices(&E); (void)once; }
         written += E.pos;
-        E.pos = 0; memset(E.buffer, 0, sizeof E.buffer);
+        E.pos = 0; clk = 0; memset(E.buffer, 0, sizeof E.buffer);
         memset(E.chorus_in_buffer, 0, sizeof E.chorus_in_buffer); memset(E.reverb_in_buffer, 0, sizeof E.reverb_in_buffer);
         n -= k;
     }
@@ -61,10 +80,21 @@ int main(int argc, char **argv) {
     uint8_t *bank = malloc(bl); fread(bank, 1, bl, f); fclose(f);
     const awe_bank_hdr *h = (const void *)bank;
     if (argc > 6) rlog = fopen(argv[6], "w");
+#ifdef FX
+    { FILE *r = fopen(rom_path, "rb"); ROMW = malloc(1 << 20); size_t n = fread(ROMW, 1, 1 << 20, r); fclose(r); (void)n;
+      /* an AWE-DUMP image starts one word early (86Box shifts it the same way) */
+      if (ROMW[3] == 0x314d && ROMW[4] == 0x474d) { memmove(ROMW, ROMW + 1, (1 << 20) - 2); ROMW[0x7ffff] = 0; }
+      if (h->ram_words) memcpy(RAMBUF, bank + h->off_ram, h->ram_words * 2);
+      emufx_init(ROMW, 1 << 19, RAMBUF, 0x40000); }
+#else
     E.clock = &clk;
     emu8k_init(&E, 0x620, 512);
     if (h->ram_words) memcpy(E.ram, bank + h->off_ram, h->ram_words * 2);
+#endif
     awe_hw hw = { w16, w32, 0 };
+#ifndef FX
+    { extern int dbgf; extern void *dbgv; dbgf = getenv("DBGF") != 0; dbgv = &E.voice[0]; }
+#endif
     if (awe_init(&hw, bank)) { fprintf(stderr, "not an AWEB bank\n"); return 1; }
     fprintf(stderr, "init: %ld register writes\n", nreg);
     out = fopen(argv[5], "wb");

@@ -6,11 +6,13 @@
 #   make           awehost + awe_mkbank
 #   ./awe_mkbank SYNTHGM.SBK gm.aweb
 #   ./awehost awe32.raw gm.aweb song.txt 60 out.s16      (python3 mid2txt.py song.mid song.txt)
+#   ./awefx   the same through emu8k_fx.c, the fixed-point EMU8000 the HDL matches
+#             (Cl45, GM bank: 47.8 dB SNR against 86Box; dry 59 dB)
 EXT    ?= ext
 CORE   := ../../fw/rp2040/core
 CFLAGS := -O2 -w
 
-all: awehost awe_mkbank
+all: awehost awefx awe_mkbank
 
 fetch:
 	mkdir -p $(EXT)
@@ -21,9 +23,13 @@ awehost: awehost.c dbg_voices.c $(CORE)/awe_drv.c $(CORE)/awe_drv.h $(CORE)/awe_
 	mkdir -p gen/86box && cp $(EXT)/86box/src/include/86box/snd_emu8k.h gen/86box/
 	$(CC) $(CFLAGS) -Istub -Igen -I$(CORE) -include stdarg.h -o $@ awehost.c dbg_voices.c $(EXT)/86box/src/sound/snd_emu8k.c $(CORE)/awe_drv.c -lm
 
+awefx: awehost.c dbg_voices.c emu8k_fx.c emu8k_fx.h $(CORE)/awe_drv.c $(CORE)/awe_drv.h $(CORE)/awe_bank.h
+	mkdir -p gen/86box && cp $(EXT)/86box/src/include/86box/snd_emu8k.h gen/86box/
+	$(CC) $(CFLAGS) -DFX -Istub -Igen -I$(CORE) -I. -include stdarg.h -o $@ awehost.c dbg_voices.c $(EXT)/86box/src/sound/snd_emu8k.c emu8k_fx.c $(CORE)/awe_drv.c -lm
+
 awe_mkbank: ../../tools/awe/awe_mkbank.c $(CORE)/awe_bank.h
 	mkdir -p gen && printf '#define DEFAULT_SF_PATH "."\n#define SYSTEM_RCFILE "/dev/null"\n#define VERSION "0.5.1"\n' > gen/config.h
 	$(CC) $(CFLAGS) -Dlinux -DHAVE_CONFIG_H -Igen -I$(EXT)/awesfx/include -I$(CORE) -o $@ ../../tools/awe/awe_mkbank.c $(EXT)/awesfx/awelib/*.c -lm
 
 clean:
-	rm -rf awehost awe_mkbank gen
+	rm -rf awehost awefx awe_mkbank gen
