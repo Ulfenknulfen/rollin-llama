@@ -164,6 +164,30 @@ module tb_rl_psram;
         if (gsb_rvalid) fail($sformatf("burst @%06x blen %0d: extra word", a, blen));
     endtask
 
+    // ---- a wave read and a 4-word burst asked for in the same clock --------------------
+    task automatic wave_and_burst(input int wa, input int ba);
+        int got, n; logic wdone, gg; logic [31:0] expw;
+        @(negedge clk_sys); wvb_addr <= wa[23:0]; wvb_req <= 1'b1; gsb_addr <= ba[22:0]; gsb_blen <= 4'd3; gsb_req <= 1'b1;
+        got = 0; wdone = 0; gg = 0; n = 0;
+        while ((!wdone || got < 4) && n < 2000) begin
+            @(negedge clk_sys); n++;
+            if (wvb_gnt) wvb_req <= 1'b0;
+            if (gsb_gnt) begin gsb_req <= 1'b0; gg = 1; end
+            if (wvb_rvalid) begin
+                wdone = 1;
+                if (wvb_rword !== {sh_get(wa | 1), sh_get(wa & ~1)}) fail($sformatf("wave+burst: wave word @%06x got %08x", wa, wvb_rword));
+            end
+            if (gsb_rvalid) begin
+                expw = {sh_get(ba + 2*got + 1), sh_get(ba + 2*got)};
+                if (!gg) fail($sformatf("wave+burst: a burst word before the burst's grant (%08x)", gsb_word));
+                else if (gsb_word !== expw) fail($sformatf("wave+burst @%06x word %0d: got %08x want %08x", ba, got, gsb_word, expw));
+                got++;
+            end
+        end
+        if (n >= 2000) fail("wave+burst: timeout");
+        repeat (40) begin @(negedge clk_sys); if (gsb_rvalid) fail($sformatf("wave+burst @%06x: extra word %08x", ba, gsb_word)); end
+    endtask
+
     // ---- sequential halfword stream (the ROM push), with an optional gap ------------
     // Verifies the write-combining / burst-write path end to end: data lands in
     // the right chip at the right address, frames stay inside the 1 KB page and
@@ -321,12 +345,13 @@ module tb_rl_psram;
             // the wave port, ROM and sample lines on the burst port): the wave
             // read's word must not end up in the burst
             begin
-                int ks[$]; foreach (shadow[k]) if ((k & 32'h1F) == 0) ks.push_back(k);
-                for (int i = 0; i < 40 && i < ks.size(); i++)
-                    fork
-                        wave_read(ks[(i + 7) % ks.size()] | 32'h3);
-                        begin @(negedge clk_sys); burst_read(ks[i], 3); end
-                    join
+                int wa, ba, nb;
+                nb = 0;
+                foreach (shadow[k]) if ((k & 32'h1F) == 0 && nb < 40) begin
+                    ba = k; wa = (k ^ 32'h40) | 32'h3; nb++;
+                    if (!shadow.exists(wa)) wa = k | 32'h1;
+                    wave_and_burst(wa, ba);
+                end
             end
             $display("[%0t] wave + burst at once done", $realtime);
         end
