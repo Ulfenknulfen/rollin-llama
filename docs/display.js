@@ -10,6 +10,7 @@ export const DISPLAY_BYTES = 147;
 export const TEXT_MS = 5000;             // how long a text message stays at least
 const CG = 80, ON = 144;
 // persona kinds (persona_select.h PSEL_KIND_*)
+import { MU50_CELLS, MU50_ICONS, MU50_W, MU50_H } from './mu50lcd.js';
 export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi', 8: 'fb01', 9: 'mu50' })[kind] ?? null;
 
 export class DisplayState {
@@ -178,13 +179,14 @@ const SC55M = { x: 52, y: 24, w: 7.4, h: 3.1 };     // its level meter
 const MT32 = { w: 132, h: 19, bg: '#9ccc3c', lit: '#13220a', unlit: 'rgba(20, 40, 0, .07)', fields: [[6, 6, 0, 20, null]] };
 // the FB-01's 1 x 16 are the two lines of a 2 x 8 controller
 const FB01 = { w: 108, h: 19, bg: '#7d1010', lit: '#ffb09a', unlit: 'rgba(255, 150, 130, .06)', fields: [[6, 6, 0, 8, null], [54, 6, 40, 8, null]] };
-// the MU50's two HD44780 lines (24 cells each), dark on yellow-green like the original's backlit panel
-const MU50 = { w: 156, h: 26, bg: '#9fb84a', lit: '#1b2410', unlit: 'rgba(27, 36, 16, .06)', fields: [[6, 4, 0, 24, null], [6, 14, 40, 24, null]] };
+// the MU50: its own glass (mu50lcd.js), dark on yellow-green like the original's backlit panel
+const MU50 = { bg: '#a9c64e', lit: '#18220c', unlit: 'rgba(24, 34, 12, .07)' };
 const OFF = { fb01: '#3a0c0c', sc55: '#4a3216', mt32: '#39451f', mu50: '#3c4a1c' };
 
 export function drawDisplay(canvas, s) {
+  if (s.type === 'mu50') return drawMu50(canvas, s);
   if (s.type === 'midi') return s.kind === 4 ? drawMu(canvas, s) : drawChannels(canvas, s);
-  const type = s.type, L = type === 'mt32' ? MT32 : type === 'fb01' ? FB01 : type === 'mu50' ? MU50 : SC55;
+  const type = s.type, L = type === 'mt32' ? MT32 : type === 'fb01' ? FB01 : SC55;
   // whole device pixels per dot, at least as many as the page shows
   const k = Math.max(2, Math.ceil((canvas.clientWidth || 2 * L.w) * (globalThis.devicePixelRatio || 1) / L.w));
   if (canvas.width !== L.w * k || canvas.height !== L.h * k) { canvas.width = L.w * k; canvas.height = L.h * k; }
@@ -224,6 +226,53 @@ export function drawDisplay(canvas, s) {
     g.fillText(String(part + 1), (X + part * W + (W - 1) / 2) * k, (Y + 16 * H + 4) * k);
     g.textAlign = 'left';
   }
+}
+
+// ---- the MU50 -------------------------------------------------------------------------
+// The HD44780's cells 0..23 of each line, each where the glass has it: the big
+// dot matrix (cells 0..16), the small fields and the symbols. A cell's dots and
+// symbols light from its character like any other.
+const MU50_LEGEND = [
+  // [cell, row, bit, text, x, y, align]: legends that light with a dot
+  ...Array.from({ length: 17 }, (_, c) => {
+    const [x0, , dx, , w] = MU50_CELLS[c], a = c ? String(2 * c - 1) : 'A1', b = c ? String(2 * c) : 'A2', bit = c < 9 ? 3 : 4;
+    return [[23, bit, 0, a, x0, 33.8, 'left'], [23, bit, 0, b, x0 + 4 * dx + w, 33.8, 'right']];
+  }).flat(),
+  [23, 0, 0, 'BANK', 28.3, 37.4, 'left'], [23, 0, 0, 'PGM#', 72, 37.4, 'left'],
+  [23, 5, 0, 'BANK', 117.4, 37.4, 'left'], [23, 5, 0, 'PGM#', 161.4, 37.4, 'left'],
+];
+function drawMu50(canvas, s) {
+  const M = 2, W = MU50_W + 2 * M, H = MU50_H + 2 * M;
+  const k = Math.max(2, (canvas.clientWidth || 2 * W) * (globalThis.devicePixelRatio || 1) / W);
+  if (canvas.width !== Math.round(W * k) || canvas.height !== Math.round(H * k)) { canvas.width = Math.round(W * k); canvas.height = Math.round(H * k); }
+  const g = canvas.getContext('2d');
+  g.fillStyle = s.on ? MU50.bg : OFF.mu50; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.save(); g.scale(k, k); g.translate(M, M);
+  // a cell's render position is its display RAM index (line 1 at 40)
+  const lit = (cell, row, bit) => s.on && (s.glyph(cell)[row] >> bit & 1);
+  for (const [c, [x0, y0, dx, dy, w, h]] of Object.entries(MU50_CELLS)) {
+    const rows = s.glyph(+c);
+    for (let r = 0; r < 8; r++)
+      for (let b = 0; b < 5; b++) {
+        g.fillStyle = s.on && rows[r] >> b & 1 ? MU50.lit : MU50.unlit;
+        g.fillRect(x0 + (4 - b) * dx, y0 + r * dy, w, h);
+      }
+  }
+  for (const [c, r, b, t, v] of MU50_ICONS) {
+    g.fillStyle = lit(c, r, b) ? MU50.lit : MU50.unlit;
+    if (t === 'r') { g.fillRect(v[0], v[1], v[2] - v[0], v[3] - v[1]); continue; }
+    g.beginPath(); g.moveTo(v[0], v[1]);
+    for (let i = 2; i < v.length; i += 2) g.lineTo(v[i], v[i + 1]);
+    g.closePath(); g.fill('evenodd');
+  }
+  g.font = '600 2.7px system-ui, sans-serif'; g.textBaseline = 'alphabetic';
+  for (const [c, r, b, text, x, y, align] of MU50_LEGEND) {
+    g.fillStyle = lit(c, r, b) ? MU50.lit : MU50.unlit; g.textAlign = align; g.fillText(text, x, y);
+  }
+  // the MIC / LINE boxes: their text cut out of the lit box
+  g.font = '600 2.9px system-ui, sans-serif'; g.textAlign = 'center';
+  [[1, 'MIC', 38.1], [2, 'LINE', 42.4]].forEach(([r, text, y]) => { g.fillStyle = lit(23, r, 0) ? MU50.bg : 'rgba(0, 0, 0, 0)'; g.fillText(text, 10.26, y); });
+  g.restore();
 }
 
 // ---- the MIDI channels ----------------------------------------------------------------

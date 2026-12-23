@@ -24,7 +24,10 @@ static const double CLK = 64512000.0;
 static int bfsm, blat, fsm, lat, gfsm, glat, gn; static uint32_t baddr, maddr, gaddr;
 static std::deque<int32_t> fifo; static long underruns, frames_out; static double dac_next;
 static std::vector<uint8_t> pk, dmp(65536); static int pk_ok, pk_bad, dq;
-static long disp_writes;
+static long disp_writes; static uint8_t lcd[128]; static int lcd_a; static bool lcd_chg;
+static Vmu50_card *dut_;
+static char lcd_last[64];
+static void lcd_print(double t) { char l[64]; int k = 0; for (int i = 0; i < 24; i++) { uint8_t c = dut_->rootp->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[i]; l[k++] = c >= 32 && c < 127 ? c : '.'; } l[k++] = '|'; for (int i = 0; i < 24; i++) { uint8_t c = dut_->rootp->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[0x40 + i]; l[k++] = c >= 32 && c < 127 ? c : '.'; } l[k] = 0; if (strcmp(l, lcd_last)) { fprintf(stderr, "LCD @%.2f s: |%s|\n", t, l); strcpy(lcd_last, l); } lcd_chg = false; }
 static void service() {
     // wave port: 12 clocks
     switch (bfsm) {
@@ -62,7 +65,9 @@ static void tick() {
     service();
     dut->clk = 0; dut->eval(); dut->clk = 1; dut->eval(); cyc++;
     if (dut->aud_v) { fifo.push_back(dut->aud_l); fifo.push_back(dut->aud_r); }
-    if (dut->disp_v) disp_writes++;
+    if (dut->disp_v) { disp_writes++; uint8_t d = dut->disp_data;
+        if (dut->disp_rs) { lcd[lcd_a & 127] = d; lcd_a = (lcd_a + 1) & 127; lcd_chg = true; }
+        else if (d & 0x80) lcd_a = d & 0x7f; else if (d == 1) { memset(lcd, ' ', sizeof lcd); lcd_a = 0; lcd_chg = true; } else if ((d & 0xfe) == 2) lcd_a = 0; }
 }
 static void push(uint32_t a, uint16_t d) { dut->bl_hi_req = 1; dut->bl_hi_addr = a; dut->bl_hi_wdata = d; do tick(); while (!dut->bl_hi_ack); dut->bl_hi_req = 0; tick(); }
 int main(int argc, char **argv) {
@@ -77,7 +82,7 @@ int main(int argc, char **argv) {
     if (argc > 6) { FILE *f = fopen(argv[6], "r"); char line[4096];
         while (f && fgets(line, sizeof line, f)) { char *p = line; double ms = strtod(p, &p); ev e{ms / 1000.0, {}}; for (;;) { char *q; long v = strtol(p, &q, 16); if (q == p) break; e.b.push_back((uint8_t)v); p = q; } evs.push_back(e); } }
     dut = new Vmu50_card;
-    dut->rst = 1; dut->boot_done = 0; dut->bl_hi_req = 0; dut->ext_midi_wr = 0; dut->aud_hold = 0;
+    dut_ = dut; dut->rst = 1; dut->boot_done = 0; dut->bl_hi_req = 0; dut->ext_midi_wr = 0; dut->aud_hold = 0;
     for (int i = 0; i < 8; i++) tick();
     dut->rst = 0; for (int i = 0; i < 2000; i++) tick();
     for (int w = 0; w < 0x8000; w++) push(0x710000 + w, nv[2 * w] | nv[2 * w + 1] << 8);
@@ -98,11 +103,12 @@ int main(int argc, char **argv) {
         }
         dut->aud_hold = fifo.size() >= 2 * 1024;
         tick();
+        if (lcd_chg && ((cyc - start) % (uint64_t)(CLK / 20)) == 0) lcd_print(t);
         if (((cyc - start) % (uint64_t)CLK) == 0) fprintf(stderr, "%.0f s: %ld frames out, %ld underruns, LCD writes %ld, ROM misses %u, MIDI drops %u, fw_ready %d\n", t, frames_out, underruns, disp_writes, dut->rom_miss_ctr, dut->midi_drop_ctr, dut->fw_ready);
     }
     // the battery read-out of all four quarters
     for (int q = 0; q < 4; q++) { dq = q; push(0x718000 + q, 0); for (long i = 0; i < 400000 && pk_ok < 256 * (q + 1); i++) tick(); }
-    long nbad = 0; for (int i = 0; i < 65536; i++) { int w = i >> 1; uint8_t hi = dut->rootp->mu50_card__DOT__u_core__DOT__ram_h[w], lo = dut->rootp->mu50_card__DOT__u_core__DOT__ram_l[w]; if (dmp[i] != ((i & 1) ? hi : lo)) nbad++; }
+    long nbad = 0; for (int i = 0; i < 65536; i++) { int w = i >> 1; uint8_t hi = dut->rootp->mu50_card__DOT__u_core__DOT__u_ram_h__DOT__mem[w], lo = dut->rootp->mu50_card__DOT__u_core__DOT__u_ram_l__DOT__mem[w]; if (dmp[i] != ((i & 1) ? hi : lo)) nbad++; }
     printf("%ld frames out, %ld underruns, LCD writes %ld, ROM misses %u, wave cache %u/%u; read-out %d packets (%d bad), %ld bytes differ from the RAM\n",
            frames_out, underruns, disp_writes, dut->rom_miss_ctr, dut->wc_hits, dut->wc_misses, pk_ok, pk_bad, nbad);
     fclose(out);

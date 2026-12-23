@@ -33,7 +33,9 @@ Newest first. Each entry names the commit, what changed and why.
   `fb01_bat` takes a descriptor (FB-01 16 KB, MU50 64 KB in four quarters,
   stored in two 32 KB pieces); the RAM is pushed after the content check; an
   empty one sets itself up.
-- Web Llamero: MU50 ROMs (MAME's mu50 set, v1.05), its two LCD lines; the
+- Web Llamero: MU50 ROMs (MAME's mu50 set, v1.05), its LCD as the glass has
+  it (`docs/mu50lcd.js`: the dot cells, symbols and legends where MAME's mulcd
+  puts them); the
   SC-55 mk1 is gone from the ROM list.
 - Why: the user drops the SC-55 mk1 (later the MT-32) for GM/XG synths; the
   MU50 is the DB50XG's sibling with a display.
