@@ -16,7 +16,7 @@ VL := verilator --binary -j 0 --timing --top-module tb_rl_psram -Wno-fatal
 SLOW := +dout=2.69 +din=1.04 +taclk=5.5 +tkoh=1.5
 FAST := +dout=1.16 +din=0.27 +taclk=5.5 +tkoh=1.5
 BSRCS := $(HDL)/rl_psram_ctrl.sv ../models/rl_sim_prims.sv rl_sim_psram.sv rl_sim_psram_pads.sv tb_rl_psram_burst.sv
-run: obj_r3/Vtb obj_r2/Vtb obj_warm/Vtb obj_burst/Vtb
+run: obj_r3/Vtb obj_r2/Vtb obj_warm/Vtb obj_burst/Vtb obj_mu50/Vtb
 	./obj_burst/Vtb $(SLOW)
 	./obj_burst/Vtb $(FAST)
 	./obj_r3/Vtb $(SLOW)
@@ -24,11 +24,16 @@ run: obj_r3/Vtb obj_r2/Vtb obj_warm/Vtb obj_burst/Vtb
 	./obj_r2/Vtb $(SLOW)
 	./obj_r2/Vtb $(FAST)
 	./obj_warm/Vtb $(SLOW)
+	./obj_mu50/Vtb $(SLOW)
+	./obj_mu50/Vtb $(FAST)
 
 obj_r3/Vtb: $(SRCS)
 	$(VL) -GR=3 -GPS_HALF_PS=4069 -GCAP_DLY_NS=1.695 -GRD_LAT=3 -Mdir obj_r3 $(SRCS) -o Vtb
 obj_r2/Vtb: $(SRCS)
 	$(VL) -GR=2 -GPS_HALF_PS=5086 -GCAP_DLY_NS=0.636 -GRD_LAT=3 -Mdir obj_r2 $(SRCS) -o Vtb
+# the MU50: 2 x 64.512 MHz (129.024, half 3875 ps), capture 77.143 deg (1.661 ns)
+obj_mu50/Vtb: $(SRCS)
+	$(VL) -GR=2 -GPS_HALF_PS=3875 -GCAP_DLY_NS=1.661 -GRD_LAT=3 -Mdir obj_mu50 $(SRCS) -o Vtb
 obj_burst/Vtb: $(BSRCS)
 	verilator --binary -j 0 --timing --top-module tb_rl_psram_burst -Wno-fatal -Mdir obj_burst $(BSRCS) -o Vtb
 obj_warm/Vtb: $(SRCS)

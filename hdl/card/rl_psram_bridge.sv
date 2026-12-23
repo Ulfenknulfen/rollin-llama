@@ -148,12 +148,18 @@ module rl_psram_bridge #(
     );
 
     // ---- burst-read word FIFO (clk_ps write side, clk_sys read side) ------------
+    reg         serving_gsb;            // clk_sys: a burst op is in flight (K side below)
     reg  [31:0] gsb_fifo [0:31];
     reg  [4:0]  gsb_wp;                 // clk_ps
     reg  [4:0]  gsb_rp;                 // clk_sys
     always @(posedge clk_ps) begin
         if (reset) gsb_wp <= 5'd0;
-        else if (rb_valid) begin gsb_fifo[gsb_wp] <= rb_data; gsb_wp <= gsb_wp + 5'd1; end
+        // only a burst's words: every 32-bit read publishes its word on rb_valid,
+        // so a wave-port read (the MU50's effects memory) put a stray word in
+        // here, which a burst granted right after took as its first one (the
+        // MU50's ROM and wave caches got shifted lines on the card). serving_gsb
+        // (clk_sys, 2:1 related) is set with the op and cleared after its last word.
+        else if (rb_valid && serving_gsb) begin gsb_fifo[gsb_wp] <= rb_data; gsb_wp <= gsb_wp + 5'd1; end
     end
     always @(posedge clock) begin
         if (reset) begin gsb_rp <= 5'd0; gsb_rd_rvalid <= 1'b0; gsb_rd_word <= 32'd0; end
@@ -224,7 +230,7 @@ module rl_psram_bridge #(
     localparam [3:0] WVB_PRI_MAX = 4'd15;
     localparam [2:0] K_IDLE = 0, K_WAIT = 1, K_FIN = 2, K_WB_WAIT = 3;
     reg  [2:0] k_state;
-    reg        serving_wvb, serving_gsb;
+    reg        serving_wvb;             // (serving_gsb: above, with the burst FIFO)
     reg        wvb_half;
     reg  [3:0] wvb_pri_cnt;
     reg        op_bside;             // the op in flight completes a client op (done pulse)

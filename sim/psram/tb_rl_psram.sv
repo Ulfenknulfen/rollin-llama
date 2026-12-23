@@ -317,6 +317,18 @@ module tb_rl_psram;
             // under a base, and back to back
             base = 7'h2A; burst_read(32'h120000, 15); burst_read(32'h120020, 3); base = 7'd0;
             $display("[%0t] burst reads done: %0d bursts, %0d words", $realtime, gsb_bursts, gsb_words);
+            // a wave read and a burst asked for at once (the MU50: effects memory on
+            // the wave port, ROM and sample lines on the burst port): the wave
+            // read's word must not end up in the burst
+            begin
+                int ks[$]; foreach (shadow[k]) if ((k & 32'h1F) == 0) ks.push_back(k);
+                for (int i = 0; i < 40 && i < ks.size(); i++)
+                    fork
+                        wave_read(ks[(i + 7) % ks.size()] | 32'h3);
+                        begin @(negedge clk_sys); burst_read(ks[i], 3); end
+                    join
+            end
+            $display("[%0t] wave + burst at once done", $realtime);
         end
         // 4. both ports at once
         bg_run = 1;
