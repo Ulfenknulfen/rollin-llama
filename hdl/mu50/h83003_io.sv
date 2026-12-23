@@ -197,6 +197,7 @@ module h83003_io (
     // clock_start from scratch: event = (t / step + 1) * step (+ step when started inside a tick), sequentially
     reg        cs_u, cs_add; reg [63:0] cs_t, cs_x, cs_r; reg [6:0] cs_i; reg [4:0] cs_ret;
     reg [63:0] e_lim; reg e_now; reg [2:0] em_i;
+    reg [31:0] r_delay;                                 // recalc_event: the delay found in S_R
     reg        su;
     assign sci_re = {s_scr[1][4], s_scr[0][4]};
     assign ev_due = (adc_ev != 64'd0 && adc_ev <= now) || (s_ev[0] != 64'd0 && s_ev[0] <= now) || (s_ev[1] != 64'd0 && s_ev[1] <= now) ||
@@ -208,7 +209,7 @@ module h83003_io (
     // E = run the events up to `now`
     localparam [4:0] S_IDLE = 0, S_ACC = 1, S_U0 = 2, S_U1 = 3, S_UMOD = 4, S_U2 = 5, S_R = 6, S_E0 = 7, S_E1 = 8,
                      S_DONE = 9, S_TSTR = 10, S_T1 = 11, S_POST = 12, S_T2 = 13, S_EA = 14,
-                     S_ES = 15, S_CS = 16, S_CSD = 17, S_B0 = 18, S_B1 = 19, S_B2 = 20, S_EM = 21;
+                     S_ES = 15, S_CS = 16, S_CSD = 17, S_B0 = 18, S_B1 = 19, S_B2 = 20, S_EM = 21, S_R2 = 22;
     reg [4:0]  st, ret_u, ret_r, ret_e;
     reg [2:0]  ch, ev_dev;
     reg [63:0] u_time, r_time;
@@ -533,10 +534,12 @@ module h83003_io (
                 st <= ret_u;
             end
             // ---------------------------------------------------- recalc_event(ch, r_time)
+            // (two clocks: the delay, then the event time and its compare)
             S_R: begin : rc
-                reg [16:0] cyc; reg [31:0] delay, nd; reg [15:0] tcnt, cmp; integer k; reg [63:0] ev;
+                reg [16:0] cyc; reg [31:0] delay, nd; reg [15:0] tcnt, cmp; integer k;
+                st <= S_R2;
                 if (!t_act[ch] || !t_div1[ch]) begin
-                    ev = 64'd0;
+                    r_delay <= 32'hffffffff;
                 end else begin
                     cyc = (t_clr[ch] == 2'd1) ? 17'(t_tgr[ch][0]) + 17'd1 : (t_clr[ch] == 2'd2) ? 17'(t_tgr[ch][1]) + 17'd1 : 17'h10000;
                     t_cycle[ch] <= cyc;
@@ -553,10 +556,14 @@ module h83003_io (
                         end
                         if (delay > nd) delay = nd;
                     end
-                    if (delay != 32'hffffffff)
-                        ev = ((((r_time + (64'd1 << t_div[ch])) >> t_div[ch]) + 64'(delay) - 64'd1) << t_div[ch]);
-                    else ev = 64'd0;
+                    r_delay <= delay;
                 end
+            end
+            S_R2: begin : rc2
+                reg [63:0] ev;
+                if (r_delay != 32'hffffffff)
+                    ev = ((((r_time + (64'd1 << t_div[ch])) >> t_div[ch]) + 64'(r_delay) - 64'd1) << t_div[ch]);
+                else ev = 64'd0;
                 r_changed <= (ev != t_ev[ch]);
                 t_ev[ch] <= ev;
                 if (r_update_cpu && ev != t_ev[ch]) begin e_from_acc <= 1'b1; e_lim <= now; e_now <= 1'b1; ret_e <= ret_r; st <= S_E0; end
