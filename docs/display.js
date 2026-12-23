@@ -265,7 +265,20 @@ export function mu50PartAt(fx) {
   return 0;
 }
 function drawMu50(canvas, s) {
-  const glyph = cell => { const c = s.mem[cell]; return c >= 0x80 ? mu50Bars(c) : s.glyph(cell); };
+  // a part picked (a click on its meter): its instrument where the MU50 shows
+  // the voice, as its own PART buttons would: the name in the big cells 9..16,
+  // bank LSB.program at 49..55, the part at 17-18, its MIDI channel at 58-59
+  const mine = {};
+  const f = s.part >= 0 && s.parts ? s.partFields(s.part) : null;
+  if (f) {
+    const put = (at, t) => [...t].forEach((ch, i) => { mine[at + i] = ch.charCodeAt(0); });
+    const w = f.name.split(' '), last = w.length > 1 ? w[w.length - 1].slice(0, 3) : '';
+    const nm = f.name.length <= 8 ? f.name : last ? w.slice(0, -1).join('').slice(0, 7 - last.length) + ' ' + last : f.name.slice(0, 8);
+    const p3 = v => String(v).padStart(3, '0'), d2 = v => String(v).padStart(2, '0');
+    put(9, nm.padEnd(8)); put(17, d2(s.part + 1));
+    put(49, `${p3(s.parts[8 * s.part + 6])}.${p3(f.program + 1)}`); put(58, d2((s.parts[8 * s.part + 7] & 15) + 1));
+  }
+  const glyph = cell => { const c = mine[cell] ?? s.mem[cell]; return c >= 0x80 ? mu50Bars(c) : mine[cell] !== undefined ? fontRows(c) : s.glyph(cell); };
   // the glass, and around it the frame with the panel's printed labels
   const L = 3, T = 3, R = 27, B = 9, W = MU50_W + L + R, H = MU50_H + T + B;
   const k = Math.max(2, (canvas.clientWidth || 2 * W) * (globalThis.devicePixelRatio || 1) / W);

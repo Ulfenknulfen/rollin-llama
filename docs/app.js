@@ -632,18 +632,11 @@ $('lcd').addEventListener('keydown', e => {
   }
   if (step && lcd.type === 'midi') { e.preventDefault(); lcdSelect(lcd.sel + step & 15); }
 });
-// The MU50: a click on a level meter picks that part (again: none) and the line
-// under the display names what it plays, from the programs and banks the board
-// reads in the MIDI it passes on (SysEx 0F, as for the SC-55): GM's names, the
-// XG bank as MSB/LSB; bank 127 is a drum kit.
+// The MU50: a click on a level meter picks that part (again: none), and the
+// display shows what it plays where the MU50 shows its voice (display.js), from
+// the programs and banks the board reads in the MIDI it passes on (SysEx 0F,
+// as for the SC-55): GM's names, XG's bank LSB; bank 127 is a drum kit.
 function mu50Part(p) { if (lcd.parts) { lcd.part = lcd.part === p - 1 ? -1 : p - 1; onLcd(); } }
-function mu50PartText() {
-  const f = lcd.partFields(lcd.part);
-  if (!f) return '';
-  const lsb = lcd.parts[8 * lcd.part + 6], vol = lcd.parts[8 * lcd.part + 2];
-  return tr('Part {p}: {name} · bank {msb}/{lsb} · program {prog} · volume {vol}',
-    { p: lcd.part + 1, name: f.name, msb: f.bank, lsb, prog: f.program + 1, vol });
-}
 // MT-32, CM-32L: text messages shown whole and for a while, or just as the synth does
 try { lcd.clean = localStorage.getItem('lcd-clean') !== '0'; } catch { /* private window */ }
 $('lcd-clean').checked = lcd.clean;
@@ -669,8 +662,6 @@ function onLcd() {
     $('lcd').tabIndex = type === 'midi' || type === 'sc55' && lcd.parts ? 0 : -1;
     $('lcd').classList.toggle('pick', type === 'sc55' && !!lcd.parts);
     $('display-parts').classList.toggle('hidden', type !== 'sc55' || !lcd.parts);
-    $('mu50-part').classList.toggle('hidden', type !== 'mu50' || lcd.part < 0 || !lcd.parts);
-    if (type === 'mu50') $('mu50-part').textContent = mu50PartText();
     $('lcd').classList.toggle('pick', (type === 'mu50' || type === 'sc55') && !!lcd.parts);
     lcd.alt = isBeep(persona.id) || bankOf(persona.id) > 0;
     const moving = type === 'midi' && lcd.fall(now);

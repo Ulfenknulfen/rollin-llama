@@ -468,7 +468,6 @@ export const DE = {
   'Flanger 1': 'Flanger 1',
   'Flanger 2': 'Flanger 2',
   'Return': 'Return-Pegel',
-  'Part {p}: {name} · bank {msb}/{lsb} · program {prog} · volume {vol}': 'Part {p}: {name} · Bank {msb}/{lsb} · Programm {prog} · Lautstärke {vol}',
   'link errors: {e}': 'Übertragungsfehler: {e}',
   'Core: {r} frames/s · without sound: {g} frames (longest {x}) · MIDI bytes lost: {m} · program fetches: {f}/s':
     'Kern: {r} Frames/s · ohne Ton: {g} Frames (längstes {x}) · MIDI-Bytes verloren: {m} · Programm-Nachladen: {f}/s',
