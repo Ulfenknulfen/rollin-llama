@@ -232,7 +232,7 @@ static void trigger_mod(voice_t *v)
 }
 
 /* ------------------------------------------------------------ effects state */
-static int rv_preset = 4;
+static int rv_preset = 4, rv_mute, rv_init_done;
 static int16_t  RV_FB, RV_DAMP, RV_IN, RV_OUT, RV_ER;   /* Q15 */
 static int      rv_echo, rv_echo_per, rv_echo_d[2]; static int16_t rv_echo_fb, rv_echo_g[2];
 static int32_t  rv_comb[2][8][1664]; static int rv_comb_len[2][8], rv_comb_pos[2][8]; static int32_t rv_store[2][8];
@@ -257,6 +257,8 @@ static int32_t cho_line[CHO_SIZE]; static int cho_write; static uint32_t cho_pha
 static int cho_fb, cho_delay, cho_depth; static uint32_t cho_right, cho_lfo;
 static int eq_bass = 5, eq_treble = 9; static int64_t EQC[2][5]; static int64_t eq_z[2][2][2];
 
+#define RVQ 4
+static int32_t sat18(int32_t v) { return v > 131071 ? 131071 : v < -131072 ? -131072 : v; }
 #define MQ15(a, b) ((int32_t)(((int64_t)(a) * (b) + 16384) >> 15))   /* rounded: truncation would bias the feedback loops into a DC offset */
 static int16_t q15(double x) { long v = lrint(x * 32768.0); return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
 
@@ -268,8 +270,14 @@ static void rv_set(int p)
     if (rv_echo) {
         rv_echo_per = ECHO[p - 6].per; rv_echo_fb = q15(ECHO[p - 6].fb);
         for (int c = 0; c < 2; c++) { rv_echo_d[c] = ECHO[p - 6].d[c]; rv_echo_g[c] = q15(ECHO[p - 6].g[c]); }
-        rv_echo_pos = 0; memset(rv_x, 0, sizeof rv_x); memset(rv_z, 0, sizeof rv_z);
     }
+    /* a preset change starts from a clean reverb (the FPGA keeps rooms and echoes in one
+     * memory and clears it): positions, stores and lines zeroed,
+     * the return silent for the 32 frames the clearing takes (1024 words a frame) */
+    memset(rv_comb, 0, sizeof rv_comb); memset(rv_ap, 0, sizeof rv_ap); memset(rv_er, 0, sizeof rv_er);
+    memset(rv_store, 0, sizeof rv_store); memset(rv_comb_pos, 0, sizeof rv_comb_pos); memset(rv_ap_pos, 0, sizeof rv_ap_pos);
+    rv_er_pos = 0; rv_echo_pos = 0; memset(rv_x, 0, sizeof rv_x); memset(rv_z, 0, sizeof rv_z);
+    rv_mute = rv_init_done ? 32 : 0;
     float fb = 0.7f + r[0] * 0.28f;
     RV_FB = q15(fb); RV_DAMP = q15(r[1]); RV_IN = q15(1.0f - fb); RV_OUT = q15(r[3]); RV_ER = q15(ER_GAIN[p]);
 }
@@ -374,7 +382,7 @@ void emufx_init(const int16_t *rom, int romw, int16_t *ram, int ramw)
     }
     memset(rv_comb, 0, sizeof rv_comb); memset(rv_ap, 0, sizeof rv_ap); memset(rv_er, 0, sizeof rv_er); rv_er_pos = 0;
     for (int t = 0; t < 17; t++) ER_W[t] = q15(ER_WF[t]);
-    rv_preset = -1; rv_set(4);
+    rv_init_done = 0; rv_preset = -1; rv_set(4); rv_init_done = 1;
     memset(cho_line, 0, sizeof cho_line); cho_write = 0; cho_phase = 0; cho_fb = cho_delay = cho_depth = 0; cho_right = cho_lfo = 0;
     eq_bass = eq_treble = -1; emufx_fxcfg(FX_EQ_BASS, 5); emufx_fxcfg(FX_EQ_TREBLE, 9); memset(eq_z, 0, sizeof eq_z);
 }
@@ -638,19 +646,19 @@ void emufx_frame(int16_t *outl, int16_t *outr)
     }
     emufx_sums[0] = mix[0]; emufx_sums[1] = mix[1]; emufx_sums[2] = rev; emufx_sums[3] = cho;
     /* reverb */
-    int32_t in = rev * 256;            /* the reverb runs with 8 fraction bits */
+    int32_t in = sat18(rev * RVQ);     /* the reverb runs with 2 fraction bits, 18-bit words */
     int32_t out[2] = { mix[0], mix[1] };
     static int dry = -1; if (dry < 0) dry = getenv("DRY") != 0;
     if (dry) { for (int c = 0; c < 2; c++) { int64_t o = ((int64_t)out[c] * 57737) >> 16; out[c] = (int32_t)(o > 32767 ? 32767 : o < -32768 ? -32768 : o); }
                *outl = (int16_t)out[0]; *outr = (int16_t)out[1]; cur_frames++; return; }
     static int norev = -1, nocho = -1, noeq = -1; if (norev < 0) { norev = !!getenv("NOREV"); nocho = !!getenv("NOCHO"); noeq = !!getenv("NOEQ"); }
-    if (norev) {} else if (rv_echo) {
+    if (norev) {} else if (rv_mute) { rv_mute--; } else if (rv_echo) {
         int pos = rv_echo_pos, old = (pos - rv_echo_per) & 16383;
-        rv_z[pos] = MQ15(rv_echo_fb, rv_x[old] + rv_z[old]);
+        rv_z[pos] = sat18(MQ15(rv_echo_fb, rv_x[old] + rv_z[old]));
         rv_x[pos] = in;
         for (int c = 0; c < 2; c++) {
             int p = (pos - rv_echo_d[c]) & 16383;
-            out[c] += MQ15(rv_x[p] + rv_z[p], rv_echo_g[c]) / 256;
+            out[c] += MQ15(rv_x[p] + rv_z[p], rv_echo_g[c]) / RVQ;
         }
         rv_echo_pos = (pos + 1) & 16383;
     } else {
@@ -670,7 +678,7 @@ void emufx_frame(int16_t *outl, int16_t *outr)
                 int32_t *line = rv_comb[c][i]; int pos = rv_comb_pos[c][i];
                 int32_t o = line[pos];
                 rv_store[c][i] = (int32_t)((((int64_t)o * (32768 - RV_DAMP)) + (int64_t)rv_store[c][i] * RV_DAMP + 16384) >> 15);
-                line[pos] = scaled + MQ15(rv_store[c][i], RV_FB);
+                line[pos] = sat18(scaled + MQ15(rv_store[c][i], RV_FB));
                 if (++pos >= rv_comb_len[c][i]) pos = 0;
                 rv_comb_pos[c][i] = pos;
                 acc += o;
@@ -679,12 +687,12 @@ void emufx_frame(int16_t *outl, int16_t *outr)
             for (int i = 0; i < 4; i++) {
                 int32_t *line = rv_ap[c][i]; int pos = rv_ap_pos[c][i];
                 int32_t b = line[pos];
-                line[pos] = acc + b / 2;
+                line[pos] = sat18(acc + b / 2);
                 if (++pos >= rv_ap_len[c][i]) pos = 0;
                 rv_ap_pos[c][i] = pos;
                 acc = b - acc;
             }
-            out[c] += (MQ15(acc, RV_OUT) + er[c]) / 256;   /* toward zero, as 86Box's float to int */
+            out[c] += (MQ15(acc, RV_OUT) + er[c]) / RVQ;   /* toward zero, as 86Box's float to int */
         }
     }
     /* chorus */
@@ -699,7 +707,7 @@ void emufx_frame(int16_t *outl, int16_t *outr)
             int r0 = rd & (CHO_SIZE - 1), r1 = (rd + 1) & (CHO_SIZE - 1);
             tap[k] = cho_line[r0] + (int32_t)(((int64_t)(cho_line[r1] - cho_line[r0]) * fr) >> 16);
         }
-        cho_line[cho_write] = cho + ((tap[0] * cho_fb + 128) >> 8);
+        cho_line[cho_write] = sat18(cho + ((tap[0] * cho_fb + 128) >> 8));   /* 18-bit words, as the FPGA's */
         cho_write = (cho_write + 1) & (CHO_SIZE - 1);
         cho_phase += cho_lfo << 8;
         out[0] += tap[0]; out[1] += tap[1];
@@ -755,6 +763,29 @@ void emufx_dump_tables(const char *dir)
     dump(dir, "awe_cham_f", 3200, 17, g_cf);
     dump(dir, "awe_cham_qd", 1024, 15, g_qd);
     printf("KF %d KL %d FIDX_MAX %d\n", KF, KL, FIDX_MAX);
+    /* the effect constants, as an include for emu8k_fxu.sv */
+    char path[512]; snprintf(path, sizeof path, "%s/awe_fx_consts.svh", dir);
+    FILE *f = fopen(path, "w");
+    fprintf(f, "// generated by sim/awe32/emu8k_fx.c emufx_dump_tables: the effect constants\n");
+    for (int p = 0; p < 8; p++) {
+        float fb = 0.7f + RV_ROOM[p][0] * 0.28f;
+        fprintf(f, "localparam signed [15:0] RVP%d_FB = %d, RVP%d_DAMP = %d, RVP%d_IN = %d, RVP%d_OUT = %d, RVP%d_ER = %d;\n",
+                p, q15(fb), p, q15(RV_ROOM[p][1]), p, q15(1.0f - fb), p, q15(RV_ROOM[p][3]), p, q15(ER_GAIN[p]));
+    }
+    for (int e = 0; e < 2; e++)
+        fprintf(f, "localparam integer ECHO%d_PER = %d, ECHO%d_D0 = %d, ECHO%d_D1 = %d; localparam signed [15:0] ECHO%d_FB = %d, ECHO%d_G0 = %d, ECHO%d_G1 = %d;\n",
+                e, ECHO[e].per, e, ECHO[e].d[0], e, ECHO[e].d[1], e, q15(ECHO[e].fb), e, q15(ECHO[e].g[0]), e, q15(ECHO[e].g[1]));
+    for (int t = 0; t < 17; t++) fprintf(f, "localparam signed [15:0] ER_W%d = %d; localparam integer ER_T0_%d = %d, ER_T1_%d = %d;\n", t, q15(ER_WF[t]), t, ER_TAP[0][t], t, ER_TAP[1][t]);
+    fclose(f);
+    /* the equaliser coefficients: 12 bass then 12 treble shelves, 5 Q24 words each (b0 b1 b2 a1 a2) */
+    snprintf(path, sizeof path, "%s/awe_eq.hex", dir);
+    f = fopen(path, "w");
+    for (int sh = 0; sh < 2; sh++) for (int i = 0; i < 12; i++) {
+        int64_t q[5]; if (sh) eq_design(q, EQ_T[i][0], EQ_T[i][1], 1); else eq_design(q, EQ_B[i][0], EQ_B[i][1], 0);
+        for (int k = 0; k < 5; k++) fprintf(f, "%08llx\n", (unsigned long long)q[k] & 0xFFFFFFFFull);
+        for (int k = 5; k < 8; k++) fprintf(f, "00000000\n");
+    }
+    fclose(f);
 }
 
 #include <stdlib.h>
@@ -770,3 +801,5 @@ void emufx_debug(void)
 void emufx_dbg_v0(void) { voice_t *v=&V[0]; fprintf(stderr,"fx f%u vol %04x tgt %04x st %d amp %d pend %d addr %06x pitch %04x\n", cur_frames, v->cur_vol, v->vol_target, v->ve.state, v->ve.amp, v->pending, (unsigned)(v->addr>>32), v->pitch); }
 
 void emufx_vdump(int c, uint32_t *o) { voice_t *v=&V[c]; o[0]=v->cur_vol; o[1]=(uint32_t)(v->addr>>32); o[2]=(uint32_t)v->addr; o[3]=v->lp; o[4]=v->bp; o[5]=v->ve.state; o[6]=v->ve.db; o[7]=v->vol_target; o[8]=v->pitch; o[9]=v->oct_curr; o[10]=v->ovs; o[11]=v->me.db; o[12]=(uint32_t)(v->lfo1>>16); o[13]=v->pending; }
+
+void emufx_fxstate(uint32_t *o) { o[0] = rv_preset; o[1] = cho_fb; o[2] = cho_delay; o[3] = cho_depth; o[4] = cho_right; o[5] = cho_lfo; o[6] = eq_bass; o[7] = eq_treble; }
