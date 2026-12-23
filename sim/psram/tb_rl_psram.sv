@@ -354,6 +354,25 @@ module tb_rl_psram;
                 end
             end
             $display("[%0t] wave + burst at once done", $realtime);
+            // the MU50's effects memory, one sample's worth as its MEG asks: 13
+            // 32-bit writes (two halfwords each on the CPU port) and 22 reads on
+            // the wave port, random addresses, one after the other
+            begin
+                realtime t0, t1; int a2, wa; int wl[$]; real tw = 0, tr = 0;
+                t0 = $realtime;
+                for (int smp = 0; smp < 50; smp++) begin
+                    t1 = $realtime;
+                    for (int w = 0; w < 13; w++) begin
+                        a2 = 32'h300000 | (($urandom % 32'h40000) & ~32'h1);
+                        cpu_write(a2, 16'($urandom)); cpu_write(a2 | 1, 16'($urandom)); wl.push_back(a2);
+                    end
+                    tw += $realtime - t1; t1 = $realtime;
+                    for (int r = 0; r < 22; r++) wave_read(wl[$urandom % wl.size()]);
+                    tr += $realtime - t1;
+                end
+                $display("MEG pattern, a sample: 13 writes %0.1f clk_sys, 22 reads %0.1f clk_sys",
+                         tw / (2.0 * R * PS_HALF_PS / 1000.0) / 50, tr / (2.0 * R * PS_HALF_PS / 1000.0) / 50);
+            end
         end
         // 4. both ports at once
         bg_run = 1;

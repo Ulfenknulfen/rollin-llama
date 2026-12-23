@@ -167,6 +167,9 @@
   #synth .acts { display: flex; flex-wrap: wrap; gap: .5rem; }
   #lcd { display: block; margin-top: .8rem; width: 100%; height: auto; border-radius: 6px;
          border: 1px solid var(--line); }
+  #mu50-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: .35rem; margin-top: .6rem; }
+  #mu50-keys.hidden { display: none; }
+  #mu50-keys button { font-size: .78rem; padding: .35rem .3rem; touch-action: none; user-select: none; }
   #lcd.mt32, #lcd.fb01 { max-width: 560px; margin-left: auto; margin-right: auto; }
   /* the cards are numbered as shown: a hidden one does not count */
   main { counter-reset: card; }
@@ -376,6 +379,7 @@
     </p>
     <canvas id="lcd" role="img"></canvas>
     <p class="tag sub hidden" id="lcd-diag"></p>
+    <div class="hidden" id="mu50-keys" role="group" aria-label="MU50 panel"></div>
     <label class="opt hidden" id="lcd-clean-opt"><input type="checkbox" id="lcd-clean" checked>
       <span data-i18n>Show text messages cleanly</span>
       <span class="tag sub" data-i18n>Every text a game or MIDI file sends stays for at least

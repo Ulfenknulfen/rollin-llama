@@ -8,7 +8,7 @@
 // everything else — version read,
 // firmware flash, ROM writes, settings — happens over PICOBOOT (WebUSB) once
 // the board re-enumerates as RPI-RP2.
-import { channelAt, DISPLAY_SYX, DisplayState, displayType, drawDisplay } from './display.js';
+import { mu50PartAt, channelAt, DISPLAY_SYX, DisplayState, displayType, drawDisplay } from './display.js';
 import { REFERENCE_ROMS, PERSONAS, ENGINE_PERSONAS, BB_BEEP_ID, OPL3_DMX_ID, sha1hex, isReference } from './roms.js';
 import { parseManifest, parsePushTable, pushHash, pushedImages, hasUpper,
          imageExtents, romEraseSpans, MANIFEST_OFF, pushTableOff, FWTAB_TBL_OFF, parseFwTables,
@@ -619,6 +619,7 @@ function lcdSelect(c) { if (lcd.type === 'midi' && c >= 0) { lcd.sel = c & 15; o
 // an SC-55's parts: a click on a meter picks one, again or beside the meters = the original panel
 function lcdPart(p) { if (lcd.type === 'sc55' && lcd.parts) { lcd.part = p === lcd.part ? -1 : p; onLcd(); } }
 $('lcd').addEventListener('click', e => {
+  if (lcd.type === 'mu50') { const p = mu50PartAt(e.offsetX / $('lcd').clientWidth); if (p) mu50Part(p); return; }
   const c = channelAt(lcd, e.offsetX / $('lcd').clientWidth, e.offsetY / $('lcd').clientHeight);
   if (lcd.type === 'sc55') lcdPart(c); else lcdSelect(c);
 });
@@ -631,6 +632,38 @@ $('lcd').addEventListener('keydown', e => {
   }
   if (step && lcd.type === 'midi') { e.preventDefault(); lcdSelect(lcd.sel + step & 15); }
 });
+// The MU50's panel keys (SysEx 15, the firmware passes them to the card's key
+// matrix): held while the button is, so its own repeat and combinations work
+// (Part - and Part + together = ALL). A click on a level meter steps PART to
+// that part, as the original's buttons would.
+const MU50_KEYS = [['PLAY', 0], ['EDIT', 1], ['MUTE/SOLO', 2], ['UTIL', 5], ['EFFECT', 6], ['MODE', 10],
+  ['◀ PART', 3], ['PART ▶', 4], ['ALL', [3, 4]], ['◀ SELECT', 8], ['SELECT ▶', 9], ['ENTER', 7], ['EXIT', 12], ['– VALUE', 13], ['VALUE +', 14]];
+let mu50Held = 0;
+const mu50Send = async held => { try { (await midiOut('persona-status'))?.send([0xF0, 0x7D, 0x52, 0x4C, 0x15, held & 0x7F, held >> 7 & 0x7F, held >> 14 & 1, 0xF7]); } catch { /* no MIDI */ } };
+for (const [label, bit] of MU50_KEYS) {
+  const b = document.createElement('button'); b.textContent = label; b.type = 'button';
+  const m = [bit].flat().reduce((a, k) => a | 1 << k, 0);
+  const down = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); mu50Held |= m; mu50Send(mu50Held); };
+  const up = () => { if (!(mu50Held & m)) return; mu50Held &= ~m; mu50Send(mu50Held); };
+  b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) down(e); });
+  b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') up(); });
+  $('mu50-keys').append(b);
+}
+let mu50Stepping = false;
+async function mu50Part(want) {
+  if (mu50Stepping) return;
+  // the part shown now: the two digits in the small cells (render positions 17, 18)
+  const now = parseInt(String.fromCharCode(lcd.mem[17], lcd.mem[18]), 10);
+  if (!(now >= 1 && now <= 16) || now === want) return;
+  mu50Stepping = true;
+  const bit = want > now ? 1 << 4 : 1 << 3;
+  for (let i = 0; i < Math.abs(want - now); i++) {
+    await mu50Send(bit); await new Promise(r => setTimeout(r, 70));
+    await mu50Send(0);   await new Promise(r => setTimeout(r, 90));
+  }
+  mu50Stepping = false;
+}
 // MT-32, CM-32L: text messages shown whole and for a while, or just as the synth does
 try { lcd.clean = localStorage.getItem('lcd-clean') !== '0'; } catch { /* private window */ }
 $('lcd-clean').checked = lcd.clean;
@@ -656,6 +689,8 @@ function onLcd() {
     $('lcd').tabIndex = type === 'midi' || type === 'sc55' && lcd.parts ? 0 : -1;
     $('lcd').classList.toggle('pick', type === 'sc55' && !!lcd.parts);
     $('display-parts').classList.toggle('hidden', type !== 'sc55' || !lcd.parts);
+    $('mu50-keys').classList.toggle('hidden', type !== 'mu50');
+    $('lcd').classList.toggle('pick', type === 'mu50' || (type === 'sc55' && !!lcd.parts));
     lcd.alt = isBeep(persona.id) || bankOf(persona.id) > 0;
     const moving = type === 'midi' && lcd.fall(now);
     drawDisplay($('lcd'), lcd);

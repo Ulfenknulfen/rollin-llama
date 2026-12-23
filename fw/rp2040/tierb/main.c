@@ -37,6 +37,7 @@
 #include "../core/settings.h"
 #include "../core/volume.h"
 #include "usb_audio.h"
+#include "../core/bulk_push.h"
 #include "usb_core1.h"
 
 static telemetry_t telem;
@@ -270,6 +271,16 @@ static void bat_cmd(int op) { bat_op = op; }
 // SysEx 14: the last telemetry frame, from the main loop
 static volatile int diag_req;
 static void diag_cmd(void) { diag_req = 1; }
+// SysEx 15: the MU50's panel keys (the card samples them as its key matrix)
+static volatile int keys_req = -1;
+static void keys_cmd(uint16_t k) { keys_req = k; }
+static void keys_run(void)
+{
+    int k = keys_req;
+    if (k < 0) return;
+    keys_req = -1;
+    if (running >= 0 && psel_kind(running) == PSEL_KIND_MU50) bulk_write_halfword(0x719000u, (uint16_t)k);
+}
 static void diag_run(void)
 {
     if (!diag_req) return;
@@ -493,6 +504,7 @@ int main(void)
     psel_set_bank_info(bank_info);
     psel_set_bat_cmd(bat_cmd);
     psel_set_diag_cmd(diag_cmd);
+    psel_set_keys_cmd(keys_cmd);
     midi_merge_set_tap(midi_tap);
     midi_merge_set_sysex_post(synthdef_post);   // a reset from the music: the synth defaults again
     if (manifest_ok && psel_init() > 0) {
@@ -536,6 +548,7 @@ int main(void)
             if (synthdef_take_led()) status_led_refresh();
             bat_run();
             diag_run();
+            keys_run();
             if (!usb_audio_streaming) fb01_bat_poll(hal_millis());   // the idle save: not under USB audio (above, boot_current)
             status_led_tick(hal_millis());
             {   // DAC volume idle auto-save (volume.h: never on the change itself)

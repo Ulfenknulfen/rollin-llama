@@ -58,6 +58,7 @@ static const char *const bank_names[1 + PSEL_BANK_MAX] = { 0, "OPL3_DMX", "OPL3_
 static int (*bank_info)(int bank, char name[17]);
 static void (*bat_cmd)(int op);
 static void (*diag_cmd)(void);
+static void (*keys_cmd)(uint16_t keys);
 
 static uint8_t  btn_stable, btn_raw_last, btn_long_sent;
 static uint32_t btn_raw_since, btn_press_ms;
@@ -146,6 +147,7 @@ int psel_bank(void)
 void psel_set_bank_info(int (*fn)(int bank, char name[17])) { bank_info = fn; }
 void psel_set_bat_cmd(void (*fn)(int op)) { bat_cmd = fn; }
 void psel_set_diag_cmd(void (*fn)(void)) { diag_cmd = fn; }
+void psel_set_keys_cmd(void (*fn)(uint16_t keys)) { keys_cmd = fn; }
 
 int psel_set_bank(int b)
 {
@@ -297,6 +299,11 @@ int psel_sysex_filter(const uint8_t *syx, uint16_t len)
     // 0x13 <op>: the FB-01's battery (psel_set_bat_cmd)
     if (syx[4] == 0x13 && len == 7 && syx[6] == 0xF7) {
         if (bat_cmd && syx[5] <= 2) bat_cmd(syx[5]);
+        return 1;
+    }
+    // 0x15 <k0> <k1> <k2>: the running synth's panel keys held (psel_set_keys_cmd)
+    if (syx[4] == 0x15 && len == 9 && syx[8] == 0xF7) {
+        if (keys_cmd) keys_cmd((uint16_t)(syx[5] | syx[6] << 7 | (syx[7] & 1) << 14));
         return 1;
     }
     // 0x14: the running card's last telemetry frame (psel_set_diag_cmd)

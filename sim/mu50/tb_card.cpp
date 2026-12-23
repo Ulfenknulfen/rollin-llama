@@ -37,7 +37,8 @@ static void lcd_print(double t) { char l[128]; int k = 0; for (int i = 0; i < 24
 // read 13 clk_sys, a 4-word burst 19 (first word at 13, then one every 2),
 // a CPU read 13, a CPU write 16.
 static int mreal = -1, mbusy = 0, mkind = 0, mcnt = 0;
-static uint64_t mbusy_k[5], mops_k[5], mwait_w;   // MEMREAL: busy clocks and ops per kind (1 wave, 2 burst, 3 CPU read, 4 CPU write), wave-port wait
+static uint64_t mbusy_k[5], mops_k[5], mwait_w;
+static uint64_t gprof[16], gwait_swp, ghold;   // PROF: clocks per bus state of the core, waiting for the SWP to catch up, held (audio FIFO full)   // MEMREAL: busy clocks and ops per kind (1 wave, 2 burst, 3 CPU read, 4 CPU write), wave-port wait
 static void service_real() {
     dut->wvb_gnt = 0; dut->wvb_rvalid = 0; dut->gsb_gnt = 0; dut->gsb_rvalid = 0;
     if (dut->br_rflag && !dut->br_rreq) dut->br_rflag = 0;
@@ -149,6 +150,15 @@ int main(int argc, char **argv) {
             for (int i = 0; i < 24; i++) fprintf(stderr, " %02x", R->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[0x40 + i]); fprintf(stderr, "\n   CG:");
             for (int i = 0; i < 64; i++) fprintf(stderr, "%s%02x", i % 8 ? "" : " ", R->mu50_card__DOT__u_core__DOT__u_board__DOT__cgram[i]); fprintf(stderr, "\n");
         }
+        { static const bool prof = getenv("PROF") != nullptr;
+          if (prof) { auto *R = dut->rootp; uint8_t gs = R->mu50_card__DOT__u_core__DOT__g; gprof[gs & 15]++;
+              if (gs == 0 && R->mu50_card__DOT__u_core__DOT__b_req_c && !R->mu50_card__DOT__u_core__DOT__t_caught) gwait_swp++;
+              if (R->mu50_card__DOT__u_core__DOT__hold) ghold++;
+              if (((cyc - start) % (uint64_t)CLK) == 0) {
+                  static const char *nm[10] = { "idle", "io", "sync", "ack", "bnd", "rom", "swp", "swp2", "mem", "bchk" };
+                  fprintf(stderr, "   core %%:"); for (int i = 0; i < 10; i++) fprintf(stderr, " %s %.1f", nm[i], gprof[i] * 100.0 / CLK);
+                  fprintf(stderr, "  (idle waiting for the SWP %.1f, held %.1f)\n", gwait_swp * 100.0 / CLK, ghold * 100.0 / CLK);
+                  memset(gprof, 0, sizeof gprof); gwait_swp = ghold = 0; } } }
         if (sci_dbg) {   // SCI1 (MIDI): its control and the error flags when they change, the bytes going in
             static uint8_t pscr = 0, pssr = 0;
             uint8_t scr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_scr[1], ssr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_ssr[1] & 0x38;

@@ -168,28 +168,31 @@ module mu50_card #(parameter UCODE = "meg_ucode.hex") (
     end
 
     // ---------------------------------------------------------------- program ROM cache (16 KB, 16-byte lines)
-    reg [5:0]  rc_tag [0:1023];                         // {valid, a[18:14]}
-    reg [31:0] rc_dat [0:4095];
-    reg [10:0] rc_clr;                                  // clearing the tags after reset (bit 10: done)
+    // 64 KB (was 16 KB: ~120,000 misses a second in dense passages, each one
+    // stalls the H8, and with it the machine's time and the sound)
+    localparam integer RCB = 16;                        // log2 of the cache's bytes
+    reg [19-RCB:0] rc_tag [0:(1<<(RCB-4))-1];          // {valid, a[18:RCB]}
+    reg [31:0] rc_dat [0:(1<<(RCB-2))-1];
+    reg [RCB-3:0] rc_clr;                               // clearing the tags after reset (top bit: done)
     localparam [2:0] R_IDLE = 0, R_LOOK = 1, R_MISS = 2, R_FILL = 3, R_DONE = 4;
     reg [2:0]  rst_;
-    reg [5:0]  rt_q; reg [31:0] rd_q;
+    reg [19-RCB:0] rt_q; reg [31:0] rd_q;
     reg [1:0]  rfill_n;
     reg        rom_fill_req, rom_fill_go;               // to the burst arbiter
     always @(posedge clk) begin
         rom_ack <= 1'b0;
-        if (rst) begin rst_ <= R_IDLE; rc_clr <= 11'd0; rom_miss_ctr <= 0; rom_fill_req <= 1'b0; end
-        else if (!rc_clr[10]) begin rc_tag[rc_clr[9:0]] <= 6'd0; rc_clr <= rc_clr + 11'd1; end
+        if (rst) begin rst_ <= R_IDLE; rc_clr <= '0; rom_miss_ctr <= 0; rom_fill_req <= 1'b0; end
+        else if (!rc_clr[RCB-3]) begin rc_tag[rc_clr[RCB-4:0]] <= '0; rc_clr <= rc_clr + 1'b1; end
         else case (rst_)
-        R_IDLE: if (rom_req && !rom_ack) begin rt_q <= rc_tag[rom_addr[13:4]]; rd_q <= rc_dat[rom_addr[13:2]]; rst_ <= R_LOOK; end
-        R_LOOK: if (rt_q == {1'b1, rom_addr[18:14]}) begin
+        R_IDLE: if (rom_req && !rom_ack) begin rt_q <= rc_tag[rom_addr[RCB-1:4]]; rd_q <= rc_dat[rom_addr[RCB-1:2]]; rst_ <= R_LOOK; end
+        R_LOOK: if (rt_q == {1'b1, rom_addr[18:RCB]}) begin
                     rom_data <= rom_addr[1] ? rd_q[31:16] : rd_q[15:0]; rom_ack <= 1'b1; rst_ <= R_DONE;
                 end else begin rom_fill_req <= 1'b1; rfill_n <= 2'd0; rom_miss_ctr <= rom_miss_ctr + 32'd1; rst_ <= R_MISS; end
         R_MISS: if (rom_fill_go) begin rom_fill_req <= 1'b0; rst_ <= R_FILL; end
         R_FILL: if (gsb_rvalid && gs_owner_rom) begin
-                    rc_dat[{rom_addr[13:4], rfill_n}] <= gsb_word;
+                    rc_dat[{rom_addr[RCB-1:4], rfill_n}] <= gsb_word;
                     rfill_n <= rfill_n + 2'd1;
-                    if (rfill_n == 2'd3) begin rc_tag[rom_addr[13:4]] <= {1'b1, rom_addr[18:14]}; rst_ <= R_IDLE; end
+                    if (rfill_n == 2'd3) begin rc_tag[rom_addr[RCB-1:4]] <= {1'b1, rom_addr[18:RCB]}; rst_ <= R_IDLE; end
                 end
         R_DONE: rst_ <= R_IDLE;                         // rom_req drops after the ack
         default: rst_ <= R_IDLE;
@@ -257,7 +260,7 @@ module mu50_card #(parameter UCODE = "meg_ucode.hex") (
                     if (zf_a == DLY_END) zf <= 2'd2;
                     else begin br_addr <= {1'b0, zf_a}; br_wdata <= 16'h0000; br_wreq <= 1'b1; mwho <= 2'd1; zf_a <= zf_a + 24'd1; mst <= M_W; end
                 end else begin
-                    if (rc_clr[10]) core_rst <= 1'b0;
+                    if (rc_clr[RCB-3]) core_rst <= 1'b0;
                     if (m_valid && !m_ready && !r_valid && !core_rst) m_ready <= 1'b1;   // taken at the next edge
                 end
             end

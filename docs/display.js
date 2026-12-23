@@ -254,6 +254,16 @@ function mu50Bars(c) {
     return (h < l ? 0x18 : 0) | (h < r ? 0x03 : 0);
   });
 }
+// The MU50: the part under a click at fx (0..1 of the canvas width) on its
+// level meters, 1..16, or 0 (cells 1..8 of the top row hold parts 1..16, two each)
+export function mu50PartAt(fx) {
+  const x = fx * (MU50_W + 3 + 27) - 3;
+  for (let c = 1; c <= 8; c++) {
+    const [x0, , dx, , w] = MU50_CELLS[c], x1 = x0 + 4 * dx + w;
+    if (x >= x0 - 0.5 && x <= x1 + 0.5) return 2 * c - 1 + (x > (x0 + x1) / 2 ? 1 : 0);
+  }
+  return 0;
+}
 function drawMu50(canvas, s) {
   const glyph = cell => { const c = s.mem[cell]; return c >= 0x80 ? mu50Bars(c) : s.glyph(cell); };
   // the glass, and around it the frame with the panel's printed labels

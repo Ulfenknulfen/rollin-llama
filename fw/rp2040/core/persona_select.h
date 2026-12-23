@@ -58,6 +58,12 @@ void psel_set_bat_cmd(void (*fn)(int op));
 // 80 nibbles, high first> F7 (fmt byte first; all 0 before the first frame).
 // Run from the main loop, as the battery's.
 void psel_set_diag_cmd(void (*fn)(void));
+// F0 7D 52 4C 15 <k0> <k1> <k2> F7: the panel keys held now, 15 bits (k0 bits
+// 0..6, k1 7..13, k2 bit 0 = 14), 1 = held. The MU50 (mu50_card 0x719000):
+// 0 Play, 1 Edit, 2 Mute/Solo, 3 Part -, 4 Part +, 5 Util, 6 Effect, 7 Enter,
+// 8 Select <, 9 Select >, 10 Mode, 12 Exit, 13 Value -, 14 Value +. From the
+// main loop; ignored unless such a synth runs.
+void psel_set_keys_cmd(void (*fn)(uint16_t keys));
 
 // Debounced button. Feed the raw level every loop iteration (pressed = 1).
 // Returns PSEL_BTN_LONG once while a press is held PSEL_LONG_MS, else
