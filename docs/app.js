@@ -596,7 +596,8 @@ function onDiag(d) {
   diagSum.ferr = (diagSum.ferr ?? 0) + ((b(36) - (l.ferr ?? b(36))) & 0xFF); c.ferr = b(36);
   $('lcd-diag').textContent = tr('Core: {r} frames/s · without sound: {g} frames (longest {x}) · MIDI bytes lost: {m} · program fetches: {f}/s',
     { r: Math.round(made), g: diagSum.gaps, x: diagSum.max, m: diagSum.drops, f: Math.round((c.rom - l.rom) / dt) })
-    + ' · ' + tr('link errors: {e}', { e: diagSum.ferr });
+    + ' · ' + tr('link errors: {e}', { e: diagSum.ferr })
+    + (d.length === 93 ? ' · ' + tr('dropped by the board: {n}', { n: d[89] << 14 | d[90] << 7 | d[91] }) : '');
   $('lcd-diag').classList.remove('hidden');
 }
 function updateLcd() {
@@ -1452,7 +1453,7 @@ function onMidiMessage(e) {
       querySynth();
     }
   }
-  if (d.length === 90 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 && d[3] === 0x4C && d[4] === 0x14 && d[89] === 0xF7)
+  if ((d.length === 90 || d.length === 93) && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 && d[3] === 0x4C && d[4] === 0x14 && d[d.length - 1] === 0xF7)
     onDiag(d);
   if (d.length === 9 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x13 && d[8] === 0xF7) {

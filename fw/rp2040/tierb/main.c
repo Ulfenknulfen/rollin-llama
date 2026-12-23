@@ -285,11 +285,13 @@ static void diag_run(void)
 {
     if (!diag_req) return;
     diag_req = 0;
-    uint8_t m[5 + 4 + 80 + 1] = { 0xF0, 0x7D, 'R', 'L', 0x14 };
+    uint8_t m[5 + 4 + 80 + 3 + 1] = { 0xF0, 0x7D, 'R', 'L', 0x14 };
     uint32_t n = telem_frames;
     for (int i = 0; i < 4; i++) m[5 + i] = (uint8_t)(n >> (7 * (3 - i)) & 0x7F);
     const uint8_t *pl = TELEMETRY_PAYLOAD(&telem_last);
     for (int i = 0; i < 40; i++) { m[9 + 2 * i] = pl[i] >> 4; m[10 + 2 * i] = pl[i] & 15; }
+    uint32_t dr = midi_merge_dropped(MIDI_SRC_USB) + midi_merge_dropped(MIDI_SRC_JACK) + midi_merge_dropped(MIDI_SRC_WT);   // messages the board dropped itself
+    m[89] = (uint8_t)(dr >> 14 & 0x7F); m[90] = (uint8_t)(dr >> 7 & 0x7F); m[91] = (uint8_t)(dr & 0x7F);
     m[sizeof m - 1] = 0xF7;
     hal_midi_reply(m, sizeof m);
 }

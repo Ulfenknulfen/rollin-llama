@@ -55,7 +55,8 @@ void psel_set_bank_info(int (*fn)(int bank, char name[17]));   // for SysEx 0E: 
 void psel_set_bat_cmd(void (*fn)(int op));
 // F0 7D 52 4C 14 F7: the running card's last telemetry frame, for a look at its
 // counters -> F0 7D 52 4C 14 <frames seen, 4 x 7 bit> <40 payload bytes as
-// 80 nibbles, high first> F7 (fmt byte first; all 0 before the first frame).
+// 80 nibbles, high first> <MIDI messages the board's merge dropped, 3 x 7 bit> F7
+// (fmt byte first; all 0 before the first frame).
 // Run from the main loop, as the battery's.
 void psel_set_diag_cmd(void (*fn)(void));
 // F0 7D 52 4C 15 <k0> <k1> <k2> F7: the panel keys held now, 15 bits (k0 bits
