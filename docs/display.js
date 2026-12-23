@@ -180,7 +180,7 @@ const MT32 = { w: 132, h: 19, bg: '#9ccc3c', lit: '#13220a', unlit: 'rgba(20, 40
 // the FB-01's 1 x 16 are the two lines of a 2 x 8 controller
 const FB01 = { w: 108, h: 19, bg: '#7d1010', lit: '#ffb09a', unlit: 'rgba(255, 150, 130, .06)', fields: [[6, 6, 0, 8, null], [54, 6, 40, 8, null]] };
 // the MU50: its own glass (mu50lcd.js), dark on yellow-green like the original's backlit panel
-const MU50 = { bg: '#a9c64e', lit: '#18220c', unlit: 'rgba(24, 34, 12, .07)' };
+const MU50 = { bg: '#a9c64e', lit: '#18220c', unlit: 'rgba(24, 34, 12, .07)', frame: '#cdc9bf', ink: '#26262a' };
 const OFF = { fb01: '#3a0c0c', sc55: '#4a3216', mt32: '#39451f', mu50: '#3c4a1c' };
 
 export function drawDisplay(canvas, s) {
@@ -241,13 +241,24 @@ const MU50_LEGEND = [
   [23, 0, 0, 'BANK', 28.3, 37.4, 'left'], [23, 0, 0, 'PGM#', 72, 37.4, 'left'],
   [23, 5, 0, 'BANK', 117.4, 37.4, 'left'], [23, 5, 0, 'PGM#', 161.4, 37.4, 'left'],
 ];
+// the labels printed below the glass: what each field at the bottom shows (x: its middle)
+const MU50_PANEL = [['PART', 15], ['MIDI', 42], ['BANK/PGM#', 74.2], ['VOL', 98.3], ['EXP', 112.4], ['PAN', 126.8],
+  ['REV', 141.6], ['CHO', 156.3], ['VAR', 171], ['KEY', 187]];
 function drawMu50(canvas, s) {
-  const M = 2, W = MU50_W + 2 * M, H = MU50_H + 2 * M;
+  // the glass, and around it the frame with the panel's printed labels
+  const L = 3, T = 3, R = 27, B = 9, W = MU50_W + L + R, H = MU50_H + T + B;
   const k = Math.max(2, (canvas.clientWidth || 2 * W) * (globalThis.devicePixelRatio || 1) / W);
   if (canvas.width !== Math.round(W * k) || canvas.height !== Math.round(H * k)) { canvas.width = Math.round(W * k); canvas.height = Math.round(H * k); }
   const g = canvas.getContext('2d');
-  g.fillStyle = s.on ? MU50.bg : OFF.mu50; g.fillRect(0, 0, canvas.width, canvas.height);
-  g.save(); g.scale(k, k); g.translate(M, M);
+  g.fillStyle = MU50.frame; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.save(); g.scale(k, k);
+  g.fillStyle = MU50.ink; g.font = '600 3.2px system-ui, sans-serif'; g.textBaseline = 'alphabetic';
+  g.textAlign = 'center';
+  for (const [text, x] of MU50_PANEL) g.fillText(text, L + x, T + MU50_H + 5.6);
+  g.textAlign = 'left'; g.font = '600 2.9px system-ui, sans-serif';
+  ['XG', 'TG300B', 'C/M', 'PERFORM'].forEach((text, i) => g.fillText(text, L + MU50_W + 2, T + 41 + 5 * i));
+  g.translate(L, T);
+  g.fillStyle = s.on ? MU50.bg : OFF.mu50; g.fillRect(-1, -1, MU50_W + 2, MU50_H + 2);
   // a cell's render position is its display RAM index (line 1 at 40)
   const lit = (cell, row, bit) => s.on && (s.glyph(cell)[row] >> bit & 1);
   for (const [c, [x0, y0, dx, dy, w, h]] of Object.entries(MU50_CELLS)) {
