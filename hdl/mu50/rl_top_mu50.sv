@@ -70,7 +70,7 @@ module rl_top_mu50 #(
         if (sys_rst)           fw_ready_sticky <= 1'b0;
         else if (fw_ready_lvl) fw_ready_sticky <= 1'b1;
 
-    rl_clkgen #(.VCO_MULT(36.75), .SYS_DIV(14), .PS_DIV(7), .PS_CAP_PHASE_DEG(75.0), .AUD_DIV(80)) u_clkgen (
+    rl_clkgen #(.VCO_MULT(36.75), .SYS_DIV(14), .PS_DIV(7), .PS_CAP_PHASE_DEG(77.143), .AUD_DIV(80)) u_clkgen (
         .clk_24576_pin(clk24m),
         .clk_sys(clk_sys), .clk_ps(clk_ps), .clk_ps_cap(clk_ps_cap),
         .clk_mclk(clk_mclk), .clk_aud(clk_aud),
