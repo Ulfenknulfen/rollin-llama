@@ -63,6 +63,7 @@ typedef struct {
 } voice_t;
 
 static voice_t V[NVOICE];
+int32_t emufx_sums[4];               /* the frame's voice sums: mix l, r, reverb, chorus send */
 static const int16_t *ROM; static int ROMW; static int16_t *RAM; static int RAMW;
 static uint16_t hwcf1, hwcf2, hwcf3; static uint32_t hwcf4, hwcf5, hwcf6, hwcf7;
 static uint16_t init1[32], init2[32], init3[32], init4[32];
@@ -635,6 +636,7 @@ void emufx_frame(int16_t *outl, int16_t *outr)
         v->ccca = (v->ccca & 0xFF000000u) | (uint32_t)((v->addr >> 32) & 0xFFFFFF);
         v->frac16 = (uint16_t)(v->addr >> 16);
     }
+    emufx_sums[0] = mix[0]; emufx_sums[1] = mix[1]; emufx_sums[2] = rev; emufx_sums[3] = cho;
     /* reverb */
     int32_t in = rev * 256;            /* the reverb runs with 8 fraction bits */
     int32_t out[2] = { mix[0], mix[1] };
@@ -720,7 +722,40 @@ void emufx_frame(int16_t *outl, int16_t *outr)
     cur_frames++;
 }
 
-void emufx_dump_tables(const char *dir) { (void)dir; }
+static void dump(const char *dir, const char *name, int n, int bits, long long (*get)(int))
+{
+    char path[512]; snprintf(path, sizeof path, "%s/%s.hex", dir, name);
+    FILE *f = fopen(path, "w");
+    unsigned long long mask = bits >= 64 ? ~0ull : ((1ull << bits) - 1);
+    for (int i = 0; i < n; i++) fprintf(f, "%0*llx\n", (bits + 3) / 4, (unsigned long long)get(i) & mask);
+    fclose(f);
+}
+static long long g_w(int i) { /* four Q14 weights in 15-bit fields, w3 in the top */
+    return ((long long)(W[i][3] & 0x7FFF) << 45) | ((long long)(W[i][2] & 0x7FFF) << 30) | ((long long)(W[i][1] & 0x7FFF) << 15) | (W[i][0] & 0x7FFF); }
+static long long g_pm(int i) { return PITCH_M[i]; }
+static long long g_vm(int i) { return VOL_M[i]; }
+static long long g_dec(int i) { return DECAY[i]; }
+static long long g_ma(int i) { return MOD_ATK[i]; }
+static long long g_ms(int i) { return MOD_SHAPE[i]; }
+static long long g_ls(int i) { return (long long)LFO_SPEED[i]; }
+static long long g_h(int i) { return HEIGHT[i]; }
+static long long g_cf(int i) { return CHAM_F[i]; }
+static long long g_qd(int i) { return CHAM_QD[i >> 6][i & 63]; }
+void emufx_dump_tables(const char *dir)
+{
+    if (!KF) make_tables();
+    dump(dir, "awe_w", 1024, 60, g_w);
+    dump(dir, "awe_pitch_m", 4096, 32, g_pm);
+    dump(dir, "awe_vol_m", 4096, 17, g_vm);
+    dump(dir, "awe_decay", 128, 28, g_dec);
+    dump(dir, "awe_mod_atk", 128, 22, g_ma);
+    dump(dir, "awe_mod_shape", 2049, 22, g_ms);
+    dump(dir, "awe_lfo_speed", 256, 48, g_ls);
+    dump(dir, "awe_height", 256, 16, g_h);
+    dump(dir, "awe_cham_f", 3200, 17, g_cf);
+    dump(dir, "awe_cham_qd", 1024, 15, g_qd);
+    printf("KF %d KL %d FIDX_MAX %d\n", KF, KL, FIDX_MAX);
+}
 
 #include <stdlib.h>
 void emufx_debug(void)
@@ -733,3 +768,5 @@ void emufx_debug(void)
 }
 
 void emufx_dbg_v0(void) { voice_t *v=&V[0]; fprintf(stderr,"fx f%u vol %04x tgt %04x st %d amp %d pend %d addr %06x pitch %04x\n", cur_frames, v->cur_vol, v->vol_target, v->ve.state, v->ve.amp, v->pending, (unsigned)(v->addr>>32), v->pitch); }
+
+void emufx_vdump(int c, uint32_t *o) { voice_t *v=&V[c]; o[0]=v->cur_vol; o[1]=(uint32_t)(v->addr>>32); o[2]=(uint32_t)v->addr; o[3]=v->lp; o[4]=v->bp; o[5]=v->ve.state; o[6]=v->ve.db; o[7]=v->vol_target; o[8]=v->pitch; o[9]=v->oct_curr; o[10]=v->ovs; o[11]=v->me.db; o[12]=(uint32_t)(v->lfo1>>16); o[13]=v->pending; }

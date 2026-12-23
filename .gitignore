@@ -116,3 +116,5 @@ sim/awe32/gen/
 sim/awe32/awehost
 sim/awe32/awe_mkbank
 sim/awe32/awefx
+sim/awe32/obj_*/
+sim/awe32/build_*.log

@@ -640,7 +640,7 @@ static void control(int c, int n, int v)
 /* ------------------------------------------------------------------- API */
 int awe_init(const awe_hw *h, const void *bank)
 {
-    const awe_bank_hdr *b = bank;
+    const awe_bank_hdr *b = (const awe_bank_hdr *)bank;
     if (!b || b->magic != AWE_BANK_MAGIC || b->ver != AWE_BANK_VER) return -1;
     hw = h; bk = b;
     bk_pre = (const awe_preset *)((const uint8_t *)b + b->off_presets);
