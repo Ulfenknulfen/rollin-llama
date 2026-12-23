@@ -104,6 +104,13 @@ int main(int argc, char **argv) {
         dut->aud_hold = fifo.size() >= 2 * 1024;
         tick();
         if (lcd_chg && ((cyc - start) % (uint64_t)(CLK / 20)) == 0) lcd_print(t);
+        if (getenv("SCI_DBG")) {   // SCI1 (MIDI): its control and the error flags when they change, the bytes going in
+            static uint8_t pscr = 0, pssr = 0;
+            uint8_t scr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_scr[1], ssr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_ssr[1] & 0x38;
+            if (scr != pscr || ssr != pssr) fprintf(stderr, "%.4f s: SCR1 %02x SSR1 errors %02x\n", t, scr, ssr);
+            pscr = scr; pssr = ssr;
+            if (dut->ext_midi_wr && dut->fw_ready) fprintf(stderr, "%.4f s: in %02x\n", t, dut->ext_midi_byte);
+        }
         if (((cyc - start) % (uint64_t)CLK) == 0) fprintf(stderr, "%.0f s: %ld frames out, %ld underruns, LCD writes %ld, ROM misses %u, MIDI drops %u, fw_ready %d\n", t, frames_out, underruns, disp_writes, dut->rom_miss_ctr, dut->midi_drop_ctr, dut->fw_ready);
     }
     // the battery read-out of all four quarters

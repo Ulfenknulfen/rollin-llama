@@ -128,21 +128,30 @@ module mu50_card #(parameter UCODE = "meg_ucode.hex") (
     // ---------------------------------------------------------------- MIDI in: bytes -> SCI1's line
     reg [7:0] mq [0:255]; reg [8:0] mq_w, mq_r;
     reg [3:0] mbit;                                     // 0 idle, 1 start, 2..9 data, 10 stop
-    reg [7:0] msh; reg [63:0] mt;
+    reg [7:0] msh; reg [63:0] mt; reg msync;
     always @(posedge clk) begin
-        if (rst) begin mq_w <= 0; mq_r <= 0; mbit <= 0; bnd_v <= 1'b0; midi_drop_ctr <= 0; mt <= 0; end
+        if (rst) begin mq_w <= 0; mq_r <= 0; mbit <= 0; bnd_v <= 1'b0; midi_drop_ctr <= 0; mt <= 0; msync <= 1'b0; end
         else begin
-            if (ext_midi_wr) begin
+            // MIDI only once the firmware listens, from a status byte on: music that
+            // goes on through a persona switch would otherwise reach a booting MU50
+            // mid-message ("Illegal Data!", as on the original)
+            if (!fw_ready) msync <= 1'b0;
+            else if (ext_midi_wr && ext_midi_byte >= 8'h80 && ext_midi_byte < 8'hF8) msync <= 1'b1;
+            if (ext_midi_wr && fw_ready && (msync || ext_midi_byte >= 8'h80)) begin
                 if (9'(mq_w - mq_r) < 9'd256) begin mq[mq_w[7:0]] <= ext_midi_byte; mq_w <= mq_w + 9'd1; end
                 else midi_drop_ctr <= midi_drop_ctr + 16'd1;
             end
             if (bnd_take) begin
                 bnd_v <= 1'b0;
-                if (mbit == 4'd10) mbit <= 4'd0;
-                else begin mbit <= mbit + 4'd1; mt <= mt + 64'd320; end
+                // every bit lasts its 320 cycles, the stop bit too: a byte queued
+                // right behind starts after it (it used to start on it, a framing
+                // error: "Illegal Data!" and lost MIDI whenever bytes came close)
+                mbit <= (mbit == 4'd10) ? 4'd0 : mbit + 4'd1; mt <= mt + 64'd320;
             end else if (!bnd_v && !core_rst) begin
                 if (mbit == 4'd0) begin
-                    if (mq_w != mq_r) begin
+                    // only once the firmware has its receiver on (SCR.RE): bits sent
+                    // before that end up as a broken byte, "Illegal Data!" on the LCD
+                    if (mq_w != mq_r && fw_ready) begin
                         // a new byte: its start bit now, or right after the previous stop bit
                         msh <= mq[mq_r[7:0]]; mq_r <= mq_r + 9'd1; mbit <= 4'd1;
                         if (mt < vcyc + 64'd1) mt <= vcyc + 64'd1;

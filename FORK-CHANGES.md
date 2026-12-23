@@ -37,6 +37,9 @@ Newest first. Each entry names the commit, what changed and why.
   it (`docs/mu50lcd.js`: the dot cells, symbols and legends where MAME's mulcd
   puts them); the
   SC-55 mk1 is gone from the ROM list.
+- MIDI into the MU50 card: the stop bit lasts its time (bytes close together
+  were framing errors, "Illegal Data!" and no sound); bytes only once the
+  MU50 listens (SCI1 RE and RIE), from a status byte on.
 - Why: the user drops the SC-55 mk1 (later the MT-32) for GM/XG synths; the
   MU50 is the DB50XG's sibling with a display.
 
