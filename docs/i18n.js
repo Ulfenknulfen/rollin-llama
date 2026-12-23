@@ -475,8 +475,11 @@ export const DE = {
   'Mode': 'Modus',
   'XG': 'XG',
   'TG300B': 'TG300B',
-  'TG300B is the MU50\'s GS mode (what a GS Reset switches it to). The board sends it at the start and at once when you change it; the music can switch it again (GS Reset, XG System On).':
-    'TG300B ist der GS-Modus des MU50 (dorthin schaltet ein GS Reset). Das Board schickt ihn beim Start und sofort, wenn du ihn änderst; die Musik kann ihn wieder umschalten (GS Reset, XG System On).',
+  'C/M': 'C/M',
+  'DOC': 'DOC',
+  'PERFORM': 'PERFORM',
+  'The MU50\'s sound module mode, set at the start and at once when you change it. XG and TG300B (its GS mode) by message, C/M (MT-32 sounds), DOC (Disk Orchestra) and PERFORM (performances) by its MODE and VALUE keys, which the board presses itself. The music can switch it again (GS Reset, XG System On; not out of C/M).':
+    'Der Klangmodus des MU50, gesetzt beim Start und sofort beim Ändern. XG und TG300B (sein GS-Modus) per Nachricht, C/M (MT-32-Klänge), DOC (Disk Orchestra) und PERFORM (Performances) über seine Tasten MODE und VALUE, die das Board selbst drückt. Die Musik kann ihn wieder umschalten (GS Reset, XG System On; nicht aus C/M heraus).',
   'Panning delay': 'Panning-Delay',
   'Chorus 1': 'Chorus 1',
   'Chorus 2': 'Chorus 2',

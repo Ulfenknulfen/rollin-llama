@@ -979,8 +979,8 @@ const FB_PARAMS = [
 // System On leaves, and the board sends it itself.
 const MU_PARAMS = [
   { h: 'System' },
-  { i: 9, label: 'Mode', options: ['XG', 'TG300B'], start: 0,
-    hint: 'TG300B is the MU50\'s GS mode (what a GS Reset switches it to). The board sends it at the start and at once when you change it; the music can switch it again (GS Reset, XG System On).' },
+  { i: 9, label: 'Mode', options: ['XG', 'TG300B', 'C/M', 'DOC', 'PERFORM'], start: 0,
+    hint: 'The MU50\'s sound module mode, set at the start and at once when you change it. XG and TG300B (its GS mode) by message, C/M (MT-32 sounds), DOC (Disk Orchestra) and PERFORM (performances) by its MODE and VALUE keys, which the board presses itself. The music can switch it again (GS Reset, XG System On; not out of C/M).' },
   { i: 0, label: 'Master tune', min: 0, max: 127, start: 64, fmt: v => sgn(v - 64) + ' cent' },
   { i: 1, label: 'Master volume', min: 0, max: 127, start: 127 },
   { i: 2, label: 'Transpose', min: 0x28, max: 0x58, start: 0x40, fmt: v => sgn(v - 64) + ' st' },

@@ -274,6 +274,27 @@ static void diag_cmd(void) { diag_req = 1; }
 // SysEx 15: the MU50's panel keys (the card samples them as its key matrix)
 static volatile int keys_req = -1;
 static void keys_cmd(uint16_t k) { keys_req = k; }
+// The MU50's sound module mode by its panel (synthdef_take_mu_keys): MODE,
+// VALUE - four times (the list starts at XG), VALUE + to the mode, EXIT; each
+// key held 120 ms, 250 ms between. Simulated on mu50_card: the mode changes
+// with each VALUE step, as on the original.
+static uint16_t mk_seq[16]; static int mk_n, mk_i, mk_down; static uint32_t mk_ms;
+static void mu_keys_run(void)
+{
+    int m = synthdef_take_mu_keys();
+    if (m && running >= 0 && psel_kind(running) == PSEL_KIND_MU50) {
+        mk_n = 0; mk_seq[mk_n++] = 1u << 10;
+        for (int i = 0; i < 4; i++) mk_seq[mk_n++] = 1u << 13;
+        for (int i = 1; i < m; i++) mk_seq[mk_n++] = 1u << 14;
+        mk_seq[mk_n++] = 1u << 12;
+        mk_i = 0; mk_down = 0; mk_ms = hal_millis() - 1000;
+    }
+    if (mk_i >= mk_n) return;
+    if (running < 0 || psel_kind(running) != PSEL_KIND_MU50) { mk_i = mk_n = 0; return; }
+    uint32_t now = hal_millis();
+    if (!mk_down && now - mk_ms >= 250) { bulk_write_halfword(0x719000u, mk_seq[mk_i]); mk_down = 1; mk_ms = now; }
+    else if (mk_down && now - mk_ms >= 120) { bulk_write_halfword(0x719000u, 0); mk_down = 0; mk_ms = now; mk_i++; }
+}
 static void keys_run(void)
 {
     int k = keys_req;
@@ -551,6 +572,7 @@ int main(void)
             bat_run();
             diag_run();
             keys_run();
+            mu_keys_run();
             if (!usb_audio_streaming) fb01_bat_poll(hal_millis());   // the idle save: not under USB audio (above, boot_current)
             status_led_tick(hal_millis());
             {   // DAC volume idle auto-save (volume.h: never on the change itself)

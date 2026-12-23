@@ -90,6 +90,10 @@ int  synthdef_get(int kind, int par);        // value, or -1 for original
 int  synthdef_set(int kind, int par, int value);
 void synthdef_running(int kind);             // the persona now running, -1 none
 void synthdef_apply(int src);                // the running persona's values, queued on src
+// The MU50's sound module mode beyond XG and TG300B (2 C/M, 3 DOC, 4 PERFORM)
+// has no message: the board presses the panel keys for it (main.c). Set by
+// synthdef; 0 = nothing pending, else the wanted mode + 1.
+int  synthdef_take_mu_keys(void);
 // midi_merge SysEx post tap (midi_merge_set_sysex_post): a reset -> apply
 void synthdef_post(int src, const uint8_t *syx, uint16_t len);
 // card-manager commands 08..0B (len and F7 checked by the caller's frame)
