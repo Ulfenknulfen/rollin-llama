@@ -662,7 +662,7 @@ function onLcd() {
     $('lcd').className = type;
     $('lcd').tabIndex = type === 'midi' || type === 'sc55' && lcd.parts ? 0 : -1;
     $('lcd').classList.toggle('pick', type === 'sc55' && !!lcd.parts);
-    $('display-parts').classList.toggle('hidden', type !== 'sc55' || !lcd.parts);
+    $('display-parts').classList.toggle('hidden', (type !== 'sc55' && type !== 'mu50') || !lcd.parts);
     $('lcd').classList.toggle('pick', (type === 'mu50' || type === 'sc55') && !!lcd.parts);
     lcd.alt = isBeep(persona.id) || bankOf(persona.id) > 0;
     const moving = type === 'midi' && lcd.fall(now);

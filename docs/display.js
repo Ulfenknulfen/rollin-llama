@@ -278,6 +278,23 @@ function drawMu50(canvas, s) {
     put(9, nm.padEnd(8)); put(17, d2(s.part + 1));
     put(49, `${p3(s.parts[8 * s.part + 6])}.${p3(f.program + 1)}`); put(58, d2((s.parts[8 * s.part + 7] & 15) + 1));
   }
+  // ...and its settings on the glass's own gauges: VOL (cell 0x13, the left
+  // stack, bottom up), PAN (seven rays of cell 0x3f, left to right), REV and
+  // CHO (its fans, smallest arc first); EXP and VAR the board does not follow:
+  // dark. KEY stays the MU50's own.
+  const ico = {};
+  if (f) {
+    const q = 8 * s.part, bars = v => Math.round(v * 8 / 127);
+    for (let r = 0; r < 8; r++) {
+      ico[`19.${r}.4`] = 7 - r < bars(s.parts[q + 2]);
+      ico[`19.${r}.0`] = false;
+      ico[`63.${r}.3`] = 7 - r < bars(s.parts[q + 4]);
+      ico[`63.${r}.2`] = 7 - r < bars(s.parts[q + 5]);
+      ico[`63.${r}.1`] = false;
+    }
+    const pan = s.parts[q + 3] & 127, ray = 4 - Math.max(-3, Math.min(3, Math.round((pan - 64) / 64 * 3)));
+    for (let r = 1; r < 8; r++) ico[`63.${r}.0`] = r === ray;
+  }
   const glyph = cell => { const c = mine[cell] ?? s.mem[cell]; return c >= 0x80 ? mu50Bars(c) : mine[cell] !== undefined ? fontRows(c) : s.glyph(cell); };
   // the glass, and around it the frame with the panel's printed labels
   const L = 3, T = 3, R = 27, B = 9, W = MU50_W + L + R, H = MU50_H + T + B;
@@ -294,7 +311,7 @@ function drawMu50(canvas, s) {
   g.translate(L, T);
   g.fillStyle = s.on ? MU50.bg : OFF.mu50; g.fillRect(-1, -1, MU50_W + 2, MU50_H + 2);
   // a cell's render position is its display RAM index (line 1 at 40)
-  const lit = (cell, row, bit) => s.on && (glyph(cell)[row] >> bit & 1);
+  const lit = (cell, row, bit) => s.on && (ico[`${cell}.${row}.${bit}`] ?? (glyph(cell)[row] >> bit & 1));
   for (const [c, [x0, y0, dx, dy, w, h]] of Object.entries(MU50_CELLS)) {
     const rows = glyph(+c);
     for (let r = 0; r < 8; r++)
