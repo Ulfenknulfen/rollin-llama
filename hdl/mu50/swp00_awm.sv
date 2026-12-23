@@ -226,6 +226,19 @@ module swp00_awm (
     reg  [15:0] pitch;
     reg  [23:0] w_addr;
     reg  [7:0]  dbyte;                   // dpcm: the byte of this step
+    // dpcm: steps taken this sample. MAME steps every byte up to the stream
+    // position, and after a loop wrap from byte 1 again: a voice reprogrammed
+    // with a loop far behind its position (Cl45: loop 73 at position 13,000)
+    // then decodes ~13,000 bytes every sample for ~190 samples, 150,000 clocks
+    // a frame on the card, and the sound stops for a third of a second. From
+    // DPCM_MAX steps on the frame goes on with the stream where it got to; the
+    // rest follows in the next samples. Only such voices differ from MAME.
+    reg  [8:0]  dcnt;
+`ifdef RL_DPCM_EXACT
+    localparam integer DPCM_MAX = 0;                 // MAME's way, for the bit-exact benches
+`else
+    localparam integer DPCM_MAX = 256;
+`endif
     reg  [24:0] w_k;                     // filter: the coefficient of this sample
     reg  [7:0]  x_aspd, x_alvl, x_dspd, x_dlvl; reg signed [15:0] x_level; reg [1:0] x_mode;
     wire [31:0] istep_attack_n = {27'd0, istep({2'b0, x_aspd[6:0]} + {1'b0, 6'(x_level >>> 7), 2'b00}, sc)};
@@ -326,7 +339,7 @@ module swp00_awm (
                 if (e_mode[ch] != DECAY_DONE || e_level[ch] < 16'sh800) begin
                     w_pos <= s_pos[ch]; w_pos_dec <= s_pos_dec[ch]; w_dpos <= s_dpcm_pos[ch];
                     w_s0 <= s_dpcm_s0[ch]; w_s1 <= s_dpcm_s1[ch]; w_dd <= s_dpcm_delta[ch];
-                    w_trig <= 1'b0; lw_v <= 1'b0;
+                    w_trig <= 1'b0; lw_v <= 1'b0; dcnt <= 9'd0;
                     if (s_done[ch]) begin w_sample <= s_last[ch]; a_st <= A_FLT0; end
                     else a_st <= (s_format[ch][7:6] == 2'd3) ? A_DPCM : A_RD0;
                 end else
@@ -353,7 +366,7 @@ module swp00_awm (
             A_DPCM: begin : dstep
                 reg [23:0] ba;
                 ba = w_addr + 24'(w_dpos);
-                if (w_dpos == 32'(w_pos + 32'sd2)) begin
+                if (w_dpos == 32'(w_pos + 32'sd2) || (DPCM_MAX != 0 && dcnt == 9'(DPCM_MAX))) begin
                     v0 <= w_s0; v1 <= w_s1; a_st <= A_INT;
                 end else if (!(lw_v && lw_a == ba[23:2])) begin
                     rd_req <= 1'b1; rd_byte_addr <= {ba[23:2], 2'b00}; a_st <= A_DPCMW;
@@ -370,7 +383,7 @@ module swp00_awm (
                 else if (smp > lim) begin smp = lim; delta = 0; end
                 w_s0 <= w_s1; w_s1 <= smp[15:0];
                 case (fmt[1:0]) 2'd0: w_dd <= tdiv8(delta * 7); 2'd1: w_dd <= tdiv4(delta * 3); 2'd2: w_dd <= tdiv2(delta); default: w_dd <= 0; endcase
-                w_dpos <= w_dpos + 32'd1;
+                w_dpos <= w_dpos + 32'd1; dcnt <= dcnt + 9'd1;
                 a_st <= A_DPCM;
             end
             A_DPCMW: if (rd_ack) begin

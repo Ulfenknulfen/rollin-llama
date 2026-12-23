@@ -53,6 +53,13 @@ Newest first. Each entry names the commit, what changed and why.
   989 -> 770 clocks average (Cl45, bit-exact); dense passages stuttered on the
   card, whose one PSRAM serves effects, samples and program code.
 - psram bridge: only a burst's words go into the burst FIFO.
+- MU50 AWM: at most 256 DPCM steps a sample (swp00_awm DPCM_MAX). MAME decodes
+  every byte up to the stream position, from byte 1 again after each loop wrap;
+  a voice reprogrammed with a loop far behind its position (Cl45: loop 73 at
+  13,000) then took 150,000 clocks a frame for ~190 samples and the card went
+  silent for a third of a second. Cl45: frame max 208,038 -> 2,406 clocks,
+  1,251 of 2,029,322 samples differ from MAME. The benches define
+  RL_DPCM_EXACT and stay bit-exact.
 - Why: the user drops the SC-55 mk1 (later the MT-32) for GM/XG synths; the
   MU50 is the DB50XG's sibling with a display.
 

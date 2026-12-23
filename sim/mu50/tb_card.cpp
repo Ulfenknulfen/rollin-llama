@@ -38,7 +38,7 @@ static void lcd_print(double t) { char l[128]; int k = 0; for (int i = 0; i < 24
 // a CPU read 13, a CPU write 16.
 static int mreal = -1, mbusy = 0, mkind = 0, mcnt = 0;
 static uint64_t mbusy_k[5], mops_k[5], mwait_w;
-static uint64_t gprof[16], gwait_swp, ghold;   // PROF: clocks per bus state of the core, waiting for the SWP to catch up, held (audio FIFO full)   // MEMREAL: busy clocks and ops per kind (1 wave, 2 burst, 3 CPU read, 4 CPU write), wave-port wait
+static uint64_t gprof[16], gwait_swp, ghold, gawm_max, gmeg_max;   // PROF: clocks per bus state of the core, waiting for the SWP to catch up, held (audio FIFO full)   // MEMREAL: busy clocks and ops per kind (1 wave, 2 burst, 3 CPU read, 4 CPU write), wave-port wait
 static void service_real() {
     dut->wvb_gnt = 0; dut->wvb_rvalid = 0; dut->gsb_gnt = 0; dut->gsb_rvalid = 0;
     if (dut->br_rflag && !dut->br_rreq) dut->br_rflag = 0;
@@ -154,11 +154,16 @@ int main(int argc, char **argv) {
           if (prof) { auto *R = dut->rootp; uint8_t gs = R->mu50_card__DOT__u_core__DOT__g; gprof[gs & 15]++;
               if (gs == 0 && R->mu50_card__DOT__u_core__DOT__b_req_c && !R->mu50_card__DOT__u_core__DOT__t_caught) gwait_swp++;
               if (R->mu50_card__DOT__u_core__DOT__hold) ghold++;
+              { static uint64_t a0 = 0, m0 = 0; static bool ar = false, mr = false;
+                if (R->mu50_card__DOT__u_core__DOT__u_swp__DOT__awm_go) { a0 = cyc; ar = true; }
+                if (ar && R->mu50_card__DOT__u_core__DOT__u_swp__DOT__awm_done) { ar = false; if (cyc - a0 > gawm_max) gawm_max = cyc - a0; if (cyc - a0 > 100000) fprintf(stderr, "   long AWM frame: %llu clocks at %.3f s\n", (unsigned long long)(cyc - a0), t); }
+                if (R->mu50_card__DOT__u_core__DOT__u_swp__DOT__meg_go) { m0 = cyc; mr = true; }
+                if (mr && R->mu50_card__DOT__u_core__DOT__u_swp__DOT__meg_done) { mr = false; if (cyc - m0 > gmeg_max) gmeg_max = cyc - m0; } }
               if (((cyc - start) % (uint64_t)CLK) == 0) {
                   static const char *nm[10] = { "idle", "io", "sync", "ack", "bnd", "rom", "swp", "swp2", "mem", "bchk" };
                   fprintf(stderr, "   core %%:"); for (int i = 0; i < 10; i++) fprintf(stderr, " %s %.1f", nm[i], gprof[i] * 100.0 / CLK);
-                  fprintf(stderr, "  (idle waiting for the SWP %.1f, held %.1f)\n", gwait_swp * 100.0 / CLK, ghold * 100.0 / CLK);
-                  memset(gprof, 0, sizeof gprof); gwait_swp = ghold = 0; } } }
+                  fprintf(stderr, "  (idle waiting for the SWP %.1f, held %.1f) AWM frame max %llu, MEG max %llu\n", gwait_swp * 100.0 / CLK, ghold * 100.0 / CLK, (unsigned long long)gawm_max, (unsigned long long)gmeg_max);
+                  memset(gprof, 0, sizeof gprof); gwait_swp = ghold = gawm_max = gmeg_max = 0; } } }
         { static std::vector<std::pair<double,int>> kev; static size_t ki = 0; static bool kinit = false;
           if (!kinit) { kinit = true; if (const char *k = getenv("KEYS")) { const char *p = k; while (*p) { char *e; double tt = strtod(p, &e); int m = strtol(e + 1, &e, 0); kev.push_back({tt, m}); p = *e ? e + 1 : e; } } }
           if (ki < kev.size() && t >= kev[ki].first) { fprintf(stderr, "%.3f s: keys %04x\n", t, kev[ki].second); push(0x719000, (uint16_t)kev[ki].second); ki++; } }

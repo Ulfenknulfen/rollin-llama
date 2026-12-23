@@ -168,9 +168,9 @@ module mu50_card #(parameter UCODE = "meg_ucode.hex") (
     end
 
     // ---------------------------------------------------------------- program ROM cache (16 KB, 16-byte lines)
-    // 64 KB (was 16 KB: ~120,000 misses a second in dense passages, each one
-    // stalls the H8, and with it the machine's time and the sound)
-    localparam integer RCB = 16;                        // log2 of the cache's bytes
+    // its size as a parameter: 64 KB took the misses of dense passages from
+    // ~120,000 to ~20,000 a second but hardly changed the stalls (simulated)
+    localparam integer RCB = 14;                        // log2 of the cache's bytes (16 KB: 64 KB brought little)
     reg [19-RCB:0] rc_tag [0:(1<<(RCB-4))-1];          // {valid, a[18:RCB]}
     reg [31:0] rc_dat [0:(1<<(RCB-2))-1];
     reg [RCB-3:0] rc_clr;                               // clearing the tags after reset (top bit: done)
