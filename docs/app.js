@@ -1162,7 +1162,7 @@ let batStored = null, batMsg = '';
 function renderBattery(box) {
   const h = document.createElement('h3'); h.textContent = tr('Battery'); box.append(h);
   const t = document.createElement('span'); t.className = 'tag hint';
-  t.textContent = tr('The board keeps the FB-01\'s memory (its setups, voices and settings) like the original\'s battery: it stores it when you switch to another persona, and 10 seconds after SysEx went to the FB-01 once no MIDI comes. The next start begins with it. Not while the PC takes the board's USB audio: the flash write would interrupt it (Windows then crackles until playback restarts). Then use \u201cStore now\u201d once the music has stopped.');
+  t.textContent = tr('The board keeps the FB-01\'s memory (its setups, voices and settings) like the original\'s battery: it stores it when you switch to another persona, and 10 seconds after SysEx went to the FB-01 once no MIDI comes. The next start begins with it. Not while the PC takes the board\'s USB audio: the flash write would interrupt it (Windows then crackles until playback restarts). Then use \u201cStore now\u201d once the music has stopped.');
   box.append(t);
   const row = document.createElement('div'); row.className = 'prow';
   const st = document.createElement('span'); st.id = 'bat-state';
