@@ -578,7 +578,7 @@ function onDiag(d) {
   // the time from the card itself: a telemetry frame every 6,144,000 clocks of
   // 64.512 MHz, in which the DAC takes exactly 4200 frames (same VCO)
   const tf = d[5] << 21 | d[6] << 14 | d[7] << 7 | d[8];
-  const c = { tf, made: le(5, 4), pops: le(30, 3), drops: le(23, 2), rom: le(1, 4) };
+  const c = { tf, made: le(5, 4), pops: le(30, 3), drops: le(23, 2), rom: le(1, 4), ferr: b(36) };
   const l = diagLast;
   if (l && tf === l.tf) return;                // no new frame since
   diagLast = c;
@@ -593,8 +593,10 @@ function onDiag(d) {
   const short = Math.round(diagSum.per * n - popped), missing = short > 44 ? short : 0;
   const made = (c.made - l.made) / dt * diagSum.per / 4200;
   diagSum.gaps += missing; diagSum.drops += (c.drops - l.drops) & 0xFFFF; diagSum.max = Math.max(diagSum.max, missing);
+  diagSum.ferr = (diagSum.ferr ?? 0) + ((b(36) - (l.ferr ?? b(36))) & 0xFF); c.ferr = b(36);
   $('lcd-diag').textContent = tr('Core: {r} frames/s · without sound: {g} frames (longest {x}) · MIDI bytes lost: {m} · program fetches: {f}/s',
-    { r: Math.round(made), g: diagSum.gaps, x: diagSum.max, m: diagSum.drops, f: Math.round((c.rom - l.rom) / dt) });
+    { r: Math.round(made), g: diagSum.gaps, x: diagSum.max, m: diagSum.drops, f: Math.round((c.rom - l.rom) / dt) })
+    + ' · ' + tr('link errors: {e}', { e: diagSum.ferr });
   $('lcd-diag').classList.remove('hidden');
 }
 function updateLcd() {
