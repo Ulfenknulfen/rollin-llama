@@ -244,7 +244,18 @@ const MU50_LEGEND = [
 // the labels printed below the glass: what each field at the bottom shows (x: its middle)
 const MU50_PANEL = [['PART', 15], ['MIDI', 42], ['BANK/PGM#', 74.2], ['VOL', 98.3], ['EXP', 112.4], ['PAN', 126.8],
   ['REV', 141.6], ['CHO', 156.3], ['VAR', 171], ['KEY', 187]];
+// The MU50's level meters are characters of its LCD's B04 font, two bars of
+// two dots per cell: 0x80..0xCF stand from the bottom (left 0..8 rows x right
+// 0..8, 0x80 = right 1), 0xD0..0xFF hang from the top (0..6 x 0..6).
+function mu50Bars(c) {
+  const up = c < 0xD0, n = up ? 9 : 7, k = c - (up ? 0x80 : 0xD0) + 1, l = Math.floor(k / n), r = k % n;
+  return Array.from({ length: 8 }, (_, row) => {
+    const h = up ? 7 - row : row;               // rows from the bar's foot
+    return (h < l ? 0x18 : 0) | (h < r ? 0x03 : 0);
+  });
+}
 function drawMu50(canvas, s) {
+  const glyph = cell => { const c = s.mem[cell]; return c >= 0x80 ? mu50Bars(c) : s.glyph(cell); };
   // the glass, and around it the frame with the panel's printed labels
   const L = 3, T = 3, R = 27, B = 9, W = MU50_W + L + R, H = MU50_H + T + B;
   const k = Math.max(2, (canvas.clientWidth || 2 * W) * (globalThis.devicePixelRatio || 1) / W);
@@ -260,9 +271,9 @@ function drawMu50(canvas, s) {
   g.translate(L, T);
   g.fillStyle = s.on ? MU50.bg : OFF.mu50; g.fillRect(-1, -1, MU50_W + 2, MU50_H + 2);
   // a cell's render position is its display RAM index (line 1 at 40)
-  const lit = (cell, row, bit) => s.on && (s.glyph(cell)[row] >> bit & 1);
+  const lit = (cell, row, bit) => s.on && (glyph(cell)[row] >> bit & 1);
   for (const [c, [x0, y0, dx, dy, w, h]] of Object.entries(MU50_CELLS)) {
-    const rows = s.glyph(+c);
+    const rows = glyph(+c);
     for (let r = 0; r < 8; r++)
       for (let b = 0; b < 5; b++) {
         g.fillStyle = s.on && rows[r] >> b & 1 ? MU50.lit : MU50.unlit;
