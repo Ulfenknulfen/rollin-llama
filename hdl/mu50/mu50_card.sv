@@ -93,7 +93,7 @@ module mu50_card #(parameter UCODE = "meg_ucode.hex") (
     // ---------------------------------------------------------------- start sequence
     // reset: the firmware pushes; boot_done: zero the delay memory, clear the ROM cache; then run
     localparam [23:0] DLY_BASE = 24'h240000, DLY_END = 24'h2D0000;
-    reg        core_rst;
+    (* max_fanout = 50 *) reg core_rst;            // (replicated: it fans out to the whole core)
     reg [1:0]  zf; reg [23:0] zf_a;                     // zero fill: 0 waiting, 1 running, 2 done
     assign running = !core_rst;
 

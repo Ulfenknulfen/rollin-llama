@@ -178,7 +178,7 @@ module swp00_awm (
     localparam [4:0] A_IDLE = 5'd0, A_LFO = 5'd1, A_RD0 = 5'd2, A_RDW = 5'd3, A_DPCM = 5'd4, A_DPCMW = 5'd5,
                      A_INT = 5'd6, A_POS = 5'd7, A_FLT0 = 5'd8, A_FLT1 = 5'd9, A_FLT2 = 5'd10, A_FLT3 = 5'd11,
                      A_ENV = 5'd12, A_HAND = 5'd13, A_NEXT = 5'd14, A_DRAIN = 5'd15, A_WAIT = 5'd16,
-                     A_INIT = 5'd17, A_REGW = 5'd18, A_KEY = 5'd19;
+                     A_INIT = 5'd17, A_REGW = 5'd18, A_KEY = 5'd19, A_DPCM2 = 5'd20;
     reg [10:0] ra; reg [7:0] rd;                      // the register write being applied
     reg [7:0]  kmask; reg [2:0] kn;                   // key-on: the byte's channels, one a clock
     // requests to stage B (which owns the mixer RAMs), at channel ch
@@ -220,9 +220,15 @@ module swp00_awm (
     assign busy = (a_st != A_IDLE);
 
     // fixed operands of the current channel (combinational reads of the arrays)
-    wire [7:0]  fmt   = s_format[ch];
-    wire [15:0] pitch = s_pitch[ch];
-    wire [31:0] istep_attack_n = {27'd0, istep({2'b0, e_aspd[ch][6:0]} + {1'b0, 6'(e_level[ch] >>> 7), 2'b00}, sc)};
+    // the channel's fixed values, read from the RAMs once (in A_LFO / A_FLT3)
+    // so the long per-state chains do not start at a RAM read
+    reg  [7:0]  fmt;
+    reg  [15:0] pitch;
+    reg  [23:0] w_addr;
+    reg  [7:0]  dbyte;                   // dpcm: the byte of this step
+    reg  [24:0] w_k;                     // filter: the coefficient of this sample
+    reg  [7:0]  x_aspd, x_alvl, x_dspd, x_dlvl; reg signed [15:0] x_level; reg [1:0] x_mode;
+    wire [31:0] istep_attack_n = {27'd0, istep({2'b0, x_aspd[6:0]} + {1'b0, 6'(x_level >>> 7), 2'b00}, sc)};
 
     // stage A multiplier results (single cycle; the synthesizer maps them to DSPs)
     wire signed [31:0] d_v = {{16{v1[15]}}, v1} - {{16{v0[15]}}, v0};
@@ -316,12 +322,13 @@ module swp00_awm (
                 end else begin
                     w_amod <= 0; w_fmod <= 0; w_lmod <= 0;
                 end
+                fmt <= s_format[ch]; pitch <= s_pitch[ch]; w_addr <= s_address[ch];
                 if (e_mode[ch] != DECAY_DONE || e_level[ch] < 16'sh800) begin
                     w_pos <= s_pos[ch]; w_pos_dec <= s_pos_dec[ch]; w_dpos <= s_dpcm_pos[ch];
                     w_s0 <= s_dpcm_s0[ch]; w_s1 <= s_dpcm_s1[ch]; w_dd <= s_dpcm_delta[ch];
                     w_trig <= 1'b0; lw_v <= 1'b0;
                     if (s_done[ch]) begin w_sample <= s_last[ch]; a_st <= A_FLT0; end
-                    else a_st <= (fmt[7:6] == 2'd3) ? A_DPCM : A_RD0;
+                    else a_st <= (s_format[ch][7:6] == 2'd3) ? A_DPCM : A_RD0;
                 end else
                     a_st <= A_NEXT;
             end
@@ -329,9 +336,9 @@ module swp00_awm (
             A_RD0: begin : rd0
                 reg [23:0] adr, last;
                 case (fmt[7:6])
-                2'd0: begin adr = s_address[ch] + 24'(w_pos << 1); last = adr + 24'd3; end
-                2'd1: begin adr = s_address[ch] + 24'((w_pos >>> 2) * 6); last = adr + 24'd7; end
-                default: begin adr = s_address[ch] + 24'(w_pos); last = adr + 24'd1; end
+                2'd0: begin adr = w_addr + 24'(w_pos << 1); last = adr + 24'd3; end
+                2'd1: begin adr = w_addr + 24'((w_pos >>> 2) * 6); last = adr + 24'd7; end
+                default: begin adr = w_addr + 24'(w_pos); last = adr + 24'd1; end
                 endcase
                 rb_base <= adr; w_last <= last[23:2];
                 wi <= 2'd0; rd_req <= 1'b1; rd_byte_addr <= {adr[23:2], 2'b00}; a_st <= A_RDW;
@@ -342,24 +349,29 @@ module swp00_awm (
                 else begin wi <= wi + 2'd1; rd_byte_addr <= rd_byte_addr + 24'd4; end
             end
             // ---------------------------------------------------- dpcm: step to pos + 2
+            // (two clocks a step: the byte, then the decode)
             A_DPCM: begin : dstep
-                reg [23:0] ba; reg [7:0] byt; reg [2:0] scale; reg signed [31:0] lim, delta, smp;
-                ba = s_address[ch] + 24'(w_dpos);
+                reg [23:0] ba;
+                ba = w_addr + 24'(w_dpos);
                 if (w_dpos == 32'(w_pos + 32'sd2)) begin
                     v0 <= w_s0; v1 <= w_s1; a_st <= A_INT;
                 end else if (!(lw_v && lw_a == ba[23:2])) begin
                     rd_req <= 1'b1; rd_byte_addr <= {ba[23:2], 2'b00}; a_st <= A_DPCMW;
                 end else begin
-                byt = lw_d[{ba[1:0], 3'd0} +: 8];
+                    dbyte <= lw_d[{ba[1:0], 3'd0} +: 8]; a_st <= A_DPCM2;
+                end
+            end
+            A_DPCM2: begin : dstep2
+                reg [2:0] scale; reg signed [31:0] lim, delta, smp;
                 scale = fmt[4:2]; lim = max_value(scale);
-                delta = w_dd + 32'(dpcm_expand(byt));
+                delta = w_dd + 32'(dpcm_expand(dbyte));
                 smp = 32'(w_s1) + (delta <<< scale);
                 if (smp < -32'sh8000) begin smp = -32'sh8000; delta = 0; end
                 else if (smp > lim) begin smp = lim; delta = 0; end
                 w_s0 <= w_s1; w_s1 <= smp[15:0];
                 case (fmt[1:0]) 2'd0: w_dd <= tdiv8(delta * 7); 2'd1: w_dd <= tdiv4(delta * 3); 2'd2: w_dd <= tdiv2(delta); default: w_dd <= 0; endcase
                 w_dpos <= w_dpos + 32'd1;
-                end
+                a_st <= A_DPCM;
             end
             A_DPCMW: if (rd_ack) begin
                 rd_req <= 1'b0; lw_v <= 1'b1; lw_a <= rd_byte_addr[23:2]; lw_d <= rd_word; a_st <= A_DPCM;
@@ -413,25 +425,23 @@ module swp00_awm (
             end
             // ---------------------------------------------------- filter
             A_FLT0: begin : f0
-                reg signed [63:0] qb;
+                reg signed [63:0] qb; reg signed [31:0] km;
+                km = $signed({16'd0, f_k[ch]}) - w_lmod; if (km < 0) km = 0;
+                w_k <= 25'({17'h0, 10'h101 + {2'b0, km[7:0]}} << km[11:8]);
                 if (w_trig) begin e_mode_we <= 1'b1; e_mode_wd <= DECAY; end      // trigger_release before the envelope
                 qb = $signed({48'd0, f_q[ch]}) * f_b[ch];
                 w_h <= ($signed({{16{w_sample[15]}}, w_sample}) <<< 6) - f_l[ch] - 32'(qb >>> 7);
                 a_st <= A_FLT1;
             end
             A_FLT1: begin : f1
-                reg signed [31:0] km; reg signed [63:0] k, kh;
-                km = $signed({16'd0, f_k[ch]}) - w_lmod; if (km < 0) km = 0;
-                k = $signed({54'd0, 10'h101 + {2'b0, km[7:0]}}) <<< km[11:8];
-                kh = k * $signed({{32{w_h[31]}}, w_h});
+                reg signed [63:0] kh;
+                kh = $signed({39'd0, w_k}) * $signed({{32{w_h[31]}}, w_h});
                 w_b <= f_b[ch] + 32'(kh >>> 24);
                 a_st <= A_FLT2;
             end
             A_FLT2: begin : f2
-                reg signed [31:0] km; reg signed [63:0] k, kb;
-                km = $signed({16'd0, f_k[ch]}) - w_lmod; if (km < 0) km = 0;
-                k = $signed({54'd0, 10'h101 + {2'b0, km[7:0]}}) <<< km[11:8];
-                kb = k * $signed({{32{w_b[31]}}, w_b});
+                reg signed [63:0] kb;
+                kb = $signed({39'd0, w_k}) * $signed({{32{w_b[31]}}, w_b});
                 w_l <= f_l[ch] + 32'(kb >>> 24);
                 a_st <= A_FLT3;
             end
@@ -446,21 +456,23 @@ module swp00_awm (
                 default: ;
                 endcase
                 begin f_k_we <= 1'b1; f_k_wd <= k; end
+                x_aspd <= e_aspd[ch]; x_alvl <= e_alvl[ch]; x_dspd <= e_dspd[ch]; x_dlvl <= e_dlvl[ch];
+                x_level <= e_level[ch]; x_mode <= e_mode[ch];
                 a_st <= A_ENV;
             end
             // ---------------------------------------------------- envelope
             A_ENV: begin : env
                 reg signed [31:0] level, limit; reg [1:0] mode; reg [15:0] result; reg [8:0] key;
-                level = 32'(e_level[ch]); mode = w_trig ? DECAY : e_mode[ch]; result = e_level[ch];
+                level = 32'(x_level); mode = w_trig ? DECAY : x_mode; result = x_level;
                 case (mode)
                 ATTACK: begin
-                    if (e_aspd[ch][7]) begin
+                    if (x_aspd[7]) begin
                         level = level - $signed(istep_attack_n);
                         if (level <= 0) begin level = 0; mode = DECAY; end
                     end else begin
-                        level = level + $signed({27'd0, istep({1'b0, e_aspd[ch]}, sc)});
-                        if (e_alvl[ch] != 8'd0) begin
-                            limit = $signed({20'd0, e_alvl[ch], 4'd0});
+                        level = level + $signed({27'd0, istep({1'b0, x_aspd}, sc)});
+                        if (x_alvl != 8'd0) begin
+                            limit = $signed({20'd0, x_alvl, 4'd0});
                             if (level >= limit) begin mode = DECAY; if (level >= 32'sh0fff) level = 32'sh0fff; end
                         end else begin
                             if (level >= 32'sh800) begin level = 0; mode = DECAY; end
@@ -469,8 +481,8 @@ module swp00_awm (
                     end
                 end
                 DECAY: begin
-                    key = (e_dspd[ch] >= 8'he0) ? (9'(e_dspd[ch]) - 9'h90 + {1'b0, 6'(e_level[ch] >>> 7), 2'b00}) : {2'b0, e_dspd[ch][6:0]};
-                    limit = $signed({20'd0, e_dlvl[ch], 4'd0});
+                    key = (x_dspd >= 8'he0) ? (9'(x_dspd) - 9'h90 + {1'b0, 6'(x_level >>> 7), 2'b00}) : {2'b0, x_dspd[6:0]};
+                    limit = $signed({20'd0, x_dlvl, 4'd0});
                     if (level < limit) begin
                         level = level + $signed({27'd0, istep(key, sc)});
                         if (level > limit) begin mode = DECAY_DONE; if (level > 32'sh0fff) level = 32'sh0fff; end

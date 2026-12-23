@@ -79,7 +79,7 @@ opt_design -directive ExploreArea
 place_design -directive AltSpreadLogic_high
 phys_opt_design
 route_design -directive AlternateCLBRouting
-phys_opt_design
+phys_opt_design -directive AggressiveExplore
 report_utilization -file mu50_util.rpt
 report_timing_summary -file mu50_timing.rpt
 # the failing paths, one per endpoint, in one short list: slack, logic levels,

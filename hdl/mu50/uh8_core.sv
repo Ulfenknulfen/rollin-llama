@@ -116,7 +116,10 @@ module h8h_core (
         XOR_: alu = va ^ vb;
         SHL:  alu = (vb >= 32) ? 32'd0 : va << vb[4:0];
         SHR:  alu = (vb >= 32) ? 32'd0 : va >> vb[4:0];
-        MUL:  alu = va * vb;
+        // MUL only ever sees 8/16-bit values, sign- or zero-extended (mulxs/mulxu,
+        // vector*4): the low 32 bits of the product are those of an 18x18 one,
+        // a single DSP instead of a cascade of four
+        MUL:  alu = 32'($signed(va[17:0]) * $signed(vb[17:0]));
         NOT_: alu = ~va;
         LNOT: alu = {31'd0, va == 32'd0};
         NEG:  alu = -va;
