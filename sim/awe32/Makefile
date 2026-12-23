@@ -32,13 +32,13 @@ awe_mkbank: ../../tools/awe/awe_mkbank.c $(CORE)/awe_bank.h
 	$(CC) $(CFLAGS) -Dlinux -DHAVE_CONFIG_H -Igen -I$(EXT)/awesfx/include -I$(CORE) -o $@ ../../tools/awe/awe_mkbank.c $(EXT)/awesfx/awelib/*.c -lm
 
 # HDL against the fixed-point model (Verilator 5): make tb_voice tb_fxu, then
-#   obj_voice/Vemu8k_voice awe32.raw gm.aweb song.txt SECONDS   (voice sums per frame)
+#   obj_voice/Vtb_voice_top awe32.raw gm.aweb song.txt SECONDS   (voice sums per frame, through the wave cache; PSLAT=clocks per miss)
 #   obj_fxu/Vemu8k_fxu     awe32.raw gm.aweb song.txt SECONDS   (output per frame; FXCYCLE=1 walks all presets)
 HDL = ../../hdl/awe32
 VL  = verilator --cc --exe --build -j 2 -O2 -Wno-fatal -Wno-WIDTH -GTDIR='"$(abspath $(HDL))/tables/"' -I$(HDL)/tables \
       -CFLAGS "-O2 -I$(abspath $(CORE)) -I$(abspath .)"
-tb_voice: $(HDL)/emu8k_voice.sv tb_voice.cpp emu8k_fx.c $(CORE)/awe_drv.c
-	$(VL) --public-flat-rw --top-module emu8k_voice -Mdir obj_voice $^ -o Vemu8k_voice
+tb_voice: tb_voice_top.sv $(HDL)/emu8k_voice.sv ../../hdl/mu50/swp00_wcache.sv tb_voice.cpp emu8k_fx.c $(CORE)/awe_drv.c
+	$(VL) --top-module tb_voice_top -Mdir obj_voice $^ -o Vtb_voice_top
 tb_fxu: $(HDL)/emu8k_fxu.sv tb_fxu.cpp emu8k_fx.c $(CORE)/awe_drv.c
 	$(VL) --top-module emu8k_fxu -Mdir obj_fxu $^ -o Vemu8k_fxu
 .PHONY: tb_voice tb_fxu

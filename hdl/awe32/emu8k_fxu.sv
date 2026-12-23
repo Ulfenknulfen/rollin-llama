@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 `timescale 1ns/1ps
 `default_nettype none
+// tables: Vivado reads $readmemh files from its run directory (the build script stages them there)
+`ifndef AWE_TAB
+`ifdef SYNTHESIS
+`define AWE_TAB(f) f
+`else
+`define AWE_TAB(f) {TDIR, f}
+`endif
+`endif
 // =============================================================================
 // emu8k_fxu.sv: the EMU8000's effects and output stage, bit-exact against
 // sim/awe32/emu8k_fx.c (the end of emufx_frame): the fitted reverb (eight
@@ -31,7 +39,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
 );
     `include "awe_fx_consts.svh"
     reg signed [31:0] EQC [0:191];
-    initial $readmemh({TDIR, "awe_eq.hex"}, EQC);
+    initial $readmemh(`AWE_TAB("awe_eq.hex"), EQC);
 
     (* ram_style = "block" *) reg [17:0] rvm [0:32767];
     (* ram_style = "block" *) reg [17:0] chm [0:4095];
@@ -146,7 +154,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
     end
 
     typedef enum logic [4:0] { F_IDLE, F_CLR, F_IN, F_ERW, F_ERR, F_ERR2, F_COMB, F_COMB2, F_AP, F_AP2, F_OUTC,
-                               F_ECHO, F_ECHO2, F_ECHO3, F_ECHO4, F_CHO, F_CHO2, F_EQ, F_EQ2, F_DONE } fst_t;
+                               F_ECHO, F_ECHO2, F_ECHO3, F_ECHO4, F_CHO, F_CHO1, F_CHO2, F_EQ, F_EQ2, F_DONE } fst_t;
     fst_t fs;
     reg signed [31:0] in, scaled, acc, er0, er1, o0, o1;
     reg signed [63:0] es0, es1;
@@ -157,6 +165,8 @@ module emu8k_fxu #(parameter string TDIR = "") (
     reg signed [31:0] tp [0:3];
     reg signed [31:0] xa, za;
     reg [1:0] eqc;
+    reg [27:0] cdl, cr0, cr1;
+    reg signed [39:0] ex_x, ex_y;
 
     always @(posedge clk) begin
         done <= 1'b0; rwe <= 1'b0; cwe <= 1'b0;
@@ -279,17 +289,23 @@ module emu8k_fxu #(parameter string TDIR = "") (
                 end
             endcase
             // ---- chorus
-            F_CHO: begin t <= 0; fs <= F_CHO2; end
-            F_CHO2: begin : chs
-                reg signed [31:0] trv; reg signed [63:0] dl, dr, R; reg [11:0] r0;
+            F_CHO: begin : ch0                        // the left delay, in 16.16 samples
+                reg signed [31:0] trv;
                 trv = (chph < 32'h80000000) ? $signed({14'd0, chph[31:14]}) - 32'sd65536 : 32'sd196608 - $signed({14'd0, chph[31:14]});
-                dl = $signed({35'd0, cho_delay, 16'd0}) + 64'(trv) * $signed({56'd0, cho_depth});
-                dr = dl - $signed({35'd0, cho_right, 8'd0});
-                R = $signed({36'd0, chw, 16'd0}) - (t[2] ? dr : dl);
-                r0 = R[27:16];
+                cdl <= 28'($signed({1'b0, cho_delay, 16'd0}) + trv * $signed({24'd0, cho_depth}));
+                fs <= F_CHO1;
+            end
+            F_CHO1: begin                             // the two read positions (only the low 12.16 bits matter)
+                cr0 <= {chw, 16'd0} - cdl;
+                cr1 <= {chw, 16'd0} - (cdl - {cho_right[19:0], 8'd0});
+                t <= 0; fs <= F_CHO2;
+            end
+            F_CHO2: begin : chs
+                reg [27:0] R;
+                R = t[2] ? cr1 : cr0;
                 case (t[1:0])
-                0: begin ca <= r0; t[1:0] <= 1; end
-                1: begin ca <= r0 + 12'd1; t[1:0] <= 2; end
+                0: begin ca <= R[27:16]; t[1:0] <= 1; end
+                1: begin ca <= R[27:16] + 12'd1; t[1:0] <= 2; end
                 2: begin tp[0] <= ext18(cd); t[1:0] <= 3; end
                 default: begin : tc
                     reg signed [31:0] a, b, v;
@@ -301,27 +317,35 @@ module emu8k_fxu #(parameter string TDIR = "") (
                         cwe <= 1'b1; ca <= chw; cwd <= 18'(sat18(64'(in_cho) + ((64'(tp[2]) * $signed({56'd0, cho_fb}) + 64'sd128) >>> 8)));
                         chw <= chw + 12'd1; chph <= chph + (cho_lfo << 8);
                         o0 <= o0 + tp[2]; o1 <= o1 + v;
-                        eqc <= 0; fs <= F_EQ;
+                        eqc <= 0; t <= 0; ex_x <= 40'(64'(o0 + tp[2]) * 256); fs <= F_EQ;
                     end
                 end
                 endcase
             end
-            // ---- equaliser and level
+            // ---- equaliser and level: per channel, per shelf, y then the two stores
             F_EQ: begin : eq
-                reg signed [63:0] x, y, q0, q1, q2, q3, q4; reg [7:0] b0, b1;
-                x = 64'(eqc[0] ? o1 : o0) * 256;
-                for (int sh = 0; sh < 2; sh++) begin
-                    b0 = 8'((sh ? 12 + 32'(eq_treble) : 32'(eq_bass)) * 8);
-                    q0 = 64'(EQC[b0]); q1 = 64'(EQC[b0 + 1]); q2 = 64'(EQC[b0 + 2]); q3 = 64'(EQC[b0 + 3]); q4 = 64'(EQC[b0 + 4]);
-                    y = (q0 * x + eqz[{sh[0], eqc[0], 1'b0}] + 64'sd8388608) >>> 24;
-                    eqz[{sh[0], eqc[0], 1'b0}] <= q1 * x - q3 * y + eqz[{sh[0], eqc[0], 1'b1}];
-                    eqz[{sh[0], eqc[0], 1'b1}] <= q2 * x - q4 * y;
-                    x = y;
+                reg [7:0] b0; reg signed [39:0] y; reg [2:0] zi;
+                b0 = 8'((t[1] ? 12 + 32'(eq_treble) : 32'(eq_bass)) * 8);
+                zi = {t[1], eqc[0], 1'b0};
+                case (t[0])
+                1'b0: begin
+                    ex_y <= 40'((64'(EQC[b0]) * 64'(ex_x) + eqz[zi] + 64'sd8388608) >>> 24);
+                    t[0] <= 1'b1;
                 end
-                x = (x + 64'sd128) >>> 8;
+                default: begin
+                    eqz[zi]      <= 64'(EQC[b0 + 1]) * 64'(ex_x) - 64'(EQC[b0 + 3]) * 64'(ex_y) + eqz[zi | 3'd1];
+                    eqz[zi | 3'd1] <= 64'(EQC[b0 + 2]) * 64'(ex_x) - 64'(EQC[b0 + 4]) * 64'(ex_y);
+                    ex_x <= ex_y;
+                    if (!t[1]) t <= 5'd2; else begin t <= 0; fs <= F_EQ2; end
+                end
+                endcase
+            end
+            F_EQ2: begin : lv
+                reg signed [63:0] x, y;
+                x = (64'(ex_x) + 64'sd128) >>> 8;
                 y = (x * 64'sd57737) >>> 16;
                 if (y > 32767) y = 32767; else if (y < -32768) y = -32768;
-                if (!eqc[0]) begin out_l <= 16'(y); eqc <= 1; end
+                if (!eqc[0]) begin out_l <= 16'(y); eqc <= 1; ex_x <= 40'(64'(o1) * 256); fs <= F_EQ; end
                 else begin out_r <= 16'(y); fs <= F_DONE; end
             end
             F_DONE: begin done <= 1'b1; fs <= F_IDLE; end

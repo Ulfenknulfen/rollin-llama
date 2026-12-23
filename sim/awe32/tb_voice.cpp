@@ -1,10 +1,9 @@
 // tb_voice: hdl/awe32/emu8k_voice.sv against emu8k_fx.c, frame by frame.
 // The driver (awe_drv.c) plays a MIDI text file; its register writes go to
 // both, the HDL's between frames. Compares the four voice sums every frame.
-//   Vemu8k_voice awe32.raw bank.aweb midi.txt seconds
-#include "Vemu8k_voice.h"
+//   Vtb_voice_top awe32.raw bank.aweb midi.txt seconds
+#include "Vtb_voice_top.h"
 #include "verilated.h"
-#include "Vemu8k_voice___024root.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -14,48 +13,42 @@
 #include "awe_bank.h"
 #include "emu8k_fx.h"
 extern int32_t emufx_sums[4];
-static Vemu8k_voice *d; static uint64_t cyc;
+static Vtb_voice_top *d; static uint64_t cyc;
 static std::vector<uint16_t> mem(0x180000 / 2);   // PSRAM image: ROM at 0, RAM at 0x100000
 static int16_t *rom; static int16_t ram[0x40000];
 struct W { int port, hi, cmd; uint16_t v; };
 static std::deque<W> q;
+static int ps_lat = 16;                            // PSRAM: clocks from burst request to the first word, then a word every 2
 static void tick() {
     d->clk = 0; d->eval();
-    // memory: ack one clock after a request, the 32-bit word at the byte address
-    static int pend = 0;
-    d->rd_ack = 0;
-    if (pend) { uint32_t a = pend - 1; uint32_t w = mem[(a >> 1) & ~1u] | (uint32_t)mem[((a >> 1) & ~1u) + 1] << 16;
-                if (a >= 0x180000) w = 0; d->rd_word = w; d->rd_ack = 1; pend = 0; }
-    else if (d->rd_req) pend = d->rd_addr + 1;
+    static int bs = 0, bn = 0, bt = 0; static uint32_t ba;
+    d->b_gnt = 0; d->b_valid = 0;
+    if (bs == 0 && d->b_req) { bs = 1; bt = ps_lat; ba = d->b_addr; d->b_gnt = 1; bn = 0; }
+    else if (bs == 1 && --bt <= 0) {
+        uint32_t a = ba + bn * 4; d->b_word = a < 0x180000 ? (mem[a >> 1] | (uint32_t)mem[(a >> 1) + 1] << 16) : 0;
+        d->b_valid = 1; bn++; bt = 2; if (bn == 4) bs = 0; }
     d->clk = 1; d->eval(); cyc++;
 }
 static void w16(void *, int port, int cmd, uint16_t v) { emufx_write(port, cmd, 0, v); q.push_back({port, 0, cmd, v}); }
 static void w32(void *, int port, int cmd, uint32_t v) {
     emufx_write(port, cmd, 0, v & 0xffff); emufx_write(port, cmd, 1, v >> 16);
     q.push_back({port, 0, cmd, (uint16_t)(v & 0xffff)}); q.push_back({port, 1, cmd, (uint16_t)(v >> 16)}); }
-static long frames, bad, maxc;
+static long frames, bad, maxc, maxi, over; static uint64_t last_end;
 static void frame() {
     while (!q.empty()) { W w = q.front(); q.pop_front();
         if (getenv("VDBG") && frames >= atoi(getenv("VDBG")) && frames < atoi(getenv("VDBG")) + 3 && (w.cmd & 31) == 1) fprintf(stderr, "  wr f%ld port %d hi %d reg %d v %04x\n", frames, w.port, w.hi, w.cmd >> 5, w.v);
-        d->wr_v = 1; d->wr_port = w.port; d->wr_hi = w.hi; d->wr_cmd = w.cmd; d->wr_data = w.v; tick(); d->wr_v = 0; }
+        d->wr_v = 1; d->wr_port = w.port; d->wr_hi = w.hi; d->wr_cmd = w.cmd; d->wr_data = w.v;
+        d->clk = 0; d->eval(); while (!d->wr_rdy) { tick(); d->clk = 0; d->eval(); } tick(); d->wr_v = 0; }
+    while (!d->wr_rdy) tick();
     int16_t l, r; emufx_frame(&l, &r);
     d->go = 1; tick(); d->go = 0;
     uint64_t c0 = cyc;
     while (!d->done) tick();
     if (cyc - c0 > (uint64_t)maxc) maxc = cyc - c0;
+    if (frames && cyc - last_end > (uint64_t)maxi) maxi = cyc - last_end;
+    if (frames && cyc - last_end > 1463) over++;
+    last_end = cyc;
     int32_t got[4] = { (int32_t)d->mix_l, (int32_t)d->mix_r, (int32_t)d->rev, (int32_t)d->cho };
-    if (getenv("VDBG") && frames >= atoi(getenv("VDBG")) && frames < atoi(getenv("VDBG")) + 3) {
-        auto *R = d->rootp;
-        if (0) for (int c = 0; c < 32; c++) if (R->emu8k_voice__DOT__s_vol[c]) fprintf(stderr, "hdl f%ld v%d vol %04x volt %04x on %d vst %d db %d pend %d dcysusv %04x\n", frames, c, R->emu8k_voice__DOT__s_vol[c], R->emu8k_voice__DOT__s_volt[c], R->emu8k_voice__DOT__s_on[c], R->emu8k_voice__DOT__ve_st[c], R->emu8k_voice__DOT__ve_db[c], R->emu8k_voice__DOT__s_pend[c], R->emu8k_voice__DOT__s_dcysusv[c]);
-        fprintf(stderr, "  f%ld v1 me st %d amp %x db %x hld %d dly %d frc %x rmp %x sus %x\n", frames, R->emu8k_voice__DOT__me_st[1], R->emu8k_voice__DOT__me_amp[1], R->emu8k_voice__DOT__me_db[1], R->emu8k_voice__DOT__me_hld[1], R->emu8k_voice__DOT__me_dly[1], R->emu8k_voice__DOT__me_frc[1], R->emu8k_voice__DOT__me_rmp[1], R->emu8k_voice__DOT__me_sus[1]);
-        extern void emufx_vdump(int, uint32_t *);
-        for (int c = 0; c < 32; c++) { uint32_t o[14], h[14];
-            h[0]=R->emu8k_voice__DOT__s_vol[c]; h[1]=R->emu8k_voice__DOT__s_aint[c]; h[2]=R->emu8k_voice__DOT__s_afrac[c]; h[3]=R->emu8k_voice__DOT__s_lp[c]; h[4]=R->emu8k_voice__DOT__s_bp[c];
-            h[5]=R->emu8k_voice__DOT__ve_st[c]; h[6]=R->emu8k_voice__DOT__ve_db[c] & 0xFFFFFF; h[7]=R->emu8k_voice__DOT__s_volt[c]; h[8]=R->emu8k_voice__DOT__s_pitch[c]; h[9]=R->emu8k_voice__DOT__s_octc[c] & 0x3FFFF;
-            h[10]=R->emu8k_voice__DOT__s_ovs[c] & 0xFFFF; h[11]=R->emu8k_voice__DOT__me_db[c] & 0xFFFFFF; h[12]=(uint32_t)(R->emu8k_voice__DOT__s_l1[c] >> 16); h[13]=R->emu8k_voice__DOT__s_pend[c];
-            emufx_vdump(c, o); o[6] &= 0xFFFFFF; o[9] &= 0x3FFFF; o[10] &= 0xFFFF; o[11] &= 0xFFFFFF;
-            for (int k = 0; k < 14; k++) if (o[k] != h[k]) fprintf(stderr, "  f%ld v%d field %d: hdl %x c %x\n", frames, c, k, h[k], o[k]); }
-    }
     if (memcmp(got, emufx_sums, sizeof got)) {
         if (bad < 20) fprintf(stderr, "frame %ld: hdl %d %d %d %d  c %d %d %d %d\n", frames, got[0], got[1], got[2], got[3],
                               emufx_sums[0], emufx_sums[1], emufx_sums[2], emufx_sums[3]);
@@ -65,6 +58,7 @@ static void frame() {
 }
 int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
+    if (getenv("PSLAT")) ps_lat = atoi(getenv("PSLAT"));
     FILE *f = fopen(argv[1], "rb"); rom = (int16_t *)malloc(1 << 20); if (fread(rom, 1, 1 << 20, f) != (1 << 20)) {} fclose(f);
     if (rom[3] == 0x314d && rom[4] == 0x474d) { memmove(rom, rom + 1, (1 << 20) - 2); rom[0x7ffff] = 0; }
     f = fopen(argv[2], "rb"); fseek(f, 0, SEEK_END); long bl = ftell(f); fseek(f, 0, SEEK_SET);
@@ -73,10 +67,9 @@ int main(int argc, char **argv) {
     if (h->ram_words) memcpy(ram, bank + h->off_ram, h->ram_words * 2);
     memcpy(&mem[0], rom, 1 << 20); memcpy(&mem[0x80000], ram, sizeof ram);
     emufx_init(rom, 1 << 19, ram, 0x40000);
-    d = new Vemu8k_voice; d->rst = 1; for (int i = 0; i < 4; i++) tick(); d->rst = 0; tick();
+    d = new Vtb_voice_top; d->rst = 1; for (int i = 0; i < 4; i++) tick(); d->rst = 0; tick();
     awe_hw hw = { w16, w32, 0 };
     awe_init(&hw, bank);
-    if (getenv("VDBG")) { frame(); auto *R = d->rootp; for (int c = 0; c < 3; c++) fprintf(stderr, "after init+1: v%d vst %d db %d amp %d pend %d on %d atk %04x\n", c, R->emu8k_voice__DOT__ve_st[c], R->emu8k_voice__DOT__ve_db[c], R->emu8k_voice__DOT__ve_amp[c], R->emu8k_voice__DOT__s_pend[c], R->emu8k_voice__DOT__s_on[c], R->emu8k_voice__DOT__s_atkhldv[c]); }
     long total = (long)(atof(argv[4]) * 44100);
     FILE *m = fopen(argv[3], "r"); char line[8192]; uint32_t ms_now = 0;
     auto run_to = [&](long at) { while (frames < at) { if ((long)(ms_now + 1) * 441 / 10 <= frames) { ms_now++; awe_tick(); } frame(); } };
@@ -92,6 +85,6 @@ int main(int argc, char **argv) {
             awe_midi(st, i + 1 < n ? b[i+1] : 0, (len == 3 && i + 2 < n) ? b[i+2] : 0); i += len; }
     }
     run_to(total);
-    printf("%ld frames, %ld differ; frame max %ld clocks\n", frames, bad, maxc);
+    printf("%ld frames, %ld differ; frame max %ld clocks, with its writes %ld (%ld over 1463); cache %u hits %u misses\n", frames, bad, maxc, maxi, over, d->hits, d->misses);
     return bad ? 1 : 0;
 }
