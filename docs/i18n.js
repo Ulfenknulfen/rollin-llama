@@ -468,8 +468,8 @@ export const DE = {
   'Flanger 1': 'Flanger 1',
   'Flanger 2': 'Flanger 2',
   'Return': 'Return-Pegel',
-  'Core: {r} frames/s · without sound: {g} frames · MIDI bytes lost: {m} · program fetches: {f}/s':
-    'Kern: {r} Frames/s · ohne Ton: {g} Frames · MIDI-Bytes verloren: {m} · Programm-Nachladen: {f}/s',
+  'Core: {r} frames/s · without sound: {g} frames (longest {x}) · MIDI bytes lost: {m} · program fetches: {f}/s':
+    'Kern: {r} Frames/s · ohne Ton: {g} Frames (längstes {x}) · MIDI-Bytes verloren: {m} · Programm-Nachladen: {f}/s',
   'Mode': 'Modus',
   'XG': 'XG',
   'TG300B': 'TG300B',

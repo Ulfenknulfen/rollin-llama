@@ -559,11 +559,15 @@ async function lcdAsk(n) {
 // once a second while it runs: how fast its core makes sound against the
 // 44,100 frames the DAC takes, DAC frames it had nothing for, MIDI bytes the
 // card lost, program fetches from PSRAM. For finding stutters and hung notes.
-let diagTimer = null, diagLast = null;
+// The sums stay while the page is hidden (a screenshot switches windows) and
+// start again with the next persona start.
+let diagTimer = null, diagLast = null, diagSum = null, diagFor = null;
 function updateDiag() {
   const want = lcdWanted() && buttonId(persona.id) === 'mu50';
+  if (want && diagFor !== persona.state + persona.id && persona.state === PSTATE_STARTING) diagSum = null;
   if (want && !diagTimer) {
     diagLast = null;
+    diagFor = persona.state + persona.id;
     diagTimer = setInterval(async () => { try { (await midiOut('persona-status'))?.send([0xF0, 0x7D, 0x52, 0x4C, 0x14, 0xF7]); } catch { /* no MIDI */ } }, 1000);
   } else if (!want && diagTimer) { clearInterval(diagTimer); diagTimer = null; $('lcd-diag').classList.add('hidden'); }
 }
@@ -580,11 +584,17 @@ function onDiag(d) {
   diagLast = c;
   if (!l) return;
   const n = tf - l.tf, dt = n * 6144000 / 64512000;
-  const made = (c.made - l.made) / dt, missing = Math.max(0, 4200 * n - ((c.pops - l.pops) & 0xFFFFFF));
-  c.gaps = (l.gaps ?? 0) + missing;
-  c.drops0 = l.drops0 ?? l.drops;
-  $('lcd-diag').textContent = tr('Core: {r} frames/s · without sound: {g} frames · MIDI bytes lost: {m} · program fetches: {f}/s',
-    { r: Math.round(made), g: c.gaps, m: (c.drops - c.drops0) & 0xFFFF, f: Math.round((c.rom - l.rom) / dt) });
+  // the frames per telemetry frame the DAC takes, learnt (the frame comes a
+  // little later than its 6,144,000 clocks: ~4224, not 4200); a gap counts
+  // from 1 ms on
+  diagSum ??= { gaps: 0, drops: 0, max: 0, per: 4200 };
+  const popped = (c.pops - l.pops) & 0xFFFFFF;
+  if (popped / n < 4300) diagSum.per = Math.max(diagSum.per, popped / n);
+  const short = Math.round(diagSum.per * n - popped), missing = short > 44 ? short : 0;
+  const made = (c.made - l.made) / dt * diagSum.per / 4200;
+  diagSum.gaps += missing; diagSum.drops += (c.drops - l.drops) & 0xFFFF; diagSum.max = Math.max(diagSum.max, missing);
+  $('lcd-diag').textContent = tr('Core: {r} frames/s · without sound: {g} frames (longest {x}) · MIDI bytes lost: {m} · program fetches: {f}/s',
+    { r: Math.round(made), g: diagSum.gaps, x: diagSum.max, m: diagSum.drops, f: Math.round((c.rom - l.rom) / dt) });
   $('lcd-diag').classList.remove('hidden');
 }
 function updateLcd() {
