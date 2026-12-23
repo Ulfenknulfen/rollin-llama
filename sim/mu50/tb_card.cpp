@@ -31,7 +31,41 @@ static void lcd_print(double t) { char l[128]; int k = 0; for (int i = 0; i < 24
           uint8_t r4 = c < 16 ? R->mu50_card__DOT__u_core__DOT__u_board__DOT__cgram[(c & 7) * 8 + 4] : 0, r5 = c < 16 ? R->mu50_card__DOT__u_core__DOT__u_board__DOT__cgram[(c & 7) * 8 + 5] : 0;
           k += sprintf(l + k, " mode%s%s%s%s", r4 & 4 ? " XG" : "", r5 & 4 ? " TG300B" : "", r4 & 8 ? " C/M" : "", r5 & 8 ? " PERFORM" : ""); }
         l[k] = 0; if (strcmp(l, lcd_last)) { fprintf(stderr, "LCD @%.2f s: |%s|\n", t, l); strcpy(lcd_last, l); } lcd_chg = false; }
+// MEMREAL=1: one memory for all three ports, as the card's rl_psram_bridge
+// serves them (one op at a time; wave read, then a burst, then the CPU port),
+// with the latencies the PSRAM gate measures at the MU50's clocks: a 32-bit
+// read 13 clk_sys, a 4-word burst 19 (first word at 13, then one every 2),
+// a CPU read 13, a CPU write 16.
+static int mreal = -1, mbusy = 0, mkind = 0, mcnt = 0;
+static uint64_t mbusy_k[5], mops_k[5], mwait_w;   // MEMREAL: busy clocks and ops per kind (1 wave, 2 burst, 3 CPU read, 4 CPU write), wave-port wait
+static void service_real() {
+    dut->wvb_gnt = 0; dut->wvb_rvalid = 0; dut->gsb_gnt = 0; dut->gsb_rvalid = 0;
+    if (dut->br_rflag && !dut->br_rreq) dut->br_rflag = 0;
+    if (dut->br_wflag && !dut->br_wreq) dut->br_wflag = 0;
+    if (dut->wvb_req && !dut->wvb_gnt) mwait_w++;
+    if (mbusy) mbusy_k[mkind]++;
+    if (!mbusy) {
+        if (dut->wvb_req || dut->gsb_req || (dut->br_rreq && !dut->br_rflag) || (dut->br_wreq && !dut->br_wflag)) mops_k[0]++;
+        if (dut->wvb_req) { baddr = dut->wvb_addr & ~1u; dut->wvb_gnt = 1; mkind = 1; mbusy = 13; }
+        else if (dut->gsb_req) { gaddr = dut->gsb_addr; dut->gsb_gnt = 1; mkind = 2; mbusy = 19; gn = 0; mcnt = 0; }
+        else if (dut->br_rreq && !dut->br_rflag) { maddr = dut->br_addr; mkind = 3; mbusy = 13; }
+        else if (dut->br_wreq && !dut->br_wflag) { maddr = dut->br_addr; mkind = 4; mbusy = 16; }
+        return;
+    }
+    mcnt++;
+    if (mkind == 2 && mcnt >= 13 && ((mcnt - 13) & 1) == 0 && gn < 4) {
+        uint32_t a = gaddr + 2 * gn; dut->gsb_word = (uint32_t)mem[a + 1] << 16 | mem[a]; dut->gsb_rvalid = 1; gn++;
+    }
+    if (--mbusy) return;
+    switch (mkind) {
+    case 1: dut->wvb_rword = (uint32_t)mem[baddr + 1] << 16 | mem[baddr]; dut->wvb_rvalid = 1; break;
+    case 3: dut->br_rdata = mem[maddr]; dut->br_rflag = 1; break;
+    case 4: mem[maddr] = dut->br_wdata; dut->br_wflag = 1; break;
+    }
+}
 static void service() {
+    if (mreal < 0) mreal = getenv("MEMREAL") != nullptr;
+    if (mreal) { service_real(); goto rest; }
     // wave port: 12 clocks
     switch (bfsm) {
     case 0: dut->wvb_gnt = 0; dut->wvb_rvalid = 0; if (dut->wvb_req) { baddr = dut->wvb_addr & ~1u; dut->wvb_gnt = 1; blat = 12; bfsm = 1; } break;
@@ -52,6 +86,7 @@ static void service() {
     case 1: dut->gsb_gnt = 0; dut->gsb_rvalid = 0; if (--glat == 0) { uint32_t a = gaddr + 2 * gn; dut->gsb_word = (uint32_t)mem[a + 1] << 16 | mem[a]; dut->gsb_rvalid = 1;
             if (++gn == 4) gfsm = 0; else glat = 2; } break;
     }
+  rest:
     // the read-out consumer: a byte every 16 clocks
     dut->dmp_ready = 0;
     if (dut->dmp_valid && (cyc % 16) == 0) {
@@ -107,14 +142,23 @@ int main(int argc, char **argv) {
         dut->aud_hold = fifo.size() >= 2 * 1024;
         tick();
         if (lcd_chg && ((cyc - start) % (uint64_t)(CLK / 20)) == 0) lcd_print(t);
-        if (getenv("SCI_DBG")) {   // SCI1 (MIDI): its control and the error flags when they change, the bytes going in
+        static const char *cg_dump = getenv("CG_DUMP"); static const bool sci_dbg = getenv("SCI_DBG") != nullptr;
+        if (cg_dump && ((cyc - start) % (uint64_t)(CLK / 4)) == 0 && t > atof(cg_dump)) {   // the LCD's codes and CG RAM
+            auto *R = dut->rootp; fprintf(stderr, "%.2f s DD:", t);
+            for (int i = 0; i < 24; i++) fprintf(stderr, " %02x", R->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[i]); fprintf(stderr, " |");
+            for (int i = 0; i < 24; i++) fprintf(stderr, " %02x", R->mu50_card__DOT__u_core__DOT__u_board__DOT__ddram[0x40 + i]); fprintf(stderr, "\n   CG:");
+            for (int i = 0; i < 64; i++) fprintf(stderr, "%s%02x", i % 8 ? "" : " ", R->mu50_card__DOT__u_core__DOT__u_board__DOT__cgram[i]); fprintf(stderr, "\n");
+        }
+        if (sci_dbg) {   // SCI1 (MIDI): its control and the error flags when they change, the bytes going in
             static uint8_t pscr = 0, pssr = 0;
             uint8_t scr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_scr[1], ssr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_ssr[1] & 0x38;
             if (scr != pscr || ssr != pssr) fprintf(stderr, "%.4f s: SCR1 %02x SSR1 errors %02x\n", t, scr, ssr);
             pscr = scr; pssr = ssr;
             if (dut->ext_midi_wr && dut->fw_ready) fprintf(stderr, "%.4f s: in %02x\n", t, dut->ext_midi_byte);
         }
-        if (((cyc - start) % (uint64_t)CLK) == 0) fprintf(stderr, "%.0f s: %ld frames out, %ld underruns, LCD writes %ld, ROM misses %u, MIDI drops %u, fw_ready %d\n", t, frames_out, underruns, disp_writes, dut->rom_miss_ctr, dut->midi_drop_ctr, dut->fw_ready);
+        if (((cyc - start) % (uint64_t)CLK) == 0) { fprintf(stderr, "%.0f s: %ld frames out, %ld underruns, LCD writes %ld, ROM misses %u, MIDI drops %u, fw_ready %d\n", t, frames_out, underruns, disp_writes, dut->rom_miss_ctr, dut->midi_drop_ctr, dut->fw_ready);
+            if (mreal > 0) { fprintf(stderr, "   mem busy %%: wave %.1f burst %.1f cpu-rd %.1f cpu-wr %.1f  wave-port wait %.1f\n", mbusy_k[1] * 100.0 / CLK, mbusy_k[2] * 100.0 / CLK, mbusy_k[3] * 100.0 / CLK, mbusy_k[4] * 100.0 / CLK, mwait_w * 100.0 / CLK);
+                             memset(mbusy_k, 0, sizeof mbusy_k); mwait_w = 0; } }
     }
     // the battery read-out of all four quarters
     for (int q = 0; q < 4; q++) { dq = q; push(0x718000 + q, 0); for (long i = 0; i < 400000 && pk_ok < 256 * (q + 1); i++) tick(); }

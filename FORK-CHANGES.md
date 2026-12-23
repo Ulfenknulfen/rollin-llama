@@ -48,6 +48,11 @@ Newest first. Each entry names the commit, what changed and why.
   place of the SC-55 mk1's.
 - Batteries (FB-01, MU50) are not saved automatically while the host takes
   USB audio: the flash write parks USB, and Windows crackled after the gap.
+- MU50 effects memory: the reverb's cache 16 K words (was 1 K, as chorus and
+  variation still): the PSRAM accesses of a sample 32.7 -> 22, the MEG frame
+  989 -> 770 clocks average (Cl45, bit-exact); dense passages stuttered on the
+  card, whose one PSRAM serves effects, samples and program code.
+- psram bridge: only a burst's words go into the burst FIFO.
 - Why: the user drops the SC-55 mk1 (later the MT-32) for GM/XG synths; the
   MU50 is the DB50XG's sibling with a display.
 

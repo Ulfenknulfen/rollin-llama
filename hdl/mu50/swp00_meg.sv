@@ -118,8 +118,10 @@ module swp00_meg #(parameter UCODE = "meg_ucode.hex", parameter integer NWORDS =
     always @(*) mul_res = p3_lo ? p3_p[31:0] : 32'(p3_p >>> p3_sh);
 
     // memory: the in-order request queue from the issue stage, a unit that
-    // serves it through a write-through cache (1 K words per buffer, direct
-    // mapped, filled by writes and by read misses), and the PSRAM queue
+    // serves it through a write-through cache (direct mapped, filled by writes
+    // and by read misses: the reverb's 16 K words, chorus and variation 1 K
+    // each; the reverb's taps reach furthest back, at 1 K it missed ~17 times a
+    // sample, at 16 K ~7.5), and the PSRAM queue
     localparam integer QD = 16;
     reg [51:0] mq [0:QD-1];                             // {we, buf, addr, data (write) / dest (read)}
     reg [4:0]  mq_w, mq_r;
@@ -130,10 +132,14 @@ module swp00_meg #(parameter UCODE = "meg_ucode.hex", parameter integer NWORDS =
     wire [1:0]  h_buf = mq_h[50:49];
     wire [16:0] h_addr = mq_h[48:32] & ((h_buf == 2'd1) ? 17'h7fff : 17'h1ffff);
     wire [31:0] h_data = mq_h[31:0];
-    // cache: {valid, tag[6:0], data[31:0]} at {buf, addr[9:0]}
-    (* ram_style = "block" *) reg [39:0] cache [0:4095];
-    initial for (int n = 0; n < 4096; n++) cache[n] = 40'd0;
-    reg  [39:0] c_q;
+    // caches: the reverb's {valid, tag[2:0], data[31:0]} at addr[13:0]; chorus
+    // and variation {valid, tag[6:0], data[31:0]} at {buf[1], addr[9:0]}
+    (* ram_style = "block" *) reg [35:0] crev [0:16383];
+    (* ram_style = "block" *) reg [39:0] coth [0:2047];
+    initial begin for (int n = 0; n < 16384; n++) crev[n] = 36'd0; for (int n = 0; n < 2048; n++) coth[n] = 40'd0; end
+    reg  [35:0] c_r; reg [39:0] c_o;
+    wire        c_hit  = (h_buf == 2'd0) ? (c_r[35] && c_r[34:32] == h_addr[16:14]) : (c_o[39] && c_o[38:32] == h_addr[16:10]);
+    wire [31:0] c_data = (h_buf == 2'd0) ? c_r[31:0] : c_o[31:0];
     // PSRAM queue
     reg [51:0] pq [0:7];
     reg [3:0]  pq_w, pq_r;
@@ -158,7 +164,6 @@ module swp00_meg #(parameter UCODE = "meg_ucode.hex", parameter integer NWORDS =
     reg        ret_v;                                   // u_data waits for the register port
     wire       mem_wb = ret_v && !mul_wb;
     wire       mem_idle = (mq_n == 0) && (u_st == U_IDLE) && !ret_v;
-    wire [6:0] h_tag = h_addr[16:10];
     // ---------------------------------------------------------------- hazards
     wire a_busy = uses_a && pend[fa];
     wire b_busy = uses_b && pend[fb];
@@ -241,22 +246,24 @@ module swp00_meg #(parameter UCODE = "meg_ucode.hex", parameter integer NWORDS =
             if (m_valid && m_ready) begin if (sel_rd) rq_v <= 1'b0; else pq_r <= pq_r + 4'd1; end
             // memory unit
             case (u_st)
-            U_IDLE: if (mq_n != 0 && !ret_v) begin c_q <= cache[{h_buf, h_addr[9:0]}]; u_st <= U_LOOK; end
+            U_IDLE: if (mq_n != 0 && !ret_v) begin c_r <= crev[h_addr[13:0]]; c_o <= coth[{h_buf[1], h_addr[9:0]}]; u_st <= U_LOOK; end
             U_LOOK: begin
                 if (h_we) begin
                     if (!pq_full) begin
-                        cache[{h_buf, h_addr[9:0]}] <= {1'b1, h_tag, h_data};
+                        if (h_buf == 2'd0) crev[h_addr[13:0]] <= {1'b1, h_addr[16:14], h_data};
+                        else coth[{h_buf[1], h_addr[9:0]}] <= {1'b1, h_addr[16:10], h_data};
                         pq[pq_w[2:0]] <= {mq_h[51], h_buf, h_addr, mq_h[31:0]}; pq_w <= pq_w + 4'd1;
                         mq_r <= mq_r + 5'd1; u_st <= U_IDLE;
                     end
-                end else if (c_q[39] && c_q[38:32] == h_tag) begin
-                    u_data <= c_q[31:0]; ret_v <= 1'b1; u_st <= U_RET;
+                end else if (c_hit) begin
+                    u_data <= c_data; ret_v <= 1'b1; u_st <= U_RET;
                 end else begin
                     rq <= {mq_h[51], h_buf, h_addr, mq_h[31:0]}; rq_v <= 1'b1; u_st <= U_WAIT;
                 end
             end
             U_WAIT: if (r_valid) begin
-                cache[{h_buf, h_addr[9:0]}] <= {1'b1, h_tag, r_data};
+                if (h_buf == 2'd0) crev[h_addr[13:0]] <= {1'b1, h_addr[16:14], r_data};
+                else coth[{h_buf[1], h_addr[9:0]}] <= {1'b1, h_addr[16:10], r_data};
                 u_data <= r_data; ret_v <= 1'b1; u_st <= U_RET;
             end
             U_RET: if (mem_wb) begin
