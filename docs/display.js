@@ -22,7 +22,7 @@ export class DisplayState {
   // SysEx 0F: the parts of an SC-55, the voices of the GS2K
   feedParts(d) {
     if (d.length < 16 || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x52 || d[3] !== 0x4C ||
-        d[4] !== 0x0F || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8 || !['sc55', 'mt32'].includes(displayType(d[5])) && d[5] !== 4) return false;
+        d[4] !== 0x0F || d[d.length - 1] !== 0xF7 || (d.length - 8) % 8 || !['sc55', 'mt32', 'mu50'].includes(displayType(d[5])) && d[5] !== 4) return false;
     if (displayType(d[5]) === 'mt32') return this.feedText(d);
     const size = d[5] === 4 ? 182 : 133;
     if (d[5] !== this.partsKind) { this.partsKind = d[5]; this.parts = this.voices = null; this.partsBuf = new Uint8Array(size); }

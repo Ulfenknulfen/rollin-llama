@@ -159,6 +159,9 @@ int main(int argc, char **argv) {
                   fprintf(stderr, "   core %%:"); for (int i = 0; i < 10; i++) fprintf(stderr, " %s %.1f", nm[i], gprof[i] * 100.0 / CLK);
                   fprintf(stderr, "  (idle waiting for the SWP %.1f, held %.1f)\n", gwait_swp * 100.0 / CLK, ghold * 100.0 / CLK);
                   memset(gprof, 0, sizeof gprof); gwait_swp = ghold = 0; } } }
+        { static std::vector<std::pair<double,int>> kev; static size_t ki = 0; static bool kinit = false;
+          if (!kinit) { kinit = true; if (const char *k = getenv("KEYS")) { const char *p = k; while (*p) { char *e; double tt = strtod(p, &e); int m = strtol(e + 1, &e, 0); kev.push_back({tt, m}); p = *e ? e + 1 : e; } } }
+          if (ki < kev.size() && t >= kev[ki].first) { fprintf(stderr, "%.3f s: keys %04x\n", t, kev[ki].second); push(0x719000, (uint16_t)kev[ki].second); ki++; } }
         if (sci_dbg) {   // SCI1 (MIDI): its control and the error flags when they change, the bytes going in
             static uint8_t pscr = 0, pssr = 0;
             uint8_t scr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_scr[1], ssr = dut->rootp->mu50_card__DOT__u_core__DOT__u_io__DOT__s_ssr[1] & 0x38;

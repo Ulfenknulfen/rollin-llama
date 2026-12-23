@@ -21,7 +21,7 @@ static uint8_t  addr, cg_addr;           // display RAM / character generator ad
 static uint8_t  to_cg, two_lines, back;  // HD44780: data goes to CG RAM; both: two lines, step back
 static uint8_t  fifo[20], fifo_n;        // the MT-32 gate array's data queue
 static uint8_t  held[16][16];            // LCD_MIDI: the notes held, one bit each
-static uint8_t  bank[16], expr[16];      // ...the bank the next program change takes, expression
+static uint8_t  bank[16], expr[16], lsb[16];      // ...the bank the next program change takes, expression
 static uint16_t struck;                  // ...channels with a new note since the last message
 static uint8_t  streaming;
 static uint32_t lease_ms, tick_ms;
@@ -38,7 +38,7 @@ static void put(int i, uint8_t v)
 
 static uint32_t pt_all(void)             // every block of it this persona sends
 {
-    return (kind == PSEL_KIND_FB01 || kind == PSEL_KIND_MU50) ? 0 : lcd == LCD_HD44780 ? (1u << 19) - 1 : kind == PSEL_KIND_GS2K ? (1u << (DISPLAY_PARTS / 7)) - 1 : lcd == LCD_SED1200 ? 0x0F : 0;
+    return kind == PSEL_KIND_FB01 ? 0 : lcd == LCD_HD44780 ? (1u << 19) - 1 : kind == PSEL_KIND_GS2K ? (1u << (DISPLAY_PARTS / 7)) - 1 : lcd == LCD_SED1200 ? 0x0F : 0;
 }
 
 static void ptput(int i, uint8_t v)
@@ -51,9 +51,9 @@ static void ptput(int i, uint8_t v)
 static void parts_defaults(void)
 {
     for (int c = 0; c < 16; c++) {
-        const uint8_t d[8] = { 0, 0, 100, (uint8_t)(c == 9 ? 0x80 | 64 : 64), 40, 0, 0x40, (uint8_t)c };
+        const uint8_t d[8] = { 0, 0, 100, (uint8_t)(c == 9 ? 0x80 | 64 : 64), 40, 0, (uint8_t)(kind == PSEL_KIND_MU50 ? 0 : 0x40), (uint8_t)c };
         for (int i = 0; i < 8; i++) ptput(8 * c + i, d[i]);
-        bank[c] = 0;
+        bank[c] = 0; lsb[c] = 0;
     }
 }
 
@@ -78,7 +78,7 @@ void display_reset(int k)
     memset(st, 0, sizeof st);
     memset(pt, 0, sizeof pt); pt_dirty = pt_all();
     memset(voice_of, 0xFF, sizeof voice_of);
-    if (lcd == LCD_HD44780 && k != PSEL_KIND_FB01 && k != PSEL_KIND_MU50) parts_defaults();
+    if (lcd == LCD_HD44780 && k != PSEL_KIND_FB01) parts_defaults();
     if (lcd == LCD_MIDI) midi_defaults(); else memset(st, ' ', DISPLAY_CG);
     struck = 0;
     addr = cg_addr = to_cg = two_lines = back = fifo_n = 0;
@@ -234,6 +234,7 @@ static void parts_midi(const uint8_t *b, uint16_t n)
 {
     if (b[0] == 0xF0) {
         if (n == 6 && b[1] == 0x7E && b[3] == 0x09 && b[4] == 1) parts_defaults();     // GM System On
+        else if (n == 9 && b[1] == 0x43 && (b[2] & 0xF0) == 0x10 && b[3] == 0x4C && b[6] == 0x7E) parts_defaults();   // XG System On
         else if (n >= 11 && b[1] == 0x41 && b[3] == 0x42 && b[4] == 0x12) parts_dt1(b, n);
         return;
     }
@@ -242,9 +243,16 @@ static void parts_midi(const uint8_t *b, uint16_t n)
     for (int p = 0; p < 16; p++) {
         int o = 8 * p;
         if (pt[o + 7] != (b[0] & 15)) continue;
-        if ((b[0] & 0xF0) == 0xC0) { ptput(o, d1); ptput(o + 1, bank[p]); }
+        if ((b[0] & 0xF0) == 0xC0) {
+            ptput(o, d1); ptput(o + 1, bank[p]);
+            if (kind == PSEL_KIND_MU50) {          // XG: bank 127 a drum kit, any part
+                ptput(o + 6, lsb[p]);
+                ptput(o + 3, (uint8_t)((pt[o + 3] & 0x7F) | (bank[p] == 127 || (bank[p] == 0 && p == 9 && pt[o + 3] & 0x80) ? 0x80 : 0)));
+            }
+        }
         else if ((b[0] & 0xF0) == 0xB0) switch (d1) {
         case 0:  bank[p] = d2; break;                      // taken by the next program change
+        case 32: if (kind == PSEL_KIND_MU50) lsb[p] = d2; break;   // the MU50: XG's variation bank, in the key's place
         case 7:  ptput(o + 2, d2); break;
         case 10: ptput(o + 3, (uint8_t)((pt[o + 3] & 0x80) | (d2 ? d2 : 1))); break;   // 0 = random, by SysEx only
         case 91: ptput(o + 4, d2); break;
@@ -279,7 +287,7 @@ static void mt32_text(const uint8_t *b, uint16_t n)
 void display_midi(const uint8_t *b, uint16_t n)
 {
     if (lcd == LCD_SED1200) { mt32_text(b, n); return; }
-    if (lcd == LCD_HD44780) { if (kind != PSEL_KIND_FB01 && kind != PSEL_KIND_MU50) parts_midi(b, n); return; }
+    if (lcd == LCD_HD44780) { if (kind != PSEL_KIND_FB01) parts_midi(b, n); return; }
     if (lcd != LCD_MIDI || n < 2) return;
     if (b[0] == 0xF0) { midi_sysex(b, n); return; }
     int c = b[0] & 15, o = 8 * c, d1 = b[1] & 127, d2 = n > 2 ? b[2] & 127 : 0;
