@@ -86,18 +86,38 @@ module h83003_io (
         else if (v < 20) slot_of = 3;
         else slot_of = 4 + (v - 20) / 4;
     endfunction
-    // update_irq_state: the pending vector of the highest level, ties to the lower vector
+    // update_irq_state: the pending vector of the highest level, ties to the lower vector.
+    // Levels are 0..2, so: one mask per level, the highest non-empty eligible
+    // one wins, and a priority encoder picks its lowest vector (shallow logic;
+    // the old loop compared integers 64 times in a row).
+    reg [63:0] lv1, lv2;                                // vectors whose level is 1 / 2
+    always @(*) begin : lvls
+        integer v, s;
+        lv1 = 64'd0; lv2 = 64'd0;
+        lv2[7] = 1'b1;
+        for (v = 12; v < 64; v = v + 1) begin
+            s = slot_of(v);
+            lv1[v] = icr[s ^ 7];
+        end
+    end
+    function automatic [7:0] lowest(input [63:0] m);
+        integer i;
+        begin
+            lowest = 8'd0;
+            for (i = 63; i >= 0; i = i - 1) if (m[i]) lowest = i[7:0];
+        end
+    endfunction
     always @(*) begin : sel
-        integer v, lvl, best, pri, s;
-        reg [63:0] p;
+        reg [63:0] p, m2, m1, m0;
         p = pending;
         p[19:12] = isr & ier;
-        best = -1; irq_vector = 8'd0;
-        for (v = 0; v < 64; v = v + 1) if (p[v]) begin
-            if (v == 7) pri = 2;
-            else begin s = slot_of(v); pri = (s < 0) ? 0 : ((icr >> (s ^ 7)) & 1); end
-            if (pri >= icr_filter && pri > best) begin best = pri; irq_vector = v[7:0]; end
-        end
+        m2 = p & lv2;
+        m1 = p & lv1 & ~lv2;
+        m0 = p & ~lv1 & ~lv2;
+        if (m2 != 0 && icr_filter <= 2'd2) irq_vector = lowest(m2);
+        else if (m1 != 0 && icr_filter <= 2'd1) irq_vector = lowest(m1);
+        else if (m0 != 0 && icr_filter == 2'd0) irq_vector = lowest(m0);
+        else irq_vector = 8'd0;
     end
     // update_irq_filter (SYSCR bit 3 set: mode 1)
     function automatic [1:0] filter_of(input [7:0] ccr, input [7:0] sc);

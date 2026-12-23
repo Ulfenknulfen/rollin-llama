@@ -69,6 +69,12 @@ assert_rom_bram u_cpu/ 10            ;# H8 micro-code + decode tables (u_reg, d1
 assert_bram_present u_ram_ 16           ;# the 64 KB RAM: boot-pushed, the battery
 assert_bram_present rc_dat 2            ;# the program ROM cache
 
+# clk_aud (VCO/80) is functionally asynchronous to clk_sys: every crossing
+# is a registered-gray + 2FF synchronizer, as in the sc55mk2 build.
+set_clock_groups -asynchronous \
+    -group [get_clocks clk_aud_ub] \
+    -group [get_clocks -filter {NAME !~ clk_aud_ub}]
+
 opt_design -directive ExploreArea
 place_design -directive AltSpreadLogic_high
 phys_opt_design
@@ -76,6 +82,13 @@ route_design -directive AlternateCLBRouting
 phys_opt_design
 report_utilization -file mu50_util.rpt
 report_timing_summary -file mu50_timing.rpt
+# the failing paths, one per endpoint, in one short list: slack, logic levels,
+# start and end (what to pipeline next, without a run per path)
+set fh [open mu50_paths.txt w]
+foreach p [get_timing_paths -setup -max_paths 3000 -nworst 1 -slack_lesser_than 0] {
+    puts $fh "[get_property SLACK $p] [get_property LOGIC_LEVELS $p] [get_property STARTPOINT_PIN $p] -> [get_property ENDPOINT_PIN $p]"
+}
+close $fh
 report_drc -file mu50_drc.rpt
 puts "MU50_WNS [get_property SLACK [get_timing_paths -setup -max_paths 1]]"
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
