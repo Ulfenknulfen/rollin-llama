@@ -763,6 +763,7 @@ module rl_top_mt32 #(
         .aux_v    (unm_v), .aux_we (unm_we),
         .aux_addr (unm_addr), .aux_wdata (unm_wdata[7:0]),
         .so_rev_bank (so_latch[2:1]),
+        .rev_mt32    (1'b0),
         .la32_int (fe_int),
         .clk_root (clk_root), .root_rst (root_rst),
         .tick     (tick),

@@ -10,7 +10,7 @@ import { GS2K_ROMS } from './gs2kpack.js';
 export const isReference = (r, sha) => r.sha1 === sha || !!r.alt?.includes(sha);
 
 export const PERSONAS = [
-  { id: 'mt32',    label: 'MT-32',     version: 'v1.07',  set: 'mt32' },
+  { id: 'mt32',    label: 'MT-32',     version: 'v2.07',  set: 'mt32' },
   { id: 'cm32l',   label: 'CM-32L',    version: 'v1.02',  set: 'cm32l' },
   { id: 'mu50',    label: 'MU50',      version: 'v1.05',     set: 'mu50' },
   { id: 'sc55mk2', label: 'SC-55 mk2', version: 'v1.01',     set: 'sc55-mk2' },
@@ -35,7 +35,7 @@ export const ENGINE_PERSONAS = [
 ];
 
 export const REFERENCE_ROMS = [
-  { set: 'mt32',     name: 'MT32_CONTROL.ROM', label: 'Control ROM',     size: 65536,   sha1: 'b083518fffb7f66b03c23b7eb4f868e62dc5a987' },
+  { set: 'mt32',     name: 'MT32_CONTROL.ROM', label: 'Control ROM',     size: 131072,  sha1: '47b52adefedaec475c925e54340e37673c11707c' },
   { set: 'mt32',     name: 'MT32_PCM.ROM', label: 'PCM ROM',         size: 524288,  sha1: 'f6b1eebc4b2d200ec6d3d21d51325d5b48c60252' },
   { set: 'cm32l',    name: 'CM32L_CONTROL.ROM', label: 'Control ROM',    size: 65536,   sha1: 'a439fbb390da38cada95a7cbb1d6ca199cd66ef8' },
   { set: 'cm32l',    name: 'CM32L_PCM.ROM', label: 'PCM ROM',        size: 1048576, sha1: '289cc298ad532b702461bfc738009d9ebe8025ea' },

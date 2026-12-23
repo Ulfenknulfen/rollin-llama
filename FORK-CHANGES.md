@@ -268,3 +268,17 @@ Newest first. Each entry names the commit, what changed and why.
   cost as before, -46 dB at 16 kHz, -5 dB at 14 kHz).
 - Not for upstream: our own choice of sound against Eivind's flat-to-14-kHz
   design.
+- MT-32 2.07 on the CM-32L bitstream (in place of the MT-32 1.07 and its own
+  bitstream). The 2.0x control ROM is 128 KB (upper half: the demo songs) on
+  the same gen-2 board: cm32l_board takes bank[2] as A16 when `rom128`.
+  rl_top_cm32l sets that bit itself when the pushed control ROM runs past
+  64 KB (`mt32v2`), and with it the MT-32 reverb tables (mt32_la32 rev_mt32)
+  and a knob turned up from 0 over ~200 ms after the sign-on: 2.07 takes the
+  VOLUME knob only when it moves, in steps (simulated: a knob at full scale
+  from the start, or a jump 0 -> full, leaves it at vol:0 with the VCA
+  shut). Flash: record 0 points at the cm32l bitstream (telemetry 0x34), its
+  control ROM sits in the old mt32 bitstream slot 0x030000
+  (tools/rl_mt32v2_sector.py); the release UF2 no longer writes that slot.
+  Web Llamero: MT32_CONTROL.ROM is the v2.07 (131072 bytes, sha1 47b52ade).
+  sim/mt32v2top: the cm32ltop bench with 2.07 (+lcdlog, +banklog,
+  +knobmove, +sysexvol; disable-free waits for Verilator 5.032).

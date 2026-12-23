@@ -170,8 +170,11 @@ module cm32l_gatearray #(
     // change: one 16-bit word per write, {ROM[2i+1], ROM[2i]}.  The array is
     // byte-wide here, so the word lands as two bytes.
     input  logic        crom_we,
-    input  logic [14:0] crom_addr,
+    input  logic [15:0] crom_addr,
     input  logic [15:0] crom_data,
+    // 128 KiB control ROM (MT-32 2.0x: one 128 K x 8 ROM on the same board):
+    // bank[3] is then A17 = 0 and bank[2:0] = A16..A14. 0: the CM-32L's 64 KiB.
+    input  logic        rom128,
 
     // ---- unmapped-access probe -------------------------------------------
     // ONE STROBE PER BUS BEAT: `unm_addr` is the byte address actually on the
@@ -192,7 +195,7 @@ module cm32l_gatearray #(
     // One 64 KiB ROM (the 3rd Ed. board's single mask ROM) and one 32 KiB
     // SRAM, both byte-wide, both indexed by the byte address.  ram_style for
     // the same reason as the gen-1 board's: 96 KiB of LUTRAM is the whole part.
-    (* ram_style = "block" *) logic [7:0] rom  [0:65535] /*verilator public_flat_rd*/;
+    (* ram_style = "block" *) logic [7:0] rom  [0:131071] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [7:0] sram [0:32767] /*verilator public_flat_rw*/;
 
     initial begin
@@ -242,18 +245,18 @@ module cm32l_gatearray #(
 
     logic [3:0]  region;
     logic        lcd_is_ctrl;
-    logic [15:0] rom_off;
+    logic [16:0] rom_off;
     logic [14:0] sram_off;
 
     // bank[5:4] = device, bank[3:0] = A17..A14.  See the header: [MAME]'s
     // D-110 bank device says the same thing for the second-generation board.
-    wire bank_is_rom  = (bank_latch[5:4] == 2'b00) && (bank_latch[3:2] == 2'b00);
+    wire bank_is_rom  = (bank_latch[5:4] == 2'b00) && (rom128 ? !bank_latch[3] : (bank_latch[3:2] == 2'b00));
     wire bank_is_sram = (bank_latch[5:4] == 2'b01) && (bank_latch[3:1] == 3'b000);
 
     always_comb begin
         region      = R_NONE;
         lcd_is_ctrl = 1'b0;
-        rom_off     = 16'h0000;
+        rom_off     = 17'h00000;
         sram_off    = 15'h0000;
 
         if (a_beat >= 16'hC000) begin
@@ -262,14 +265,14 @@ module cm32l_gatearray #(
         end else if (a_beat >= 16'h8000) begin      // banked 16 KiB window
             if (bank_is_rom) begin
                 region  = R_ROM;
-                rom_off = {bank_latch[1:0], a_beat[13:0]};
+                rom_off = {rom128 & bank_latch[2], bank_latch[1:0], a_beat[13:0]};
             end else if (bank_is_sram) begin
                 region   = R_SRAM;
                 sram_off = {bank_latch[0], a_beat[13:0]};
             end
         end else if (a_beat >= 16'h1000) begin      // ROM direct
             region  = R_ROM;
-            rom_off = a_beat;
+            rom_off = {1'b0, a_beat};
         end else if (HAS_LA32 && a_beat >= 16'h0C00 && a_beat <= 16'h0DFF) begin
             region = R_LA32;                        // 512 consecutive bytes
         end else begin
@@ -450,8 +453,9 @@ module cm32l_board #(
     input  logic [7:0]  sw_col1,
 
     input  logic        crom_we,
-    input  logic [14:0] crom_addr,
+    input  logic [15:0] crom_addr,
     input  logic [15:0] crom_data,
+    input  logic        rom128,        // 128 KiB control ROM (MT-32 2.0x)
 
     // MIDI in, byte level
     input  logic        ser_rx_stb,
@@ -630,6 +634,7 @@ module cm32l_board #(
         .crom_we    (crom_we),
         .crom_addr  (crom_addr),
         .crom_data  (crom_data),
+        .rom128     (rom128),
         .sw_col0    (sw_col0),
         .sw_col1    (sw_col1),
         .bank_latch (bank_latch),

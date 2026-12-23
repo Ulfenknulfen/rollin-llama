@@ -14,11 +14,12 @@ select bit (persona_select.h PSEL_SEL_BEEP).
     0x000000  firmware                     128 KB
     0x020000  manifest sector                4 KB  records + hash tables + version block
     0x021000  settings record                      written by the firmware, never here
-    0x030000  mt32 bitstream              1.75 MB
+    0x030000  mt32 control ROM             128 KB  (MT-32 2.07; the mt32 bitstream slot, free
+                                                   since the MT-32 runs on the cm32l bitstream)
     0x1F0000  cm32l bitstream             1.75 MB
     0x3B0000  mu50 bitstream              1.75 MB  (was the sc55mk1's)
     0x570000  sc55mk2 bitstream           1.75 MB
-    0x730000  mt32 data                    576 KB  PCM lower half + control ROM
+    0x730000  mt32 data                    576 KB  PCM lower half (the 1.07 control ROM was here)
     0x7C0000  cm32l data                   576 KB  PCM upper half + control ROM
     0x850000  mu50 program ROM             512 KB  (the rest of the old sc55mk1 data slot is free)
     0xB98000  fb01 program ROM              32 KB
@@ -59,10 +60,10 @@ and adds nothing to the cold fill. --fb01-rom is optional.
 
 Two builds:
 
-  with ROMs     --fw, the six --<bitstream>-bit files and the ROM-derived data
+  with ROMs     --fw, the five --<bitstream>-bit files and the ROM-derived data
                 inputs. Writes the 32 MB .img and, with --emit-data-sector,
                 the data-sector file for the build without ROMs.
-  without ROMs  --fw, the six --<bitstream>-bit files and --data-sector. Takes
+  without ROMs  --fw, the five --<bitstream>-bit files and --data-sector. Takes
                 the data records and hash tables from the data-sector file.
 
 Either build writes --uf2-release (firmware, manifest sector and bitstreams)
@@ -94,7 +95,9 @@ FWTAB_TBL_MAGIC = 0x54464C52         # firmware-table image (the gs2k control ta
 MIN_HW         = (1, 1)              # minimum board revision, in the RLVR block
 
 BIT_SLOT         = 0x1C0000          # 1.75 MB per bitstream
-MT32_BIT_OFF     = 0x030000
+MT32_BIT_OFF     = 0x030000          # the old mt32 bitstream slot: now its control ROM
+MT32_CTL_OFF     = 0x030000          # MT-32 2.07: 128 KB, pushed to the cm32l bitstream's window
+MT32_CTL_SLOT    = 0x020000
 CM32L_BIT_OFF    = 0x1F0000
 SC55MK1_BIT_OFF  = 0x3B0000
 MK2_BIT_OFF      = 0x570000
@@ -138,8 +141,10 @@ MANIFEST_VER   = 7                   # up to eight records, RLPH at 0x020700 (6:
 CODEC_STORED   = 0                   # RL_CODEC_STORED, the only codec the firmware takes
 REC_OFF, REC_LEN = 12, 80            # manifest header, record stride
 PERSONAS       = ('mt32', 'cm32l', 'mu50', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01')   # manifest order
-BITSTREAMS     = ('mt32', 'cm32l', 'mu50', 'sc55mk2', 'gs2k', 'bb')   # the --<name>-bit files
-BIT_OF         = dict(mt32='mt32', cm32l='cm32l', mu50='mu50', sc55mk2='sc55mk2', gs2k='gs2k',
+# The MT-32 (2.07) runs on the CM-32L's bitstream: rl_top_cm32l takes a 128 KB
+# control ROM as the MT-32 (banking, MT-32 reverb, the knob turned up).
+BITSTREAMS     = ('cm32l', 'mu50', 'sc55mk2', 'gs2k', 'bb')   # the --<name>-bit files
+BIT_OF         = dict(mt32='cm32l', cm32l='cm32l', mu50='mu50', sc55mk2='sc55mk2', gs2k='gs2k',
                       BB_BTS='bb', OPL3='bb', FB01='bb')            # persona -> its bitstream
 # Volatile personas (RLRM fmt 3, bit 31 of the extent): their PSRAM data does
 # not fit next to the others' and overlaps another persona's. The firmware
@@ -587,7 +592,7 @@ def read_data_sector(path):
     return sec
 
 
-BIT_SLOTS = dict(mt32=MT32_BIT_OFF, cm32l=CM32L_BIT_OFF, mu50=SC55MK1_BIT_OFF,
+BIT_SLOTS = dict(mt32=CM32L_BIT_OFF, cm32l=CM32L_BIT_OFF, mu50=SC55MK1_BIT_OFF,
                  sc55mk2=MK2_BIT_OFF, gs2k=GS2K_BIT_OFF, BB_BTS=BB_BIT_OFF,
                  OPL3=BB_BIT_OFF, FB01=BB_BIT_OFF)
 
@@ -658,8 +663,8 @@ def main():
     ap.add_argument('--gs2k-pack', help='GS2K pack dir: samples.bin + ctl.bin (make gs2k-pack)')
     ap.add_argument('--fb01-rom', help='the 32 KB FB-01 program ROM (optional: without it the slot stays blank)')
     fmt = lambda s: int(s, 0)
-    ap.add_argument('--mt32-fmt', type=fmt, default=FMT_MT32,
-                    help='mt32 telemetry format id (default 0x33; 0x35 for a build with -tclargs instr)')
+    ap.add_argument('--mt32-fmt', type=fmt, default=FMT_CM32L,
+                    help='mt32 telemetry format id (default 0x34: the cm32l bitstream; 0x36 for a build with -tclargs instr)')
     ap.add_argument('--cm32l-fmt', type=fmt, default=FMT_CM32L,
                     help='cm32l telemetry format id (default 0x34; 0x36 for a build with -tclargs instr)')
     ap.add_argument('--sc55mk2-fmt', type=fmt, default=FMT_MK2,
@@ -671,14 +676,14 @@ def main():
                     help='release version string for the RLVR block (default: '
                          'git describe --tags --always --dirty)')
     ap.add_argument('--uf2-release', help='update UF2: firmware, manifest sector and the '
-                                          'six bitstream slots; keeps ROM data and settings')
+                                          'five bitstream slots; keeps ROM data and settings')
     ap.add_argument('--uf2-full', help='recovery UF2: the --uf2-release payload with every '
                                        'other sector of the lower 16 MB written blank, which '
                                        'wipes ROM data and settings')
     ap.add_argument('--data-sector',
                     help='build WITHOUT ROMs: take the data records and hash tables '
                          'from this manifest sector file (build/v8-data-sector.hex) '
-                         'and place only the firmware and the six bitstreams')
+                         'and place only the firmware and the five bitstreams')
     ap.add_argument('--emit-data-sector',
                     help='write the manifest sector of this ROM build as a data-sector '
                          'file for --data-sector (bitstream lengths and version block '
@@ -706,7 +711,6 @@ def main():
 
     bits = {b: read_bit(getattr(a, b + '_bit')) for b in BITSTREAMS}
     place(SC55MK1_BIT_OFF, bits['mu50'], 'mu50 bitstream', BIT_SLOT)
-    place(MT32_BIT_OFF, bits['mt32'], 'mt32 bitstream', BIT_SLOT)
     place(CM32L_BIT_OFF, bits['cm32l'], 'cm32l bitstream', BIT_SLOT)
 
     def place_segs(base, limit, segs, what):
@@ -740,10 +744,11 @@ def main():
     # mt32: the 512 KB PCM into PSRAM, the control ROM into its BRAM window
     mt32_segs = rom_only(mem_segments(read_word_mem(a.mt32_sdram), max_segs=2), 'mt32 psram')
     mt32_ctl = read_byte_mem(a.mt32_ctl)
+    if len(mt32_ctl) != MT32_CTL_SLOT:
+        sys.exit(f"mt32 control ROM: {len(mt32_ctl)} bytes, the MT-32 2.07's is 131072")
     mt32_imgs, mo = place_segs(MT32_DATA_OFF, DATA_SLOT - 0x10000, mt32_segs, 'mt32 psram')
-    ctl_off = (mo + 0xFFF) & ~0xFFF
-    place(ctl_off, mt32_ctl, 'mt32 ctlrom', MT32_DATA_OFF + DATA_SLOT - ctl_off)
-    mt32_imgs += [(ctl_off, len(mt32_ctl), CTL_WINDOW_HW)]
+    place(MT32_CTL_OFF, mt32_ctl, 'mt32 ctlrom', MT32_CTL_SLOT)
+    mt32_imgs += [(MT32_CTL_OFF, len(mt32_ctl), CTL_WINDOW_HW)]
 
     # sc55mk2: wave ROMs + rom2 in the upper 16 MB, rom1 / rom_sm in the lower
     place(MK2_BIT_OFF, bits['sc55mk2'], 'mk2 bitstream', BIT_SLOT)
@@ -880,13 +885,13 @@ def emit_uf2s(a, img):
 
     A release UF2 carries the firmware, the manifest sector (forced, so the
     version block and records land whole and a stale manifest never
-    survives), the six bitstream slots and the OPL3's DMXOPL bank (forced,
+    survives), the five bitstream slots and the OPL3's DMXOPL bank (forced,
     so no stale block survives either). It never carries a data slot:
     those hold Roland ROMs."""
     release_ranges = [(FW_OFF, FW_SLOT, False),
                       (MANIFEST_OFF, MANIFEST_OFF + 0x1000, True)] \
                    + [(off, off + BIT_SLOT, False) for off in
-                      (MT32_BIT_OFF, CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF)] \
+                      (CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF)] \
                    + [(BB_BIT_OFF, BB_BIT_OFF + BB_BIT_SLOT, False),
                       (OPL3_DMX_OFF, OPL3_DMX_OFF + OPL3_DMX_SLOT, True)]
     if a.uf2_release:

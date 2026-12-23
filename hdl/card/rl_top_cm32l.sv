@@ -320,16 +320,28 @@ module rl_top_cm32l #(
     // =========================================================================
     wire         bl_is_ctl = (bl_hi_addr[23:20] == 4'h7);
     logic        crom_we;
-    logic [14:0] crom_addr;
+    logic [15:0] crom_addr;
     logic [15:0] crom_data;
+    // MT-32 2.0x on the same machine: its control ROM is 128 KiB (the CM-32L's
+    // 64), so a ROM pushed past 64 KiB is the MT-32. That one bit is the whole
+    // persona: banking of the upper half, the MT-32 reverb tables and the
+    // MT-32's 512 KiB PCM (the firmware pushes it in place of the CM-32L's).
+    // Held across a CPU reset; a new bitstream load clears it.
+    logic        mt32v2 = 1'b0;
+    logic        signon_sticky;
     always_ff @(posedge clk_ctrl) begin
         crom_we <= 1'b0;
         if (bl_hi_req && !bl_hi_ack && bl_is_ctl) begin
             crom_we   <= 1'b1;
-            crom_addr <= bl_hi_addr[14:0];
+            crom_addr <= bl_hi_addr[15:0];
             crom_data <= bl_hi_wdata;
+            if (bl_hi_addr[19:15] != 5'd0) mt32v2 <= 1'b1;
         end
     end
+    // the reverb runs on clk_root: two flops (the bit settles before the
+    // CPU leaves reset and never moves after)
+    (* ASYNC_REG = "TRUE" *) logic [1:0] mt32v2_root = 2'b00;
+    always_ff @(posedge clk_root) mt32v2_root <= {mt32v2_root[0], mt32v2};
 
     // =========================================================================
     // Engine sample tick (clk_root) — free-running 768-cycle divider, and the
@@ -508,6 +520,22 @@ module rl_top_cm32l #(
     end
     wire bus_stall = ($signed(b_st_cycles - st_paid) > 32'sd0);
 
+    // MT-32 2.0x takes the VOLUME knob only when it MOVES, and only in steps:
+    // it boots at vol:0 with the knob read as a baseline and stays silent (VCA
+    // shut) until the knob turns. Simulated: 3FF all along -> vol:0; a jump
+    // 000 -> 3FF is ignored too; 000 -> 200 -> 3FF gives vol:50, vol:100. So
+    // its knob turns up from 0 after the sign-on, over ~200 ms (one A/D step
+    // per 9.6 k clocks, the firmware reads every 10 ms), to the real level,
+    // and follows it from then on.
+    logic [13:0] knob_div = 14'd0;
+    logic [9:0]  knob_ramp = 10'd0;
+    always_ff @(posedge clk_ctrl)
+        if (signon_sticky && knob_ramp != 10'h3FF) begin
+            knob_div <= (knob_div == 14'd9599) ? 14'd0 : knob_div + 14'd1;
+            if (knob_div == 14'd9599) knob_ramp <= knob_ramp + 10'd1;
+        end
+    wire [9:0] knob_eff = (mt32v2 && knob_ramp < knob_sys) ? knob_ramp : knob_sys;
+
     cm32l_board #(
         .ROM_HEX    (""),          // NO Roland data in the bitstream: the ROM
                                    // arrives over the bulk link (crom_* below)
@@ -516,13 +544,14 @@ module rl_top_cm32l #(
         .HAS_LA32   (1'b1)
     ) u_board (
         .clk           (clk_ctrl),
-        .ach7_level    (knob_sys),     // the VOLUME knob (rl_bulk_rx register 0xFFFF08)
+        .ach7_level    (knob_eff),     // the VOLUME knob (rl_bulk_rx register 0xFFFF08)
         .rst_n         (brd_rst_n),
         .st_tick       (st_tick),
         .bus_stall     (bus_stall), // the state-time throttle, above
         .crom_we       (crom_we),
         .crom_addr     (crom_addr),
         .crom_data     (crom_data),
+        .rom128        (mt32v2),
         .sw_col0       (8'hFF),     // panel: every button released
         .sw_col1       (8'hFF),
         .ser_rx_stb    (mi_stb),
@@ -623,7 +652,7 @@ module rl_top_cm32l #(
     logic [2:0] sg;
     logic [6:0] lcd_cnt;
     logic [7:0] lcd_last;
-    logic       signon_sticky;
+    // signon_sticky: declared with mt32v2 (the knob delay uses it first)
     always_ff @(posedge clk_ctrl) begin
         if (brd_rst) begin
             sg <= 3'd0; signon <= 1'b0;
@@ -1003,6 +1032,7 @@ module rl_top_cm32l #(
         .aux_v    (unm_v), .aux_we (unm_we),
         .aux_addr (unm_addr), .aux_wdata (unm_wdata[7:0]),
         .so_rev_bank (so_latch[2:1]),
+        .rev_mt32    (mt32v2_root[1]),
         .la32_int (fe_int),
         .clk_root (clk_root), .root_rst (root_rst),
         .tick     (tick),

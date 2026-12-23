@@ -138,7 +138,7 @@ export function filePlan(personaId, rec = null) {
       'xq058c0.ic19': { parts: [{ hw: 0x000000, off: 0x200000, len: 0x200000 }], xform: 'raw' },
     };
     case 'mt32': return {
-      'MT32_CONTROL.ROM': { parts: [{ hw: 0x700000, off: 0, len: 65536 }], xform: 'raw' },
+      'MT32_CONTROL.ROM': { parts: [{ hw: 0x700000, off: 0, len: 131072 }], xform: 'raw' },
       'MT32_PCM.ROM':     { parts: [{ hw: 0x000000, off: 0, len: 524288 }], xform: 'unshuffle' },
     };
     case 'cm32l': return {

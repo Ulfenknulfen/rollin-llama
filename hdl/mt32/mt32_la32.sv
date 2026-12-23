@@ -67,6 +67,7 @@ module mt32_la32 #(
     input  wire [15:0] aux_addr,
     input  wire [7:0]  aux_wdata,
     input  wire [1:0]  so_rev_bank,   // SO[2:1]; bit index 1 = MODE[1]
+    input  wire        rev_mt32,      // clk_root: MT-32 reverb tables on a CM32L build (MT-32 2.0x)
     // interrupt to the CPU (EXTINT polarity as the window always presented it)
     output logic       la32_int,
 
@@ -816,7 +817,7 @@ module mt32_la32 #(
 
     breverb u_rev (
         .clk   (clk_root), .rst_n (~root_rst),
-        .cm32l (CM32L),
+        .cm32l (CM32L & ~rev_mt32),
         .tick  (s_valid),
         .mode  (rvp_r[7:6]), .time_p (rvp_r[5:3]), .level (rvp_r[2:0]),
         .prm_wr(rv_prm_go),
