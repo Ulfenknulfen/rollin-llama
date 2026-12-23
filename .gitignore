@@ -111,3 +111,7 @@ sim/fb01/testrom.bin
 sim/fb01/out.s16
 sim/bbtop/fb_fir.mem
 sim/bbtop/testrom.mem
+sim/awe32/ext/
+sim/awe32/gen/
+sim/awe32/awehost
+sim/awe32/awe_mkbank

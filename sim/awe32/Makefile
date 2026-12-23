@@ -1,0 +1,29 @@
+# sim/awe32: the AWE32 persona's reference render. The driver (fw/rp2040/core/awe_drv.c)
+# against 86Box's EMU8000 model (src/sound/snd_emu8k.c, GPL-2.0-or-later), and
+# the bank converter (tools/awe/awe_mkbank.c) on awesfx's AWElib (GPL-2.0-or-later).
+# Both are fetched into ext/ (not committed):
+#   make fetch     clone 86Box (sparse: src/sound, src/include) and awesfx
+#   make           awehost + awe_mkbank
+#   ./awe_mkbank SYNTHGM.SBK gm.aweb
+#   ./awehost awe32.raw gm.aweb song.txt 60 out.s16      (python3 mid2txt.py song.mid song.txt)
+EXT    ?= ext
+CORE   := ../../fw/rp2040/core
+CFLAGS := -O2 -w
+
+all: awehost awe_mkbank
+
+fetch:
+	mkdir -p $(EXT)
+	test -d $(EXT)/86box || (git clone -q --depth 1 --filter=blob:none --sparse https://github.com/86Box/86Box.git $(EXT)/86box && cd $(EXT)/86box && git sparse-checkout set src/sound src/include/86box)
+	test -d $(EXT)/awesfx || git clone -q --depth 1 https://github.com/tiwai/awesfx.git $(EXT)/awesfx
+
+awehost: awehost.c dbg_voices.c $(CORE)/awe_drv.c $(CORE)/awe_drv.h $(CORE)/awe_bank.h
+	mkdir -p gen/86box && cp $(EXT)/86box/src/include/86box/snd_emu8k.h gen/86box/
+	$(CC) $(CFLAGS) -Istub -Igen -I$(CORE) -include stdarg.h -o $@ awehost.c dbg_voices.c $(EXT)/86box/src/sound/snd_emu8k.c $(CORE)/awe_drv.c -lm
+
+awe_mkbank: ../../tools/awe/awe_mkbank.c $(CORE)/awe_bank.h
+	mkdir -p gen && printf '#define DEFAULT_SF_PATH "."\n#define SYSTEM_RCFILE "/dev/null"\n#define VERSION "0.5.1"\n' > gen/config.h
+	$(CC) $(CFLAGS) -Dlinux -DHAVE_CONFIG_H -Igen -I$(EXT)/awesfx/include -I$(CORE) -o $@ ../../tools/awe/awe_mkbank.c $(EXT)/awesfx/awelib/*.c -lm
+
+clean:
+	rm -rf awehost awe_mkbank gen
