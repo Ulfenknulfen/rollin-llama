@@ -25,10 +25,10 @@
 > **This is a fork** of [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 > It adds the BeepBlaster, OPL3, FB-01, MU50 and AWE32 personas, the synth defaults, an output
 > filter switch per synth that also works on USB audio, the MIDI mode files
-> and an offline flasher for Windows. This branch, `display`, holds the beta
-> **1.2.1B2**: the web flasher, now called [Web Llamero](#web-llamero), shows
+> and an offline flasher for Windows. The current version is **1.2.1**, in
+> `main`: the web flasher, now called [Web Llamero](#web-llamero), shows
 > the synths' [displays](#display) and the board's LED live and loads OPL3
-> instrument sets of your own. The release candidate 1.2.0_RC1 is in `main`. Use the flasher that
+> instrument sets of your own. Use the flasher that
 > comes with the firmware ([`WebLlamero.exe`](#windows-offline-flasher) or this
 > repo's `docs/`): the online flasher of the original project does not know
 > this firmware's flash layout and settings. Changes kept in this fork only, not

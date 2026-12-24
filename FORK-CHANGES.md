@@ -1,8 +1,18 @@
 # Fork-only changes
 
-Changes kept in this fork (`display` and `main`) that are **not** meant for
+Changes kept in this fork (`main`; developed in `display` up to 1.2.1) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
+
+## 2026-12-24 — 1.2.1: `display` becomes `main`
+
+- `main` is now what `display` was: the beta line 1.2.1B2 with the displays
+  in Web Llamero, the FB-01, MU50 (in place of the SC-55 mk1) and AWE32
+  personas, the LED settings and the FB-01's battery, on top of 1.2.0_RC1.
+  main's own commits since the split (persona-switch state, the 48-tap
+  resampler, GS2K fixes, the fork log) were already in `display`; the merge
+  changed no file.
+- `ROLLIN.COM` says 1.2.1.
 
 ## 2026-12-24 — Creative AWE32 (EMU8000) as the ninth persona
 
@@ -184,7 +194,7 @@ Newest first. Each entry names the commit, what changed and why.
   skip the block (and drop it with their next save).
 - Its place is between the BeepBlaster and the OPL3 on the button, in Web
   Llamero and in `ROLLIN.COM`; its manifest record is still the last.
-- Not for upstream so far: fork only, branch `display`.
+- Not for upstream so far: fork only.
 
 ## 2026-12-21 — A persona switch keeps the music's instruments and effects
 
