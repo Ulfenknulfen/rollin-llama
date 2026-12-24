@@ -178,16 +178,17 @@ module emu8k_voice #(parameter string TDIR = "") (
                      S_F1 = 8, S_F1W = 9, S_F2 = 10, S_F2B = 11, S_F2C = 12, S_F3 = 13,
                      S_MIX1 = 14, S_MIX2 = 15, S_MIX2B = 16, S_MIX2C = 17, S_MIX3 = 18,
                      S_ENV = 19, S_ENV2 = 20, S_ENV3 = 21, S_ENV4 = 22, S_MOD = 23, S_MOD2 = 24,
-                     S_TGT0 = 25, S_TGT = 26, S_ADV = 27;
+                     S_TGT0 = 25, S_TGT = 26, S_ADV = 27, S_W1B = 28;
     reg [4:0] st;
     reg       gop;                                  // a frame asked for while a write was being applied
+    reg signed [23:0] mavq;                         // the modulation level for a DCYSUS write
     assign wr_rdy = (st == S_IDLE) && !go && !gop;
 
     // ------------------------------------------------------- register writes
     reg [1:0]  w_port; reg w_hi; reg [7:0] w_cmd; reg [15:0] w_data;
 
     function automatic vrec_t apply_write(input vrec_t o, input [1:0] wport, input whi, input [2:0] r, input [15:0] d,
-                                          input [15:0] fr, input [21:0] q0, input [21:0] q1);
+                                          input [15:0] fr, input signed [23:0] mq);
         vrec_t n; reg [1:0] port; reg [31:0] t;
         reg signed [23:0] db, sus, amp; reg [2:0] es;
         begin
@@ -265,7 +266,7 @@ module emu8k_voice #(parameter string TDIR = "") (
                     if (d[15]) begin
                         es = o.me_st; db = o.me_db;
                         if (es == ENV_DELAY || es == ENV_ATTACK || es == ENV_HOLD) begin
-                            db = mav(o.me_amp, q0, q1);
+                            db = mq;
                             if (db >= 24'sd2097152) db = 24'sd2097151;
                             n.me_db = db;
                         end
@@ -335,7 +336,7 @@ module emu8k_voice #(parameter string TDIR = "") (
     always @* vs_q = vrec_t'(VS[vs_ra]);
     // one write port: the applied register write, or the voice after its frame
     vrec_t wr_rec;
-    always @* wr_rec = apply_write(v, w_port, w_hi, w_cmd[7:5], w_data, frames, shq0, shq1);
+    always @* wr_rec = apply_write(v, w_port, w_hi, w_cmd[7:5], w_data, frames, mavq);
     wire          vs_we = (st == S_W2) || (st == S_ADV);
     wire [4:0]    vs_wa = (st == S_W2) ? w_cmd[4:0] : c;
     wire [VW-1:0] vs_wd = (st == S_W2) ? VW'(wr_rec) : VW'(adv_rec);
@@ -364,7 +365,8 @@ module emu8k_voice #(parameter string TDIR = "") (
             v <= vs_q;
             st <= (wr_port == 2'd1 && !wr_hi && wr_cmd[7:5] == 3'd7) ? S_W1 : S_W2;   // only DCYSUS needs the shape table
         end
-        S_W1: st <= S_W2;                          // the shape table reads v.me_amp
+        S_W1: st <= S_W1B;                         // the shape table reads v.me_amp
+        S_W1B: begin mavq <= mav(v.me_amp, shq0, shq1); st <= S_W2; end
         S_W2: begin
             if (w_port == 2'd1 && !w_hi && w_cmd[7:5] == 3'd1 && w_cmd[4:0] == 5'd31) hwcf3 <= w_data;
             st <= S_IDLE;
