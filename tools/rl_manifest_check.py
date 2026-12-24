@@ -36,16 +36,18 @@ from rl_mkflash import read_bit   # the same header stripping the image was buil
 MAGIC = 0x4C464C52          # "RLFL"
 MANIFEST_OFF = 0x020000
 PERSONA_BYTES = 80          # flash_layout.c stride, not the 76 bytes of fields
-MAX_PERSONAS, MAX_IMAGES = 8, 4
+MAX_PERSONAS, MAX_IMAGES = 9, 4
 CODEC_NAME = {0: 'stored', 1: 'deflate', 2: 'lz4'}
 
 # (name, offset, slot) of the v8 map; keep in step with tools/rl_mkflash.py
 SLOTS = [('mt32 bit',   0x030000, 0x1C0000), ('cm32l bit',  0x1F0000, 0x1C0000),
          ('mu50 bit',   0x3B0000, 0x1C0000), ('mk2 bit',    0x570000, 0x1C0000),
          ('mt32 data',  0x730000, 0x090000), ('cm32l data', 0x7C0000, 0x090000),
-         ('mu50 prog',  0x850000, 0x080000), ('fb01 rom',   0xB98000, 0x008000), ('gs2k bit',   0xBA0000, 0x1C0000),
+         ('mu50 prog',  0x850000, 0x080000), ('awe32 bit',  0x8D0000, 0x1C0000),
+         ('awe32 rom',  0xA90000, 0x100000), ('fb01 rom',   0xB98000, 0x008000), ('gs2k bit',   0xBA0000, 0x1C0000),
          ('gs2k ctl',   0xD60000, 0x038000), ('bb bit',     0xD98000, 0x188000),
          ('mk2 roms',   0xF20000, 0x010000), ('opl3 dmx',   0xF30000, 0x002000),
+         ('awe32 ram',  0xF60000, 0x079000), ('awe32 tables', 0xFD9000, 0x027000),
          ('mk2 upper',  0x1000000, 0x380000), ('gs2k samples', 0x1380000, 0x800000),
          ('mu50 waves', 0x1B80000, 0x400000)]
 FW_TABLE_HW = 0xFF0000      # an image the firmware reads itself (gs2k control tables): never pushed
@@ -130,8 +132,8 @@ def main():
         print(line)
     else:
         print("version block: absent")
-    if ver not in (4, 5, 6, 7):
-        bad(f"version {ver}, firmware expects 4 to 7")
+    if ver not in (4, 5, 6, 7, 8):
+        bad(f"version {ver}, firmware expects 4 to 8")
     if not 1 <= n <= MAX_PERSONAS:
         sys.exit(f"n_personas {n} out of range")
 
