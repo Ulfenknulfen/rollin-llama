@@ -216,6 +216,35 @@ board's mode, numbered as shown.
 
 Everything runs in the browser; nothing is uploaded to the Internet.
 
+<p align="center"><img src="screenshots/webllamero-persona-display.png" alt="Web Llamero: the persona buttons and the AWE32's channel display" width="760"></p>
+
+The *Display* section shows what the running synth shows, live:
+
+<table>
+  <tr>
+    <td><img src="screenshots/display-sc55mk2.png" alt="The SC-55 mk2's panel with its level meter" width="380"></td>
+    <td><img src="screenshots/display-gs2k.png" alt="The GS2K's display, modelled on the MU2000's" width="380"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>SC-55 mk2: its own panel, from its firmware</sub></td>
+    <td align="center"><sub>GS2K: modelled on the MU2000's display</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="screenshots/display-mt32.png" alt="The MT-32's display with a text message" width="760"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>MT-32: the text messages games send, shown cleanly</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary>Synth defaults: the AWE32's tab</summary>
+<p align="center"><img src="screenshots/synth-defaults-awe32.png" alt="Synth defaults of the AWE32: bank, volume, reverb, chorus, equalizer, LED" width="640"></p>
+</details>
+
+<sub>The screenshots were taken from Web Llamero with a simulated board; the
+display texts and levels are made up for the picture.</sub>
+
 ## Using the board
 
 Switch persona with a short press on the button (cycles mt32 → cm32l →
@@ -263,8 +292,7 @@ board sends it only while the page is open and visible.
 - **Text messages** that games and MIDI files send to the MT-32 and CM-32L: with
   *Show text messages cleanly* (on by default) each stays for at least 5 seconds
   and has no old characters behind it. Switch it off to see exactly what the
-  synth shows: an MT-32 with ROM 1.07 drops a text at the next instrument
-  change, and a CM-32L does not clear behind a short one.
+  synth shows: a CM-32L, for one, does not clear behind a short text.
 - **SC-55**: its panel shows one part at a time, and the board has no buttons to
   change it. Click a part in the level meter for its instrument, bank, level,
   pan, sends, key shift and MIDI channel; a second click brings the original
@@ -473,6 +501,7 @@ The board design is not in this repository.
 | `windows/` | The source of `WebLlamero.exe`, the offline flasher. |
 | `dos/` | `ROLLIN.COM` and its source. |
 | `Midi-Modes/` | MIDI files that switch the persona from any MIDI player. |
+| `screenshots/` | The pictures of Web Llamero in this README. |
 | `ext/` | The mt32-hdl and sc55-hdl submodules. |
 
 ### mt32-hdl and sc55-hdl
@@ -656,6 +685,19 @@ for example with AWE-DUMP) and the GM or GS bank of Creative's driver
 (`SYNTHGM.SBK`, `SYNTHGS.SBK`). Web Llamero converts the three files in the
 browser and writes them to the board; nothing of them is in the release.
 The bank is a switch under [Synth defaults](#synth-defaults), GS by default.
+
+**Why the MT-32 with ROM 2.07, not 1.07?**
+
+Fewer problems in the games. The 1.07 firmware of the first MT-32s is known for
+its *Exc. Buffer overflow*: SysEx that comes in faster than it can take it
+(a game uploading its instruments and texts at the start, say) overruns its
+buffer, the message is lost and some instruments sound wrong for the rest of
+the game. It also handles the text messages games send to its display
+poorly: a text vanishes at the next instrument change. 2.07, from the later
+MT-32s, takes the same SysEx without overflowing and keeps the display text
+as it was sent. It is still an MT-32 with the MT-32's PCM samples, not a
+CM-32L. In Web Llamero the MT-32's
+ROMs are the 2.07 control ROM (128 KiB) and the PCM ROM.
 
 **What is the MU50 persona?**
 

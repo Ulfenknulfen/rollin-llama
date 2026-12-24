@@ -84,7 +84,7 @@
   #firmware p { margin-top: 1.1rem; }
   #firmware .facts { display: grid; grid-template-columns: max-content 1fr; column-gap: .6rem; row-gap: .15rem; }
   #settings .opt { display: block; margin: .35rem 0; }
-  #persona .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
+  #persona .row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; }
   #persona .opt, #display .opt { margin: .6rem 0 0; display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: baseline; }
   #persona .opt input, #display .opt input { margin: 0; grid-row: 1 / span 2; align-self: start; position: relative; top: .15rem; }
   #persona .opt .sub, #display .opt .sub { grid-column: 2; margin: .15rem 0 0; }
@@ -129,7 +129,9 @@
   #persona-buttons button.active {
     background: var(--btn); color: #1a1608; border-color: var(--btn); font-weight: 600;
   }
-  #synth-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+  #synth-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+  /* the nine personas: one row on a desktop screen, in both cards */
+  #persona-buttons button, #synth-tabs button { padding: .3rem .55rem; }
   #synth-tabs button {
     background: var(--panel2); color: var(--text); border: 1px solid var(--line); font-weight: 500;
   }
@@ -397,7 +399,7 @@
       to original and send that value at once. For the BeepBlaster and the OPL3 it sets the
       mode they start in; their switches still flip it while they run.
       The vintage output stage is a switch of its own for each of the MT-32,
-      CM-32L, SC-55 mk1 and SC-55 mk2: no MIDI message, and off by default
+      CM-32L and SC-55 mk2: no MIDI message, and off by default
       (flat, bit-exact).
       "Export CSV" and "Import CSV" keep presets as a spreadsheet file; an
       import is checked first and needs "Save" like any edit.

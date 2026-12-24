@@ -17,6 +17,12 @@ Newest first. Each entry names the commit, what changed and why.
 - Persona order (button, Web Llamero's persona buttons and synth-default
   tabs, ROLLIN's help): mt32, cm32l, awe32, mu50, sc55mk2, gs2k, BB_BTS,
   FB01, OPL3. The synth tabs carry the persona buttons' names (BB_BTS).
+- Web Llamero: the persona buttons and the synth tabs a little narrower, so
+  the nine fit one row on a desktop screen; the output-stage text without the
+  SC-55 mk1.
+- README: screenshots of Web Llamero (`screenshots/`, taken with a simulated
+  board) and why the MT-32 runs ROM 2.07 (no Exc. Buffer overflow, display
+  texts kept).
 
 ## 2026-12-24 — Creative AWE32 (EMU8000) as the ninth persona
 
