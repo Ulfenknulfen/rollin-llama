@@ -228,7 +228,9 @@ module rl_top_awe32 #(
 
     // the capture stream is the only aux stream (no display, no battery)
     wire [7:0] aux_byte = cap_byte;
-    wire       aux_valid = cap_valid, aux_boundary = cap_boundary, aux_ready;
+    wire       aux_valid = cap_valid;
+    wire       aux_boundary = cap_boundary;
+    wire       aux_ready;
     assign cap_ready = aux_ready;
 
     always @(posedge clk_sys) begin
