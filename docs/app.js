@@ -2424,7 +2424,7 @@ $('zip-file').addEventListener('change', async e => {
   if (!ok) { setStatus('rom-status', tr('Cancelled — nothing was written.')); setUploadsEnabled(true); return; }
 
   batchUpload = true;
-  let done = 0, failed = [], held = 0;
+  let done = 0, failed = [], held = 0, aweHeld = 0;
   const gsTodo = todo.filter(name => REFERENCE_ROMS.find(x => x.name === name).set === GS2K);
   const aweTodo = todo.filter(name => REFERENCE_ROMS.find(x => x.name === name).set === AWE32);
   try {
@@ -2449,7 +2449,8 @@ $('zip-file').addEventListener('change', async e => {
         if (gs2kOk) done += gsTodo.length; else failed.push('GS2K');
       }
     }
-    if (aweTodo.length && picoboot && awe32AllHeld()) {   // else they stay held: the AWE32's note says what is missing
+    if (aweTodo.length && picoboot && !awe32AllHeld()) aweHeld = aweTodo.length;   // they stay held until all three are here
+    else if (aweTodo.length && picoboot) {
       setStatus('rom-status', tr('Writing the AWE32 data…'));
       await writeAwe32();
       if (awe32Ok) done += aweTodo.length; else failed.push('AWE32');
@@ -2468,12 +2469,16 @@ $('zip-file').addEventListener('change', async e => {
   const heldNote = !held ? '' : held > 1
     ? tr('{n} MU2000 ROMs{from} kept in this browser tab — still needed: {roms}.', heldVars)
     : tr('{n} MU2000 ROM{from} kept in this browser tab — still needed: {roms}.', heldVars);
-  const withNote = msg => lazy(() => msg + (held ? ' ' + heldNote : ''));
+  const aweNote = !aweHeld ? '' : tr('AWE32: {n} file(s) kept in this browser tab — still needed: {roms}.',
+    { n: aweHeld, roms: awe32Roms().filter(r => !awe32Files.has(r.name)).map(r => r.label).join(', ') });
+  const notes = [held ? heldNote : '', aweNote].filter(Boolean).join(' ');
+  held += aweHeld;
+  const withNote = msg => lazy(() => msg + (notes ? ' ' + notes : ''));
   if (failed.length)
     setStatus('rom-status', withNote(tr('{n}/{all} ROMs uploaded from {file}; failed: {roms}.',
       { n: done, all: todo.length - held, file: f.name, roms: failed.join(', ') })), 'err');
   else if (!done && held)
-    setStatus('rom-status', heldNote);
+    setStatus('rom-status', notes);
   else
     setStatus('rom-status', withNote(done === 1
       ? tr('1 ROM uploaded from {file}.', { file: f.name })

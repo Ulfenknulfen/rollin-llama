@@ -437,6 +437,7 @@ export const DE = {
   'Time': 'Zeit',
   'Delay feedback': 'Delay-Feedback',
   'Send, all parts': 'Send, alle Parts',
+  'AWE32: {n} file(s) kept in this browser tab — still needed: {roms}.': 'AWE32: {n} Datei(en) in diesem Browser-Tab gemerkt – es fehlt noch: {roms}.',
   'Bank': 'Bank',
   'Which of the two banks of the Creative driver the AWE32 plays. Switching restarts the driver: the notes that sound stop.': 'Welche der beiden Bänke des Creative-Treibers der AWE32 spielt. Umschalten startet den Treiber neu: klingende Noten verstummen.',
   'Equalizer': 'Equalizer',
