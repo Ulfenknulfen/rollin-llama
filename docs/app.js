@@ -585,53 +585,7 @@ function lcdWanted() {
 async function lcdAsk(n) {
   try { (await midiOut('persona-status'))?.send(DISPLAY_SYX(n)); } catch (e) { /* no MIDI */ }
 }
-// The MU50's counters (SysEx 14: the card's last telemetry frame, fmt 0x57),
-// once a second while it runs: how fast its core makes sound against the
-// 44,100 frames the DAC takes, DAC frames it had nothing for, MIDI bytes the
-// card lost, program fetches from PSRAM. For finding stutters and hung notes.
-// The sums stay while the page is hidden (a screenshot switches windows) and
-// start again with the next persona start.
-let diagTimer = null, diagLast = null, diagSum = null, diagFor = null;
-function updateDiag() {
-  const want = lcdWanted() && buttonId(persona.id) === 'mu50';
-  if (want && diagFor !== persona.state + persona.id && persona.state === PSTATE_STARTING) diagSum = null;
-  if (want && !diagTimer) {
-    diagLast = null;
-    diagFor = persona.state + persona.id;
-    diagTimer = setInterval(async () => { try { (await midiOut('persona-status'))?.send([0xF0, 0x7D, 0x52, 0x4C, 0x14, 0xF7]); } catch { /* no MIDI */ } }, 1000);
-  } else if (!want && diagTimer) { clearInterval(diagTimer); diagTimer = null; $('lcd-diag').classList.add('hidden'); }
-}
-function onDiag(d) {
-  const b = i => d[9 + 2 * i] << 4 | d[10 + 2 * i];
-  const le = (i, n) => { let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + b(i + k); return v; };
-  if (b(0) !== 0x57) return;
-  // the time from the card itself: a telemetry frame every 6,144,000 clocks of
-  // 64.512 MHz, in which the DAC takes exactly 4200 frames (same VCO)
-  const tf = d[5] << 21 | d[6] << 14 | d[7] << 7 | d[8];
-  const c = { tf, made: le(5, 4), pops: le(30, 3), drops: le(23, 2), rom: le(1, 4), ferr: b(36) };
-  const l = diagLast;
-  if (l && tf === l.tf) return;                // no new frame since
-  diagLast = c;
-  if (!l) return;
-  const n = tf - l.tf, dt = n * 6144000 / 64512000;
-  // the frames per telemetry frame the DAC takes, learnt (the frame comes a
-  // little later than its 6,144,000 clocks: ~4224, not 4200); a gap counts
-  // from 1 ms on
-  diagSum ??= { gaps: 0, drops: 0, max: 0, per: 4200 };
-  const popped = (c.pops - l.pops) & 0xFFFFFF;
-  if (popped / n < 4300) diagSum.per = Math.max(diagSum.per, popped / n);
-  const short = Math.round(diagSum.per * n - popped), missing = short > 44 ? short : 0;
-  const made = (c.made - l.made) / dt * diagSum.per / 4200;
-  diagSum.gaps += missing; diagSum.drops += (c.drops - l.drops) & 0xFFFF; diagSum.max = Math.max(diagSum.max, missing);
-  diagSum.ferr = (diagSum.ferr ?? 0) + ((b(36) - (l.ferr ?? b(36))) & 0xFF); c.ferr = b(36);
-  $('lcd-diag').textContent = tr('Core: {r} frames/s · without sound: {g} frames (longest {x}) · MIDI bytes lost: {m} · program fetches: {f}/s',
-    { r: Math.round(made), g: diagSum.gaps, x: diagSum.max, m: diagSum.drops, f: Math.round((c.rom - l.rom) / dt) })
-    + ' · ' + tr('link errors: {e}', { e: diagSum.ferr })
-    + (d.length === 93 ? ' · ' + tr('dropped by the board: {n}', { n: d[89] << 14 | d[90] << 7 | d[91] }) : '');
-  $('lcd-diag').classList.remove('hidden');
-}
 function updateLcd() {
-  updateDiag();
   const want = lcdWanted();
   if (!want) $('display').classList.add('hidden');
   if (want && !lcdTimer) {
@@ -1505,8 +1459,6 @@ function onMidiMessage(e) {
       querySynth();
     }
   }
-  if ((d.length === 90 || d.length === 93) && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 && d[3] === 0x4C && d[4] === 0x14 && d[d.length - 1] === 0xF7)
-    onDiag(d);
   if (d.length === 9 && d[0] === 0xF0 && d[1] === 0x7D && d[2] === 0x52 &&
       d[3] === 0x4C && d[4] === 0x13 && d[8] === 0xF7) {
     batStored = !!d[7];

@@ -4,7 +4,16 @@ Changes kept in this fork (`main`; developed in `display` up to 2.5) that are **
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
-## 2026-12-24 — Firmware: a second slot for the persona drivers (`display` only)
+## 2026-12-24 — 2.5.1
+
+- The firmware's second slot (below) in `main`, after a test on the board.
+- Web Llamero: the line of counters under the MU50's display is gone (core
+  speed, frames without sound, lost MIDI bytes, program fetches). It was for
+  finding the MU50's stutters and hung notes. The firmware still answers
+  SysEx 14 with the card's last telemetry frame.
+- Version 2.5.1 for firmware, Web Llamero, WebLlamero.exe and ROLLIN.COM.
+
+## 2026-12-24 — Firmware: a second slot for the persona drivers
 
 - The 128 KB slot was full (392 bytes free). The AWE32's, OPL3's and GS2K's
   drivers with their tables now lie in a second slot, 256 KB at 0x050000 (part
