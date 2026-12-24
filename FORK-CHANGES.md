@@ -54,6 +54,8 @@ Newest first. Each entry names the commit, what changed and why.
   texts kept).
 - README: the BeepBlaster is Ulfenknulfen's own board and firmware; parts of
   the firmware are based on Daniel Lehenbauer's arduino-midi-sound-module.
+- README: a warning at the very top: the whole fork is for hardware
+  revision 1.1 only.
 
 ## 2026-12-24 — Creative AWE32 (EMU8000) as the ninth persona
 

@@ -1,6 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!-- Copyright (C) 2026 Eivind Bøhler -->
 
+> [!WARNING]
+> **Hardware revision 1.1 only.** Everything in this fork
+> ([Ulfenknulfen/rollin-llama](https://github.com/Ulfenknulfen/rollin-llama)):
+> firmware, bitstreams, Web Llamero and the release files, is made for
+> Rollin' Llama boards of revision 1.1 and does not run on revision 1.0.
+> See [Board revisions](#board-revisions).
+
 <!-- Two logos, one per GitHub theme. The #gh-*-mode-only fragments are
      matched by GitHub's own stylesheet against the theme chosen in
      Settings > Appearance (a <picture> with prefers-color-scheme follows
