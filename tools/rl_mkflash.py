@@ -693,8 +693,8 @@ def build_romfree(a, img, place):
     sec = read_data_sector(a.data_sector)
     magic, ver, n = struct.unpack_from('<III', sec, 0)
     awe = None
-    if a.awe32_rom:                      # the awe32 data: placed (for --uf2-test), and the
-        awe = awe32_place(a, place)      # record made from it if the sector predates awe32
+    if a.awe32_rom:                      # the awe32 data, only to make the record when the sector
+        awe = awe32_place(a, place)      # predates awe32: no UF2 ever carries it (emit_uf2s)
     if magic == MAGIC and ver == 7 and n == 8:
         if not awe:
             sys.exit(f"{a.data_sector}: an eight-persona (v7) sector: --awe32-rom/-gm/-gs add the awe32 record")
@@ -747,8 +747,6 @@ def main():
     ap.add_argument('--awe32-rom', help='awe32.raw, the AWE32 sound ROM (AWE-DUMP, 1 MB)')
     ap.add_argument('--awe32-gm', help='the GM bank table: tools/awe/awe_mkbank SYNTHGM.SBK gm.aweb')
     ap.add_argument('--awe32-gs', help='the GS bank table: tools/awe/awe_mkbank SYNTHGS.SBK gs.aweb')
-    ap.add_argument('--uf2-test', help='a test UF2: the --uf2-release payload plus the awe32 data slots '
-                                       '(ROM-derived: for the owner\'s own card, never a release)')
     fmt = lambda s: int(s, 0)
     ap.add_argument('--mt32-fmt', type=fmt, default=FMT_CM32L,
                     help='mt32 telemetry format id (default 0x34: the cm32l bitstream; 0x36 for a build with -tclargs instr)')
@@ -992,13 +990,6 @@ def emit_uf2s(a, img):
         # card without ROM data boots to the red "no ROM data" state until
         # the web flasher writes the ROMs.
         write_uf2_file(a.uf2_release, release_ranges, img)
-    if a.uf2_test:
-        # ROM-derived bytes: only with the awe32 data placed, only for the owner's card
-        if not a.awe32_rom:
-            sys.exit('--uf2-test: needs --awe32-rom/-gm/-gs')
-        write_uf2_file(a.uf2_test, release_ranges + [(AWE32_ROM_OFF, AWE32_ROM_OFF + AWE32_ROM_SLOT, True),
-                                                     (AWE32_RAM_OFF, AWE32_RAM_OFF + AWE32_RAM_SLOT, True),
-                                                     (AWE32_TAB_OFF, AWE32_TAB_OFF + AWE32_TAB_SLOT, True)], img)
     if a.uf2_full:
         # The recovery artifact: the same payload, covering all of the lower
         # 16 MB, so every sector the release does not fill is written blank.

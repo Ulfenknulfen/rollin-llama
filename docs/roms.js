@@ -4,6 +4,7 @@
 // (persona gs2k) come from the converter's own table in gs2kpack.js, so the
 // list the converter checks and the list the page shows are the same one.
 import { GS2K_ROMS } from './gs2kpack.js';
+import { AWE32_ROMS } from './awe32pack.js';
 
 // A ROM that exists in more than one version we take: sha1 is the one shown,
 // alt the others.
@@ -16,6 +17,7 @@ export const PERSONAS = [
   { id: 'sc55mk2', label: 'SC-55 mk2', version: 'v1.01',     set: 'sc55-mk2' },
   { id: 'gs2k',    label: 'GS2K',      version: 'MU2000 v2.01',     set: 'gs2k' },
   { id: 'FB01',    label: 'FB-01',     version: 'v2.09, v2.06', set: 'fb01' },
+  { id: 'awe32',   label: 'AWE32',     version: 'EMU8000, GM + GS banks', set: 'awe32' },
 ];
 
 // Personas with nothing to upload: the BeepBlaster 2.0 runs its own firmware,
@@ -32,8 +34,6 @@ export const OPL3_DMX_ID = 'OPL3_DMX';
 export const ENGINE_PERSONAS = [
   { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0 (Beep mode: a switch)' },
   { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM as the Windows 9x SB16 FM driver (DMXOPL: a switch)' },
-  // the AWE32: its ROM and banks are not uploaded from this page yet (a test UF2 carries them)
-  { id: 'awe32',   label: 'AWE32',   version: 'Creative AWE32, EMU8000 with its GS bank' },
 ];
 
 export const REFERENCE_ROMS = [
@@ -52,6 +52,7 @@ export const REFERENCE_ROMS = [
   { set: 'fb01',     name: 'fb01_rom.bin', label: 'Program ROM',     size: 32768,   sha1: '049c482d6c91b7e2846757dd0f5138e0d8b687f0',
     alt: ['4916469e1d40692c0a1de09fed0b95e2ceccc01e'] },                              // v2.09; v2.06
   ...GS2K_ROMS,                                      // set 'gs2k'
+  ...AWE32_ROMS,                                     // set 'awe32'
 ];
 
 export async function sha1hex(buf) {

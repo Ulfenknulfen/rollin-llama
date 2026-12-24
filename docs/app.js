@@ -22,6 +22,7 @@ import { readBoardRev, minHwFromVerBlk, revText } from './boardrev.js';
 import { hashPersona, blockErase, ledPulse, forgetStubs,
          flash4Reset, flash4Erase, flash4Write, flash4Read, flash4Hash } from './stubs.js';
 import { buildGs2kPack } from './gs2kpack.js';
+import { buildAwe32Pack } from './awe32pack.js';
 import { zipFiles } from './zip.js';
 import { SETS, SET_OFF, SET_SLOT, NAME_MAX, findOp2, buildSet, readSet, cleanName } from './opl3bank.js';
 import { tr, errText, lazy, num, dec, setText, setTitle, textOf, translate, onLanguage } from './i18n.js';
@@ -1828,6 +1829,13 @@ let gs2kRetry = false;           // a full set is held but the board lacks it af
                                  // only then the card offers "Write to board"
 const gs2kRoms = () => REFERENCE_ROMS.filter(r => r.set === GS2K);
 const gs2kAllHeld = () => gs2kRoms().every(r => gs2kFiles.has(r.name));
+// the AWE32's the same way (its section: below writeGs2k)
+const AWE32 = 'awe32';
+const AWE32_MAGIC = [0x41, 0x57, 0x45, 0x42];  // 'AWEB', the GM table's first bytes
+const awe32Files = new Map();
+let awe32Tab = null, awe32Ok = false, awe32Retry = false;
+const awe32Roms = () => REFERENCE_ROMS.filter(r => r.set === AWE32);
+const awe32AllHeld = () => awe32Roms().every(r => awe32Files.has(r.name));
 let uploadsOn = false;           // mirrors setUploadsEnabled(), for the note's button
 
 // The persona cards are static (reference table) and built once, at page
@@ -1854,16 +1862,18 @@ function buildRomTable() {
       `<div class="phead"><b>${p.label} <span class="pver">(${p.version})</span></b>` +
       `<span class="mono pstatus" data-persona-status="${p.id}"></span></div>` +
       `<table>${rows}</table>` +
-      (p.id === GS2K ? `<div class="pnote" data-persona-note="${p.id}"></div>` : '');
+      (p.id === GS2K || p.id === AWE32 ? `<div class="pnote" data-persona-note="${p.id}"></div>` : '');
     list.appendChild(card);
   }
   list.onclick = onRomListClick;
   list.querySelectorAll('[data-num]').forEach(td => setText(td, num(+td.dataset.num)));
   translate(list);
   renderGs2kNote();
+  renderAwe32Note();
 }
 buildRomTable();
 onLanguage(renderGs2kNote);
+onLanguage(renderAwe32Note);
 
 // Back to "checking…" — done the moment the section is shown on connect,
 // so a reconnect never shows the previous session's dots.
@@ -1985,6 +1995,7 @@ function setUploadsEnabled(on) {
     .forEach(b => b.disabled = !on);
   renderOwnSets();
   renderGs2kNote();              // "Write to board" is shown only while it can be used
+  renderAwe32Note();
   const haveManifest = (manifest?.personas ?? []).some(p => p.images.length);
   $('btn-erase-roms').disabled = !on || !haveManifest;
   $('btn-zip').disabled = !on || !haveManifest;
@@ -2009,7 +2020,7 @@ const verifyBar = {
   hide() { $('verify-wrap').classList.add('hidden'); },
 };
 function personaBytes(id) {
-  if (id === GS2K) return (personaRecord(id)?.images ?? []).reduce((a, im) => a + im.bytes, 0);
+  if (id === GS2K || id === AWE32) return (personaRecord(id)?.images ?? []).reduce((a, im) => a + im.bytes, 0);
   const plan = filePlan(id);
   return Object.values(plan).reduce((a, f) => a + f.parts.reduce((b, pt) => b + pt.len, 0), 0);
 }
@@ -2077,6 +2088,7 @@ async function verifyPersona(id, onFrac = () => {}) {
   const files = REFERENCE_ROMS.filter(r => r.set === p.set);
   const rec = personaRecord(id);
   if (id === GS2K) return verifyGs2k(rec, onFrac);
+  if (id === AWE32) return verifyAwe32(rec, onFrac);
   if (!rec || !rec.images.length) {
     setText(el, tr('not supported by the installed firmware'));
     el.className = 'mono pstatus err';
@@ -2208,6 +2220,7 @@ let pendingUpload = null;
 function onRomListClick(e) {
   if (!picoboot) return;
   if (e.target.dataset?.gs2kWrite !== undefined) return writeGs2k();   // the GS2K ROM block's "Write to board"
+  if (e.target.dataset?.awe32Write !== undefined) return writeAwe32();   // the AWE32's
   const name = e.target.dataset?.upload;
   if (!name) return;
   pendingUpload = name;
@@ -2272,6 +2285,8 @@ $('btn-erase-roms').addEventListener('click', async () => {
     }
     gs2kOk = false;
     gs2kRetry = gs2kAllHeld();
+    awe32Ok = false;
+    awe32Retry = awe32AllHeld();
     setStatus('rom-status', tr('All ROMs erased.'), 'ok');
   } catch (err) {
     if (picoboot)      // an unplug is already reported by the disconnect handler
@@ -2348,8 +2363,9 @@ $('zip-file').addEventListener('change', async e => {
     const have = refs.filter(r => matches.has(r.name) && dotOk(r.name));
     // MU2000 ROMs added earlier in this tab are not missing: they are held
     // for the combined write (gs2kFiles).
-    const earlier = refs.filter(r => !matches.has(r.name) && !dotOk(r.name) && gs2kFiles.has(r.name));
-    const miss = refs.filter(r => !matches.has(r.name) && !dotOk(r.name) && !gs2kFiles.has(r.name));
+    const isHeld = r => gs2kFiles.has(r.name) || awe32Files.has(r.name);
+    const earlier = refs.filter(r => !matches.has(r.name) && !dotOk(r.name) && isHeld(r));
+    const miss = refs.filter(r => !matches.has(r.name) && !dotOk(r.name) && !isHeld(r));
     todo.push(...up.map(r => r.name));
     const names = list => list.map(r => r.label).join(', ');
     const dim = html => `<span class="dim">${html}</span>`;
@@ -2386,6 +2402,7 @@ $('zip-file').addEventListener('change', async e => {
   batchUpload = true;
   let done = 0, failed = [], held = 0;
   const gsTodo = todo.filter(name => REFERENCE_ROMS.find(x => x.name === name).set === GS2K);
+  const aweTodo = todo.filter(name => REFERENCE_ROMS.find(x => x.name === name).set === AWE32);
   try {
     for (const name of todo) {
       if (!picoboot) break;
@@ -2394,8 +2411,9 @@ $('zip-file').addEventListener('change', async e => {
       const m = matches.get(name);
       // MU2000: matched by SHA-1 above; held here and written together below
       if (r.set === GS2K) { holdGs2k(name, m.data); continue; }
+      if (r.set === AWE32) { holdAwe32(name, m.data); continue; }
       setStatus('rom-status', tr('Uploading {i}/{n}: {rom}…',
-        { i: done + failed.length + 1, n: todo.length - gsTodo.length, rom: `${p.label} ${r.label}` }));
+        { i: done + failed.length + 1, n: todo.length - gsTodo.length - aweTodo.length, rom: `${p.label} ${r.label}` }));
       await uploadRom(name, new File([m.data], `${f.name}/${m.entry}`));
       if (dotOk(name)) done++; else failed.push(`${p.label} ${r.label}`);
     }
@@ -2406,6 +2424,11 @@ $('zip-file').addEventListener('change', async e => {
         await writeGs2k();
         if (gs2kOk) done += gsTodo.length; else failed.push('GS2K');
       }
+    }
+    if (aweTodo.length && picoboot && awe32AllHeld()) {   // else they stay held: the AWE32's note says what is missing
+      setStatus('rom-status', tr('Writing the AWE32 data…'));
+      await writeAwe32();
+      if (awe32Ok) done += aweTodo.length; else failed.push('AWE32');
     }
   } finally {
     batchUpload = false;
@@ -2462,6 +2485,7 @@ async function uploadRom(name, file) {
   const r = REFERENCE_ROMS.find(x => x.name === name);
   const p = PERSONAS.find(pp => pp.set === r.set);
   if (p.id === GS2K) return acceptGs2k(r, p, file);
+  if (p.id === AWE32) return acceptAwe32(r, p, file);
   const el = document.querySelector(`[data-persona-status="${p.id}"]`);
   const dot = document.querySelector(`[data-dot="${name}"]`);
   const say = msg => { setText(el, msg); el.className = 'mono pstatus'; };
@@ -2812,6 +2836,237 @@ async function writeGs2k() {
     linkBusy = false;
     setUploadsEnabled(true);
     renderGs2kNote();
+  }
+}
+
+// ---- AWE32 (persona awe32): collect, combine, write, verify -----------------
+// As the GS2K's: its three files (the sound ROM dump and the two SoundFont
+// banks of Creative's driver) do not map one-to-one onto what the board
+// stores. The converter (awe32pack.js, with awesfx's AWElib as WebAssembly)
+// makes the sound ROM image and the GS bank's RAM samples (both pushed into
+// PSRAM) and the bank tables (the FW_TABLE_HW image the firmware reads in
+// place). Accepted files are held for the session, the set is written once
+// all three are here, and verified as a whole: the pushed images by the
+// board's push hash against RLPH, the tables by CRC-32 against RLFT.
+// (AWE32 / awe32Files / awe32Ok ...: declared next to the GS2K's, above)
+
+function awe32Images(rec) {
+  return { pushed: rec ? pushedImages(rec) : [], tab: rec?.images.find(im => im.hwAddr === FW_TABLE_HW) ?? null };
+}
+
+function showAwe32Dots(state) {
+  for (const r of awe32Roms()) {
+    const d = document.querySelector(`[data-dot="${r.name}"]`);
+    if (!d) continue;
+    const held = state !== 'ok' && state !== 'busy' && awe32Files.has(r.name);
+    d.className = 'dot ' + (state === 'ok' || state === 'busy' ? state : held ? 'held' : 'err');
+    setTitle(d, held ? tr('Added — kept in this browser tab and written together with the ' +
+                          'others once all three AWE32 files are here.') : '');
+  }
+  renderAwe32Note();
+}
+
+function renderAwe32Note() {
+  const el = document.querySelector(`[data-persona-note="${AWE32}"]`);
+  if (!el) return;
+  const roms = awe32Roms(), need = roms.filter(r => !awe32Files.has(r.name));
+  let html = '';
+  if (awe32Ok) html = '';
+  else if (!need.length)
+    html = awe32Retry && uploadsOn
+      ? tr('All three AWE32 files are here, kept in this browser tab. <button data-awe32-write>Write to board</button>')
+      : '';
+  else if (need.length === roms.length)
+    html = tr('The sound ROM and the two banks are converted on this page and written to the board ' +
+              'together, once all three are here.');
+  else
+    html = tr('{n} of {all} AWE32 files added — still needed: {roms}. The ones added so far are kept in ' +
+              'this browser tab; all three are written together.',
+      { n: roms.length - need.length, all: roms.length, roms: need.map(r => r.label).join(', ') });
+  el.innerHTML = html;
+}
+
+function holdAwe32(name, data) {
+  awe32Files.set(name, data);
+  showAwe32Dots(awe32Ok ? 'ok' : null);
+}
+
+function awe32TabExpect() {
+  const idx = manifest ? manifest.personas.findIndex(p => p.name === AWE32) : -1;
+  const e = idx >= 0 && fwTables ? fwTables[idx] : null;
+  return e && e.bytes ? e : null;
+}
+async function awe32TabInPlace(im, built = awe32Tab, progress) {
+  const exp = awe32TabExpect();
+  if (exp) {
+    if (exp.bytes > im.bytes || (built && (built.length !== exp.bytes || crc32(built) !== exp.crc))) return false;
+    return crc32(await readFlash(im.flashOff, exp.bytes, progress)) === exp.crc;
+  }
+  if (built) {
+    if (built.length > im.bytes) return false;
+    const back = await readFlash(im.flashOff, built.length, progress);
+    for (let i = 0; i < built.length; i++) if (back[i] !== built[i]) return false;
+    return true;
+  }
+  const head = await readFlash(im.flashOff, 256);
+  return AWE32_MAGIC.every((c, i) => head[i] === c);
+}
+
+async function verifyAwe32(rec, onFrac = () => {}) {
+  const el = document.querySelector(`[data-persona-status="${AWE32}"]`);
+  const show = (text, err = false) => { setText(el, text); el.className = 'mono pstatus' + (err ? ' err' : ''); };
+  const { pushed, tab } = awe32Images(rec);
+  awe32Ok = false;
+  if (pushed.length !== 2 || !tab) {
+    show(tr('not supported by the installed firmware'), true);
+    showAwe32Dots(null); onFrac(1);
+    return;
+  }
+  let blank = 0;
+  for (const im of [...pushed, tab]) if (await regionBlank(im.flashOff, im.bytes)) blank++;
+  if (blank === 3) {
+    show(tr('ROMs missing — upload below'), true);
+    showAwe32Dots(null); onFrac(1);
+    return;
+  }
+  showAwe32Dots('busy'); show(tr('verifying…'));
+  await new Promise(res => setTimeout(res));
+  const expect = expectedHash(rec);
+  const total = [...pushed, tab].reduce((a, im) => a + im.bytes, 0);
+  let good = false;
+  if (!blank && expect !== null && expect !== 0n) {
+    try {
+      good = await hashImages(pushed, f => {
+        show(tr('verifying… {p}%', { p: Math.round(100 * f) }));
+        onFrac(f * (total - tab.bytes) / total);
+      }) === expect;
+    } catch (e) { console.warn(`hash stub (${AWE32}): ${e.message}`); }
+    if (good) good = await awe32TabInPlace(tab);
+  }
+  awe32Ok = good;
+  awe32Retry = !good && awe32AllHeld();
+  showAwe32Dots(good ? 'ok' : null);
+  show(good ? '' : blank ? tr('incomplete — upload below') : tr('not verified — upload below'), !good);
+  onFrac(1);
+}
+
+async function acceptAwe32(r, p, file) {
+  if (linkBusy) {
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before uploading a ROM.</p>'));
+    return;
+  }
+  if (!picoboot) {
+    showError(tr('Not connected'), tr('<p>The board is not connected. Nothing was written.</p>'));
+    return;
+  }
+  const { pushed, tab } = awe32Images(personaRecord(AWE32));
+  if (pushed.length !== 2 || !tab) {
+    showError(tr('AWE32 not supported yet'),
+      tr('<p>The firmware installed on this board has no AWE32 persona. Flash a newer ' +
+      'firmware release first, then upload the AWE32 files. Nothing was written.</p>'));
+    return;
+  }
+  setUploadsEnabled(false);
+  let data;
+  try {
+    data = new Uint8Array(await file.arrayBuffer());
+    if (data.length !== r.size || !isReference(r, await sha1hex(data))) {
+      await refuseFile(file, r, p, data);
+      return;
+    }
+  } finally {
+    setUploadsEnabled(true);
+  }
+  holdAwe32(r.name, data);
+  if (awe32AllHeld()) await writeAwe32();
+}
+
+// All three held: convert, write what differs, verify the persona.
+async function writeAwe32() {
+  if (!picoboot || !awe32AllHeld()) return;
+  if (linkBusy) {
+    showError(tr('Board busy'),
+      tr('<p>A read or write operation is in progress — wait for it to ' +
+      'finish before writing the AWE32 data.</p>'));
+    return;
+  }
+  const el = document.querySelector(`[data-persona-status="${AWE32}"]`);
+  const say = (msg, cls = '') => { setText(el, msg); el.className = 'mono pstatus' + (cls ? ' ' + cls : ''); };
+  const pct = f => Math.round(100 * f);
+  const rec = personaRecord(AWE32);
+  const { pushed, tab } = awe32Images(rec);
+  if (pushed.length !== 2 || !tab) return;
+  const was = { ok: awe32Ok, text: textOf(el), cls: el.className };
+  setUploadsEnabled(false);
+  linkBusy = true;
+  awe32Ok = false;
+  awe32Retry = false;
+  showAwe32Dots('busy');
+  let touched = false, refused = false;
+  try {
+    say(tr('converting…'));
+    await new Promise(res => setTimeout(res));
+    const pack = await buildAwe32Pack(Object.fromEntries(awe32Files));
+    // pushed images in record order: the sound ROM at hw 0, the RAM samples behind it
+    const data = pushed.map(im => im.hwAddr === 0 ? pack.rom : pack.ram);
+    const want = pushHash(pushed.map((im, k) => ({ hwAddr: im.hwAddr, data: data[k] })));
+    const expect = expectedHash(rec);
+    const target = expect !== null && expect !== 0n ? expect : want;
+    const texp = awe32TabExpect();
+    if (pushed.some((im, k) => data[k].length !== im.bytes) || pack.tab.length > tab.bytes || want !== target ||
+        (texp && (pack.tab.length !== texp.bytes || crc32(pack.tab) !== texp.crc))) {
+      refused = true;
+      throw new Error('The AWE32 data converted from these files does not match what the firmware on ' +
+                      'this board expects. Update the firmware, then try again. Nothing was written.');
+    }
+    say(tr('checking…'));
+    let same = false;
+    if (!await regionBlank(pushed[0].flashOff, pushed[0].bytes) && !await regionBlank(pushed[1].flashOff, pushed[1].bytes))
+      try { same = await hashImages(pushed, f => say(tr('checking… {p}%', { p: pct(f) }))) === target; }
+      catch (e) { console.warn(`hash stub: ${e.message}; writing it`); }
+    if (!same) {
+      for (let k = 0; k < pushed.length; k++) {
+        touched = true;
+        await eraseFlash(pushed[k].flashOff, roundUpSector(pushed[k].bytes), f => say(tr('erasing… {p}%', { p: pct(f) })));
+        await writeFlash(pushed[k].flashOff, data[k], f => say(tr('writing… {p}%', { p: pct(f) })));
+      }
+    }
+    if (!await awe32TabInPlace(tab, pack.tab)) {
+      touched = true;
+      say(tr('writing…'));
+      await eraseFlash(tab.flashOff, roundUpSector(tab.bytes));
+      await writeFlash(tab.flashOff, pack.tab);
+    }
+    awe32Tab = pack.tab;
+    say(tr('verifying…'));
+    let good = false;
+    try {
+      good = await hashImages(pushed, f => say(tr('verifying… {p}%', { p: pct(f) }))) === target;
+    } catch (e) { console.warn(`hash stub (${AWE32}): ${e.message}`); }
+    if (good) good = await awe32TabInPlace(tab, pack.tab);
+    awe32Ok = good;
+    awe32Retry = !good;
+    showAwe32Dots(good ? 'ok' : null);
+    say(good ? '' : tr('not verified — write again'), good ? '' : 'err');
+    if (!good)
+      showError(tr('Verification failed'),
+        tr('<p>The AWE32 data was written, but reading it back did not match. ' +
+        'Write it again with the Write to board button under AWE32.</p>'));
+  } catch (err) {
+    awe32Retry = !refused;
+    if (touched) { awe32Ok = false; showAwe32Dots(null); say(tr('not verified — write again'), 'err'); }
+    else { awe32Ok = was.ok; if (was.ok) awe32Retry = false; showAwe32Dots(was.ok ? 'ok' : null); setText(el, was.text); el.className = was.cls; }
+    if (picoboot)
+      showError(tr('Upload failed'),
+        `<p>${escHtml(errText(err))}</p>` +
+        (touched ? tr('<p>The AWE32 data on the board may be partly written — write it ' +
+                      'again before rebooting the board.</p>') : ''));
+  } finally {
+    linkBusy = false;
+    setUploadsEnabled(true);
+    renderAwe32Note();
   }
 }
 

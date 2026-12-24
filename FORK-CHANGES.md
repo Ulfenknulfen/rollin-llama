@@ -28,9 +28,11 @@ Newest first. Each entry names the commit, what changed and why.
   RLFT). PSRAM base 0x100000, volatile (over the MU50's only).
   `tools/awe/awe_images.py` makes the images from awe32.raw and the AWEB tables
   (`tools/awe/awe_mkbank`, awesfx's AWElib); `rl_mkflash.py --awe32-*` adds the
-  record to a v7 data sector, `--uf2-test` writes a UF2 with the AWE32 data
-  for the owner's own card. Web Llamero: manifest v8 / nine records, an AWE32
-  switch button; its ROM upload is still to come.
+  record to a v7 data sector.
+  AWE32 data never goes into a UF2: Web Llamero uploads it. Web Llamero: manifest v8 / nine records, an AWE32
+  persona card: awe32.raw, SYNTHGM.SBK and SYNTHGS.SBK are converted in the
+  browser (docs/awe32pack.js with awe_mkbank as WebAssembly, `make awe-wasm`;
+  the same bytes as awe_images.py) and written together, as the MU2000 ROMs.
 
 ## 2026-12-22 — Yamaha MU50 in place of the SC-55 mk1
 

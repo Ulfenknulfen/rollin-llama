@@ -502,6 +502,25 @@ export const DE = {
   '128 Mbit flash, 64 Mbit SDRAM': '128 Mbit Flash, 64 Mbit SDRAM',
   '256 Mbit flash, 2 x 64 Mbit PSRAM': '256 Mbit Flash, 2 x 64 Mbit PSRAM',
   'centre': 'Mitte',
+  // the AWE32's files, combined on the page as the MU2000's
+  'Added — kept in this browser tab and written together with the others once all three AWE32 files are here.':
+    'Hinzugefügt – in diesem Browser-Tab gemerkt; wird mit den anderen geschrieben, sobald alle drei AWE32-Dateien da sind.',
+  'All three AWE32 files are here, kept in this browser tab. <button data-awe32-write>Write to board</button>':
+    'Alle drei AWE32-Dateien sind da, in diesem Browser-Tab gemerkt. <button data-awe32-write>Auf das Board schreiben</button>',
+  'The sound ROM and the two banks are converted on this page and written to the board together, once all three are here.':
+    'Sound-ROM und die beiden Bänke werden auf dieser Seite umgewandelt und gemeinsam auf das Board geschrieben, sobald alle drei da sind.',
+  '{n} of {all} AWE32 files added — still needed: {roms}. The ones added so far are kept in this browser tab; all three are written together.':
+    '{n} von {all} AWE32-Dateien hinzugefügt – es fehlen noch: {roms}. Die bisherigen sind in diesem Browser-Tab gemerkt; alle drei werden gemeinsam geschrieben.',
+  'Writing the AWE32 data…': 'AWE32-Daten werden geschrieben …',
+  'AWE32 not supported yet': 'AWE32 wird noch nicht unterstützt',
+  '<p>The firmware installed on this board has no AWE32 persona. Flash a newer firmware release first, then upload the AWE32 files. Nothing was written.</p>':
+    '<p>Die auf diesem Board installierte Firmware hat keine AWE32-Persona. Zuerst ein neueres Firmware-Release flashen, dann die AWE32-Dateien hochladen. Es wurde nichts geschrieben.</p>',
+  '<p>A read or write operation is in progress — wait for it to finish before writing the AWE32 data.</p>':
+    '<p>Gerade läuft ein Lese- oder Schreibvorgang – bitte warten, bis er fertig ist, und erst dann die AWE32-Daten schreiben.</p>',
+  '<p>The AWE32 data was written, but reading it back did not match. Write it again with the Write to board button under AWE32.</p>':
+    '<p>Die AWE32-Daten wurden geschrieben, stimmten beim Zurücklesen aber nicht überein. Bitte mit dem Knopf „Auf das Board schreiben“ unter AWE32 noch einmal schreiben.</p>',
+  '<p>The AWE32 data on the board may be partly written — write it again before rebooting the board.</p>':
+    '<p>Die AWE32-Daten auf dem Board sind möglicherweise nur teilweise geschrieben – vor dem Neustart des Boards noch einmal schreiben.</p>',
 };
 
 // Error messages of app.js and the modules, {placeholders} where they vary.
@@ -564,6 +583,8 @@ export const DE_ERRORS = {
   'unsupported compression method {m} in {name}': 'nicht unterstützte Komprimierungsmethode {m} in {name}',
   'compression method {m}': 'Komprimierungsmethode {m}',
   'encrypted': 'verschlüsselt',
+  'The AWE32 data converted from these files does not match what the firmware on this board expects. Update the firmware, then try again. Nothing was written.':
+    'Die aus diesen Dateien umgewandelten AWE32-Daten passen nicht zu dem, was die Firmware auf diesem Board erwartet. Firmware aktualisieren und noch einmal versuchen. Es wurde nichts geschrieben.',
 };
 
 let LANG = document.documentElement.lang === 'de' ? 'de' : 'en';
