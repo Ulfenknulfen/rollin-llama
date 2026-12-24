@@ -425,8 +425,8 @@ module emu8k_voice #(parameter string TDIR = "") (
         end
         // ---- volume, overshoot, pan, sends
         S_MIX1: begin
-            begin : m1 reg signed [40:0] p1; reg signed [42:0] p2;
-                p1 = $signed(dat[23:0]) * $signed({1'b0, v.vol}); p2 = $signed(ovs_k(v.ovi)[29:0]) * $signed({1'b0, v.ovr});
+            begin : m1 reg signed [40:0] p1; reg signed [42:0] p2; reg signed [31:0] k;
+                p1 = $signed(dat[23:0]) * $signed({1'b0, v.vol}); k = ovs_k(v.ovi); p2 = $signed(k[29:0]) * $signed({1'b0, v.ovr});
                 if (hwcf3[2]) dat <= 32'(p1 >>> 16);
                 ex <= $signed({15'd0, ovs_t(v.ovi)}) + 32'(p2 >>> 26);
             end
