@@ -21,6 +21,7 @@
 //   those 29 bytes. Older firmware and flashers read the record without it.
 // Behind that (at 174), the same for the MU50: "MU" | u8 16 | u8
 //   synth[145..160] (its 10 parameters and its LED's six) | u16 CRC.
+// Behind that (at 195), the AWE32's: "AW" | u8 14 | u8 synth[161..174] | u16 CRC.
 // Version 6 (129 bytes: 105 synth bytes, CRC at 127, no LED idle time or
 // brightness), version 5 (101 bytes: 77 synth bytes, CRC at 99, no LED),
 // version 4 (97 bytes: 73 synth bytes, CRC at 95, no output stages),
@@ -43,15 +44,17 @@ const FLAG_ANALOG_SC = 1 << 4;           // up to v4: the same, SC-55 mk1/mk2
 export const DEFAULT_FLAGS = 0;          // blank sector: MIDI only
 export const VOLUME_MAX = 127;           // 0 dB; 0.5 dB per step; 0 = mute
 export const DEFAULT_VOLUME = VOLUME_MAX;
-export const SYNTH_BYTES = 161;          // fw synthdef.h RL_SYNTH_BYTES
+export const SYNTH_BYTES = 175;          // fw synthdef.h RL_SYNTH_BYTES
 const STAGE_OFS = 73;                    // SYNTHDEF_STAGE_OFS: SC-55 mk1, MT-32, CM-32L, SC-55 mk2
 const LED_OFS = 77;                      // SYNTHDEF_LED_OFS
 const IDLE_OFS = 105;                    // SYNTHDEF_IDLE_OFS: the LED's idle times, then its brightness (v7)
 const FB_OFS = 119;                      // SYNTHDEF_FB_OFS: the FB01's, behind the v7 record
 const MU_OFS = 145;                      // SYNTHDEF_MU_OFS: the MU50's, behind the FB01's
-const V7_LEN = 24 + FB_OFS, FB_N = MU_OFS - FB_OFS, MU_N = SYNTH_BYTES - MU_OFS;
+const AW_OFS = 161;                      // SYNTHDEF_AW_OFS: the AWE32's, behind the MU50's
+const V7_LEN = 24 + FB_OFS, FB_N = MU_OFS - FB_OFS, MU_N = AW_OFS - MU_OFS, AW_N = SYNTH_BYTES - AW_OFS;
 const MU_OFF = V7_LEN + 3 + FB_N + 2;    // 174: the MU50's block
-export const RECORD_LEN = MU_OFF + 3 + MU_N + 2;   // v7: 143, with the FB01's and MU50's blocks 195; v6 (129), v5 (101), v4 (97), v3 (96), v2 (24) and v1 (22) fit
+const AW_OFF = MU_OFF + 3 + MU_N + 2;    // 195: the AWE32's block
+export const RECORD_LEN = AW_OFF + 3 + AW_N + 2;   // v7: 143, with the FB01's, MU50's and AWE32's blocks 214; v6 (129), v5 (101), v4 (97), v3 (96), v2 (24) and v1 (22) fit
 export const SLOT_LEN = 256;             // one flash page per log slot
 export const SLOTS = 16;
 export const SECTOR_LEN = SLOT_LEN * SLOTS;
@@ -84,8 +87,8 @@ export function decodeSettings(bytes) {
     if (bytes.length < k + 2 || v.getUint16(k, true) !== crc16(bytes, k)) return bad;
     volume = Math.min(bytes[20], VOLUME_MAX);
     synth.set(bytes.subarray(22, k));
-    // the FB01's and the MU50's blocks, each only if it is there and whole
-    for (const [at, tag, n, to] of [[V7_LEN, [0x46, 0x42], FB_N, FB_OFS], [MU_OFF, [0x4d, 0x55], MU_N, MU_OFS]]) {
+    // the FB01's, the MU50's and the AWE32's blocks, each only if it is there and whole
+    for (const [at, tag, n, to] of [[V7_LEN, [0x46, 0x42], FB_N, FB_OFS], [MU_OFF, [0x4d, 0x55], MU_N, MU_OFS], [AW_OFF, [0x41, 0x57], AW_N, AW_OFS]]) {
       const x = bytes.subarray(at, at + 5 + n);
       if (ver === 7 && x.length === 5 + n && x[0] === tag[0] && x[1] === tag[1] && x[2] === n &&
           (x[3 + n] | x[4 + n] << 8) === crc16(x, 3 + n))
@@ -136,8 +139,8 @@ export function encodeSettings(s) {
   for (let i = 0; i < FB_OFS; i++) out[22 + i] = syn[i] ?? 0xff;
   v.setUint16(22 + FB_OFS, crc16(out, 22 + FB_OFS), true);
   out.fill(0xff, V7_LEN);
-  // the FB01's and the MU50's blocks, each only with something in it
-  for (const [at, tag, n, from] of [[V7_LEN, [0x46, 0x42], FB_N, FB_OFS], [MU_OFF, [0x4d, 0x55], MU_N, MU_OFS]]) {
+  // the FB01's, the MU50's and the AWE32's blocks, each only with something in it
+  for (const [at, tag, n, from] of [[V7_LEN, [0x46, 0x42], FB_N, FB_OFS], [MU_OFF, [0x4d, 0x55], MU_N, MU_OFS], [AW_OFF, [0x41, 0x57], AW_N, AW_OFS]]) {
     const x = out.subarray(at, at + 5 + n);
     for (let i = 0; i < n; i++) x[3 + i] = syn[from + i] ?? 0xff;
     if (x.subarray(3, 3 + n).some((b) => b !== 0xff)) {

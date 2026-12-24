@@ -54,9 +54,13 @@ static int bank_ok(const uint8_t *b, uint32_t room)
            h->off_presets + (uint32_t)h->n_presets * sizeof(awe_preset) <= room;
 }
 
+static const uint8_t *tab_at; static uint32_t tab_len; static int tab_gs;
+static uint8_t eq_b = 5, eq_t = 9;
+
 int awe_ctl_init(const uint8_t *tab, uint32_t bytes, int gs)
 {
     if (!tab || !bank_ok(tab, bytes)) return -1;
+    tab_at = tab; tab_len = bytes; tab_gs = gs; eq_b = 5; eq_t = 9;
     const awe_bank_hdr *h = (const awe_bank_hdr *)tab;
     uint32_t gm_len = (h->off_zones + (uint32_t)h->n_zones * sizeof(awe_zone) + 4095u) & ~4095u;
     const uint8_t *b = tab;
@@ -106,6 +110,23 @@ void awe_ctl_tick(void)
 }
 
 void awe_ctl_all_off(void) { awe_reset(); flush(); }
+
+void awe_ctl_param(int par, int v)
+{
+    static const uint8_t def[AWE_PAR_N] = { 0, 127, 4, 2, 5, 9, 40, 0 };
+    if (par < 0 || par >= AWE_PAR_N || !tab_at) return;
+    if (v < 0) v = def[par];
+    switch (par) {
+    case 0: if ((v != 1) != tab_gs) awe_ctl_init(tab_at, tab_len, v != 1); return;   // flushes
+    case 1: awe_set_master_volume(v); break;
+    case 2: awe_set_effects(v, -1); break;
+    case 3: awe_set_effects(-1, v); break;
+    case 4: eq_b = (uint8_t)v; awe_set_eq(eq_b, eq_t); break;
+    case 5: eq_t = (uint8_t)v; awe_set_eq(eq_b, eq_t); break;
+    default: for (int c = 0; c < 16; c++) awe_midi((uint8_t)(0xB0 | c), par == 6 ? 91 : 93, (uint8_t)v); break;
+    }
+    flush();
+}
 
 uint32_t awe_ctl_stat(int id)
 {

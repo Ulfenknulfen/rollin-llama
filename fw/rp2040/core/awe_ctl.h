@@ -21,5 +21,11 @@ int  awe_ctl_init(const uint8_t *tab, uint32_t bytes, int gs);
 void awe_ctl_byte(uint8_t b);          // one byte of the merged MIDI stream
 void awe_ctl_tick(void);               // every main-loop pass: the driver's ms tick
 void awe_ctl_all_off(void);
+// The user's synth settings (synthdef.h, kind PSEL_KIND_AWE32), v < 0 = the
+// driver's own: 0 bank (0 GS, 1 GM: a change re-initialises the chip), 1 master
+// volume, 2 reverb type 0..7, 3 chorus type 0..7, 4 bass 0..11, 5 treble 0..11,
+// 6 / 7 reverb / chorus send of every channel (controllers 91 / 93).
+#define AWE_PAR_N 8
+void awe_ctl_param(int par, int v);
 uint32_t awe_ctl_stat(int id);         // 0 register writes sent, 1 link frames, 2 voices on
 #endif

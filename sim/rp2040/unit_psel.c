@@ -28,6 +28,7 @@ void hal_midi_reply(const uint8_t *m, unsigned n) { reply_n = n > 64 ? 64 : n; m
 void status_led_cmd(uint8_t n, uint32_t now) { (void)n; (void)now; }
 int hal_midi_reply_try(const uint8_t *m, unsigned n) { hal_midi_reply(m, n); return 1; }
 void midi_merge_inject(int src, const uint8_t *b, uint16_t n) { (void)src; (void)b; (void)n; }   // synthdef.c: unit_synthdef tests it
+void awe_ctl_param(int par, int v) { (void)par; (void)v; }
 
 void hal_flash_read(uint32_t off, uint8_t *buf, uint32_t n)
 {

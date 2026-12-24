@@ -33,6 +33,13 @@ Newest first. Each entry names the commit, what changed and why.
   persona card: awe32.raw, SYNTHGM.SBK and SYNTHGS.SBK are converted in the
   browser (docs/awe32pack.js with awe_mkbank as WebAssembly, `make awe-wasm`;
   the same bytes as awe_images.py) and written together, as the MU2000 ROMs.
+- Synth settings (synth defaults, as the other personas): bank GS/GM (the
+  driver restarts with the other table), master volume, reverb and chorus
+  type, bass/treble (0..11), reverb and chorus send for all parts, the LED.
+  `awe_ctl_param`; synth bytes 161..174 (RL_SYNTH_BYTES 175), stored as a
+  tagged "AW" block at 195 behind the MU50's (record 214 bytes, still v7).
+  Upload rows named after the files. fb01_bat.c and fpga_config.c at -Os
+  (firmware 130,788 bytes).
 
 ## 2026-12-22 — Yamaha MU50 in place of the SC-55 mk1
 

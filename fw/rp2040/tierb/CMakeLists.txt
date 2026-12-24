@@ -47,7 +47,8 @@ pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
 # the synth defaults, the display copy and the music's state (once per MIDI event, reset or
 # display write), and the boot, select
 # and bookkeeping code (manifest, persona boot and select, settings, volume,
-# status LED, telemetry, USB descriptors, board revision). The bulk transfers
+# status LED, telemetry, USB descriptors, board revision, the FB-01's
+# battery RAM, the FPGA configuration). The bulk transfers
 # during a persona boot run in bulk_push.c and hal_pico.c (DMA, flash reads),
 # and the image CRCs in fw_check.c: those stay at -O3, as do the audio, USB,
 # link, MIDI and GS2K paths.
@@ -55,7 +56,7 @@ set_source_files_properties(
     ../core/opl3_ctl.c ../core/opl3_dmx.c ../core/awe_drv.c ../core/awe_ctl.c ../core/awe_fxdec.c ../core/synthdef.c ../core/display.c ../core/midi_state.c
     ../core/flash_layout.c ../core/persona.c ../core/persona_select.c
     ../core/settings.c ../core/volume.c ../core/status.c ../core/telemetry.c
-    ../core/board_rev.c usb_descriptors.c
+    ../core/board_rev.c ../core/fb01_bat.c ../core/fpga_config.c usb_descriptors.c
     PROPERTIES COMPILE_OPTIONS "-Os")
 # The GS2K's synth control and main.c's loop run per MIDI event and per pass,
 # not per sample: -Os, so the AWE32's driver (awe_drv, awe_ctl, awe_fxdec,

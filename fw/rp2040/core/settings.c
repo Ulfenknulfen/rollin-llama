@@ -43,15 +43,20 @@ int settings_encode(const rl_settings_t *s, uint8_t *r)
         x[3 + RL_SETTINGS_FB_N] = (uint8_t)c; x[4 + RL_SETTINGS_FB_N] = (uint8_t)(c >> 8);
         break;
     }
-    // the MU50's block behind that, the same way
-    uint8_t *y = r + RL_SETTINGS_MU_OFF;
-    memcpy(y + 3, s->synth + SYNTHDEF_MU_OFS, RL_SETTINGS_MU_N);
-    for (int i = 0; i < RL_SETTINGS_MU_N; i++) {
-        if (y[3 + i] == SYNTHDEF_UNSET) continue;
-        y[0] = 'M'; y[1] = 'U'; y[2] = RL_SETTINGS_MU_N;
-        c = rec_crc(y, 3 + RL_SETTINGS_MU_N);
-        y[3 + RL_SETTINGS_MU_N] = (uint8_t)c; y[4 + RL_SETTINGS_MU_N] = (uint8_t)(c >> 8);
-        break;
+    // the MU50's and the AWE32's blocks behind that, the same way
+    static const struct { uint16_t at, from; uint8_t n, t0, t1; } blk[2] = {
+        { RL_SETTINGS_MU_OFF, SYNTHDEF_MU_OFS, RL_SETTINGS_MU_N, 'M', 'U' },
+        { RL_SETTINGS_AW_OFF, SYNTHDEF_AW_OFS, RL_SETTINGS_AW_N, 'A', 'W' } };
+    for (int b = 0; b < 2; b++) {
+        uint8_t *y = r + blk[b].at, n = blk[b].n;
+        memcpy(y + 3, s->synth + blk[b].from, n);
+        for (int i = 0; i < n; i++) {
+            if (y[3 + i] == SYNTHDEF_UNSET) continue;
+            y[0] = blk[b].t0; y[1] = blk[b].t1; y[2] = n;
+            c = rec_crc(y, 3 + n);
+            y[3 + n] = (uint8_t)c; y[4 + n] = (uint8_t)(c >> 8);
+            break;
+        }
     }
     return REC_LEN;
 }
@@ -81,6 +86,10 @@ int settings_decode(const uint8_t *r, rl_settings_t *s)
         if (v == 7 && y[0] == 'M' && y[1] == 'U' && y[2] == RL_SETTINGS_MU_N
             && (uint16_t)(y[3 + RL_SETTINGS_MU_N] | (y[4 + RL_SETTINGS_MU_N] << 8)) == rec_crc(y, 3 + RL_SETTINGS_MU_N))
             memcpy(s->synth + SYNTHDEF_MU_OFS, y + 3, RL_SETTINGS_MU_N);
+        y = r + RL_SETTINGS_AW_OFF;                     // the AWE32's block
+        if (v == 7 && y[0] == 'A' && y[1] == 'W' && y[2] == RL_SETTINGS_AW_N
+            && (uint16_t)(y[3 + RL_SETTINGS_AW_N] | (y[4 + RL_SETTINGS_AW_N] << 8)) == rec_crc(y, 3 + RL_SETTINGS_AW_N))
+            memcpy(s->synth + SYNTHDEF_AW_OFS, y + 3, RL_SETTINGS_AW_N);
     } else
         return -1;
     if (v < 5) {                                    // the output stage was two flags, one per family

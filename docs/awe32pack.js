@@ -12,9 +12,9 @@
 import { AWE_MKBANK_WASM } from './awe_mkbank_wasm.js';
 
 export const AWE32_ROMS = [
-  { set: 'awe32', name: 'awe32.raw',   label: 'Sound ROM (AWE-DUMP)', size: 1048576, sha1: '6ac3c1317c1acb83902397d7767763cca4de357a' },
-  { set: 'awe32', name: 'SYNTHGM.SBK', label: 'GM bank',              size: 34832,   sha1: '41d5d208afdd39c0b2b2041d7835f254e7b44761' },
-  { set: 'awe32', name: 'SYNTHGS.SBK', label: 'GS bank',              size: 577322,  sha1: 'a4c2b6b31395f141baa0170b84ab0d5efc535914' },
+  { set: 'awe32', name: 'awe32.raw',   label: 'awe32.raw', size: 1048576, sha1: '6ac3c1317c1acb83902397d7767763cca4de357a' },
+  { set: 'awe32', name: 'SYNTHGM.SBK', label: 'SYNTHGM.SBK', size: 34832,   sha1: '41d5d208afdd39c0b2b2041d7835f254e7b44761' },
+  { set: 'awe32', name: 'SYNTHGS.SBK', label: 'SYNTHGS.SBK', size: 577322,  sha1: 'a4c2b6b31395f141baa0170b84ab0d5efc535914' },
 ];
 
 let wasmMod = null;

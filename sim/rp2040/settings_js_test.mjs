@@ -77,5 +77,13 @@ for (let fl = 0; fl < 4; fl++) {
   check(enc.every((b, i) => b === img[i]), 'MU50 block: the same bytes as the firmware writes');
 }
 
+// the AWE32's block, alone
+{
+  const img = new Uint8Array(readFileSync(join(dir, 'awe32.bin'))), f = decodeSettingsSector(img);
+  check(f.valid && f.volume === 70 && f.synth[161] === 1 && f.synth[174] === 7 && f.synth[145] === 0xff, 'AWE32 block reads');
+  const enc = encodeSettings(f);
+  check(enc.every((b, i) => b === img[i]), 'AWE32 block: the same bytes as the firmware writes');
+}
+
 console.log(`settings_js_test: ${n} images, ${fails ? 'FAIL' : 'ALL PASS'}`);
 process.exit(fails ? 1 : 0);

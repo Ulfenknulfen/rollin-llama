@@ -660,6 +660,9 @@ void awe_reset(void)
     master_vol = 127;
 }
 
+void awe_set_master_volume(int v) { master_vol = v; for (int c = 0; c < NCH; c++) update_channel(c, 1); }
+void awe_set_eq(int bass, int treble) { if (bass >= 0 && bass < 12 && treble >= 0 && treble < 12) update_equalizer(bass, treble); }
+
 void awe_set_effects(int r, int c)
 {
     if (r >= 0 && r < 8) { rev_mode = r; update_reverb(); }

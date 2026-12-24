@@ -32,6 +32,8 @@ void awe_midi(uint8_t st, uint8_t d1, uint8_t d2);
 void awe_sysex(const uint8_t *p, int n);    // F0 .. F7
 void awe_tick(void);                        // call every ms: releases notes cut short
 void awe_set_effects(int reverb_mode, int chorus_mode);   // 0..7 each, -1 = keep
+void awe_set_master_volume(int v);          // 0..127 (a GM / GS reset sets 127)
+void awe_set_eq(int bass, int treble);      // 0..11 each (the driver's power-up: 5, 9)
 int  awe_active_voices(void);
 
 #endif

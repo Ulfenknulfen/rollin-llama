@@ -15,6 +15,7 @@ void midi_merge_inject(int src, const uint8_t *b, uint16_t n) { (void)src; memcp
 static uint8_t reply[96]; static unsigned reply_n;
 static int hw_writes; static uint32_t hw_addr; static uint16_t hw_val;
 void bulk_write_halfword(uint32_t a, uint16_t v) { hw_writes++; hw_addr = a; hw_val = v; }
+static int aw_calls, aw_par[8]; void awe_ctl_param(int par, int v) { aw_calls++; if (par >= 0 && par < 8) aw_par[par] = v; }
 void hal_midi_reply(const uint8_t *m, unsigned n) { reply_n = n; memcpy(reply, m, n); }
 
 static int fails;

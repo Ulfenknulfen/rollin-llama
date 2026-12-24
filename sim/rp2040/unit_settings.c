@@ -316,9 +316,9 @@ int main(int argc, char **argv)
     {
         rl_settings_t u, w; uint8_t out[RL_SETTINGS_REC_LEN];
         memset(&u, 0, sizeof u); strcpy(u.last_persona, "MU50"); u.volume = 80; memset(u.synth, 0xFF, RL_SYNTH_BYTES);
-        u.synth[SYNTHDEF_MU_OFS] = 70; u.synth[RL_SYNTH_BYTES - 1] = 5;
+        u.synth[SYNTHDEF_MU_OFS] = 70; u.synth[SYNTHDEF_AW_OFS - 1] = 5;
         settings_encode(&u, out);
-        CHECK(RL_SETTINGS_MU_OFF == 174 && RL_SETTINGS_REC_LEN == 195 && RL_SETTINGS_REC_LEN <= RL_SETTINGS_SLOT_LEN, "MU50 block: where it is");
+        CHECK(RL_SETTINGS_MU_OFF == 174 && RL_SETTINGS_AW_OFF == 195 && RL_SETTINGS_REC_LEN == 214 && RL_SETTINGS_REC_LEN <= RL_SETTINGS_SLOT_LEN, "MU50 block: where it is");
         CHECK(out[143] == 0xFF && out[174] == 'M' && out[175] == 'U' && out[176] == 16, "MU50 block without an FB01 block");
         CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "MU50 block round trip");
         erase_sector(); memcpy(SEC, out, sizeof out); dump("mu50");
@@ -326,6 +326,20 @@ int main(int argc, char **argv)
         CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "FB01 and MU50 blocks round trip");
         out[180] ^= 1;
         CHECK(settings_decode(out, &w) == 0 && w.synth[119] == 1 && w.synth[SYNTHDEF_MU_OFS] == 0xFF, "MU50 block broken: the rest stays");
+    }
+    // the AWE32's block behind the MU50's, the same way
+    {
+        rl_settings_t u, w; uint8_t out[RL_SETTINGS_REC_LEN];
+        memset(&u, 0, sizeof u); strcpy(u.last_persona, "awe32"); u.volume = 70; memset(u.synth, 0xFF, RL_SYNTH_BYTES);
+        u.synth[SYNTHDEF_AW_OFS] = 1; u.synth[RL_SYNTH_BYTES - 1] = 7;
+        settings_encode(&u, out);
+        CHECK(out[174] == 0xFF && out[195] == 'A' && out[196] == 'W' && out[197] == 14, "AWE32 block alone");
+        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "AWE32 block round trip");
+        erase_sector(); memcpy(SEC, out, sizeof out); dump("awe32");
+        u.synth[SYNTHDEF_MU_OFS] = 3; settings_encode(&u, out);
+        CHECK(settings_decode(out, &w) == 0 && same(&u, &w), "MU50 and AWE32 blocks round trip");
+        out[200] ^= 1;
+        CHECK(settings_decode(out, &w) == 0 && w.synth[SYNTHDEF_MU_OFS] == 3 && w.synth[SYNTHDEF_AW_OFS] == 0xFF, "AWE32 block broken: the rest stays");
     }
     // a version-2 record (24 bytes, crc over 0..21) reads with every synth parameter original
     {

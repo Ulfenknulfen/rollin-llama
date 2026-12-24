@@ -44,7 +44,9 @@
 #define SYNTHDEF_FB_N      20 // FB01: see synthdef.c fb_par; then its LED's six, all in one block
 #define SYNTHDEF_MU_OFS    (SYNTHDEF_FB_OFS + SYNTHDEF_FB_N + SYNTHDEF_LED_N)   // 145: the MU50's, behind the FB01's
 #define SYNTHDEF_MU_N      10 // MU50: see synthdef.c mu_par; then its LED's six, all in one block
-#define RL_SYNTH_BYTES  (SYNTHDEF_MU_OFS + SYNTHDEF_MU_N + SYNTHDEF_LED_N)   // 161
+#define SYNTHDEF_AW_OFS    (SYNTHDEF_MU_OFS + SYNTHDEF_MU_N + SYNTHDEF_LED_N)   // 161: the AWE32's, behind the MU50's
+#define SYNTHDEF_AW_N      8  // AWE32: awe_ctl.h awe_ctl_param; then its LED's six, all in one block
+#define RL_SYNTH_BYTES  (SYNTHDEF_AW_OFS + SYNTHDEF_AW_N + SYNTHDEF_LED_N)   // 175
 // BB_BTS and OPL3 send no MIDI. Their parameter 0 is the switch's start
 // value (BB_BTS 1 = Beep mode, OPL3 1 = DMXOPL, 2..5 = a bank of the user's), read by main.c when the
 // persona is entered. The OPL3's parameter 1 is the SB16 output filter

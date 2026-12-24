@@ -40,6 +40,7 @@
 // changes, never behind the music's own reset.
 // =============================================================================
 #include "synthdef.h"
+#include "awe_ctl.h"
 #include "persona_select.h"
 #include "midi_merge.h"
 #include "rl_hal.h"
@@ -67,6 +68,8 @@ static uint8_t gs_addr(int i) { return (uint8_t)(i < 10 ? 0x30 + (i - 4) : 0x38 
 // [8] chorus send (CC 93), [9] mode (0 XG, 1 TG300B, 2 C/M, 3 DOC, 4 PERFORM)
 static const uint8_t mu_lo[SYNTHDEF_MU_N] = { 0, 0, 0x28, 0, 0, 0, 0, 0, 0, 0 };
 static const uint8_t mu_hi[SYNTHDEF_MU_N] = { 127, 127, 0x58, 8, 127, 8, 127, 127, 127, 4 };
+// AWE32 (awe_ctl_param): bank GS / GM, master volume, reverb type, chorus type, bass, treble, reverb send, chorus send
+static const uint8_t aw_hi[SYNTHDEF_AW_N] = { 1, 127, 7, 7, 11, 11, 127, 127 };
 static int mu_start;               // synthdef_apply: the mode goes too
 static int mu_keys;                // a mode the panel keys set (+ 1)
 int synthdef_take_mu_keys(void) { int k = mu_keys; mu_keys = 0; return k; }
@@ -98,6 +101,7 @@ static int block(int kind, int *n)
     case PSEL_KIND_OPL3:    *n = 2; return 2 * SYNTHDEF_MT_N + 3 * SYNTHDEF_GS_N + 1;
     case PSEL_KIND_FB01:    *n = SYNTHDEF_FB_N; return SYNTHDEF_FB_OFS;
     case PSEL_KIND_MU50:    *n = SYNTHDEF_MU_N; return SYNTHDEF_MU_OFS;
+    case PSEL_KIND_AWE32:   *n = SYNTHDEF_AW_N; return SYNTHDEF_AW_OFS;
     default:                *n = 0; return -1;
     }
 }
@@ -107,12 +111,13 @@ static int has_stage(int kind) { return kind >= 0 && kind < SYNTHDEF_STAGE_N; }
 // then the LED's five: four stored behind the stages (records before v6 end
 // there), the fifth and sixth, idle time and brightness, one per kind each
 // behind those (records before v7 end there)
-static int has_led(int kind) { return (kind >= 0 && kind <= PSEL_KIND_BB_BTS) || kind == PSEL_KIND_OPL3 || kind == PSEL_KIND_FB01 || kind == PSEL_KIND_MU50; }
+static int has_led(int kind) { return (kind >= 0 && kind <= PSEL_KIND_BB_BTS) || kind == PSEL_KIND_OPL3 || kind == PSEL_KIND_FB01 || kind == PSEL_KIND_MU50 || kind == PSEL_KIND_AWE32; }
 static int led_idx(int kind) { return kind == PSEL_KIND_OPL3 ? 6 : kind; }
 static int led_at(int kind, int k)           // index into v of the LED's parameter k, 0..5
 {
     if (kind == PSEL_KIND_FB01) return SYNTHDEF_FB_OFS + SYNTHDEF_FB_N + k;   // all six behind its own
     if (kind == PSEL_KIND_MU50) return SYNTHDEF_MU_OFS + SYNTHDEF_MU_N + k;   // the same
+    if (kind == PSEL_KIND_AWE32) return SYNTHDEF_AW_OFS + SYNTHDEF_AW_N + k;
     return k < SYNTHDEF_LED_ST ? SYNTHDEF_LED_OFS + SYNTHDEF_LED_ST * led_idx(kind) + k
          : (k == SYNTHDEF_LED_ST ? SYNTHDEF_IDLE_OFS : SYNTHDEF_BRIGHT_OFS) + led_idx(kind);
 }
@@ -157,6 +162,7 @@ int synthdef_set(int kind, int par, int value)
         int lo = idle ? 1 : st || led ? 0 : is_mt(kind) ? mt_lo[par] : is_gs(kind) ? gs_lo[par] : kind == PSEL_KIND_MU50 ? mu_lo[par] : 0;
         int hi = idle ? 10 : led ? (par == led_par(kind) ? 2 : 127) : st ? 1 : is_mt(kind) ? mt_hi[par] : is_gs(kind) ? gs_hi[par]
            : kind == PSEL_KIND_MU50 ? mu_hi[par]
+           : kind == PSEL_KIND_AWE32 ? aw_hi[par]
            : kind == PSEL_KIND_FB01 ? fb_par[par].hi
            : kind == PSEL_KIND_OPL3 && par == 0 ? PSEL_BANK_MAX : 1;   // the OPL3's start bank; the switches: 0 / 1
         w = (uint8_t)(value < lo ? lo : value > hi ? hi : value);
@@ -320,6 +326,10 @@ static void emit(int src, int kind, int only)   // only >= 0: that parameter alo
     int n, o = block(kind, &n);
     if (v && kind == PSEL_KIND_FB01) { fb_emit(src, only); return; }
     if (v && kind == PSEL_KIND_MU50) { mu_emit(src, only); return; }
+    if (v && kind == PSEL_KIND_AWE32) {                // straight to the driver here, no MIDI; original = nothing
+        for (int i = 0; i < SYNTHDEF_AW_N; i++) if ((only < 0 || only == i) && v[o + i] != SYNTHDEF_UNSET) awe_ctl_param(i, v[o + i]);
+        return;
+    }
     if (kind == PSEL_KIND_OPL3 && v && (only < 0 || only == 1)) {   // the SB16 filter: bank 1 register 0xFF
         bulk_write_halfword(0x800000u + 0x1FF, v[o + 1] != 0);   // original = on
         return;
@@ -373,7 +383,7 @@ static int is_reset(int kind, const uint8_t *s, uint16_t n)
 
 void synthdef_post(int src, const uint8_t *syx, uint16_t len)
 {
-    if (!(is_mt(running) || is_gs(running) || running == PSEL_KIND_MU50)) return;
+    if (!(is_mt(running) || is_gs(running) || running == PSEL_KIND_MU50 || running == PSEL_KIND_AWE32)) return;
     if (is_reset(running, syx, len)) emit(src, running, -1);
 }
 
@@ -402,6 +412,11 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         if (par >= led_par(kind)) { led_req = 1; return; }
         if (kind == PSEL_KIND_FB01) { if (set) emit(MIDI_SRC_USB, kind, par); else fb_original(MIDI_SRC_USB, par); return; }
         if (kind == PSEL_KIND_OPL3) { emit(MIDI_SRC_USB, kind, par); return; }   // the filter, either way
+        if (kind == PSEL_KIND_AWE32) {     // back to original: the driver's own; a new bank re-initialises: the rest again
+            awe_ctl_param(par, set ? val : -1);
+            if (par == 0) emit(MIDI_SRC_USB, kind, -1);
+            return;
+        }
         if (kind == PSEL_KIND_MU50) {      // a type takes its return along: the user's again behind it
             if (set && par == 9) { emit(MIDI_SRC_USB, kind, 9); emit(MIDI_SRC_USB, kind, -1); }   // the mode resets: the rest again
             else if (set) { emit(MIDI_SRC_USB, kind, par); if (par == 3 || par == 5) emit(MIDI_SRC_USB, kind, par + 1); }
@@ -429,6 +444,7 @@ void synthdef_cmd(const uint8_t *s, uint16_t len)
         if (kind == running) led_req = 1;
         if (kind == running && kind == PSEL_KIND_FB01) fb_original(MIDI_SRC_USB, -1);
         if (kind == running && kind == PSEL_KIND_MU50) mu_original(MIDI_SRC_USB, -1);
+        if (kind == running && kind == PSEL_KIND_AWE32) for (int i = 0; i < SYNTHDEF_AW_N; i++) awe_ctl_param(i, -1);
         gs2k_hall(kind);
         if (kind == running && has_stage(kind)) synthdef_stage_push(kind);   // the output stage off now (original)
         if (kind == running && kind == PSEL_KIND_OPL3) emit(MIDI_SRC_USB, kind, 1);   // the filter on now (original)
