@@ -32,3 +32,8 @@ set nf [llength [get_cells -hier -filter {REF_NAME =~ FD*}]]
 puts "AWE_BRAM36 $nb  AWE_BRAM18 $nb18"
 puts "AWE_LUT $nl  AWE_LUTRAM $nlr  AWE_FF $nf  AWE_DSP $nd"
 puts "AWE_WNS [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]"
+foreach {tag inst} {V u_v FX u_fx C u_c} {
+    set p [get_timing_paths -max_paths 1 -nworst 1 -setup -to [get_cells -hier -filter "NAME =~ $inst/*"]]
+    if {[llength $p]} { puts "AWE_WNS_$tag [get_property SLACK $p]  [get_property NAME [get_property STARTPOINT_PIN $p]] -> [get_property NAME [get_property ENDPOINT_PIN $p]]" }
+}
+report_timing -max_paths 10 -nworst 1 -to [get_cells -hier -filter {NAME =~ u_v/*}] -file awe32_timing_voice.rpt

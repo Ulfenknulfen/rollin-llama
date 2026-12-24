@@ -51,8 +51,11 @@ module emu8k_fxu #(parameter string TDIR = "") (
     function automatic signed [31:0] sat18(input signed [63:0] v);
         sat18 = (v > 131071) ? 131071 : (v < -131072) ? -131072 : 32'(v);
     endfunction
-    function automatic signed [31:0] mq15(input signed [63:0] a, input signed [63:0] b);
-        mq15 = 32'((a * b + 64'sd16384) >>> 15);
+    // Q15 multiply with rounding; a fits 25 bits, b 16 (one DSP)
+    function automatic signed [31:0] mq15(input signed [24:0] a, input signed [15:0] b);
+        reg signed [40:0] p;
+        p = a * b;
+        mq15 = 32'((p + 41'sd16384) >>> 15);
     endfunction
     function automatic signed [31:0] tdiv(input signed [31:0] v, input integer sh);   // C integer division by 2^sh
         tdiv = (v < 0) ? -((-v) >>> sh) : (v >>> sh);
@@ -153,11 +156,14 @@ module emu8k_fxu #(parameter string TDIR = "") (
         cd <= chm[ca];
     end
 
-    typedef enum logic [4:0] { F_IDLE, F_CLR, F_IN, F_ERW, F_ERR, F_ERR2, F_COMB, F_COMB2, F_AP, F_AP2, F_OUTC,
+    typedef enum logic [4:0] { F_IDLE, F_CLR, F_IN, F_ERW, F_ERF, F_ERR, F_ERR2, F_COMB, F_COMB2, F_AP, F_AP2, F_OUTC,
                                F_ECHO, F_ECHO2, F_ECHO3, F_ECHO4, F_CHO, F_CHO1, F_CHO2, F_EQ, F_EQ2, F_DONE } fst_t;
     fst_t fs;
     reg signed [31:0] in, scaled, acc, er0, er1, o0, o1;
-    reg signed [63:0] es0, es1;
+    reg signed [39:0] es0, es1;
+    reg signed [31:0] cs;
+    reg signed [63:0] ep0, ep1, ep2, ep3, ep4;
+    reg [2:0] eqs;
     reg [4:0] t;                                 // tap / step
     reg       ch;
     reg [3:0] ki;
@@ -204,7 +210,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
                 if (clr[9:0] == 10'd1023) begin mute <= mute - 6'd1; clr <= 0; fs <= F_CHO; end
             end
             F_IN: begin
-                scaled <= mq15(64'(in), 64'(P_IN));
+                scaled <= mq15(25'(in), P_IN);
                 if (echo) begin
                     ra <= (epos - e_per) & 14'h3FFF;       // x[old]
                     t <= 0; fs <= F_ECHO;
@@ -222,30 +228,39 @@ module emu8k_fxu #(parameter string TDIR = "") (
                 fs <= F_ERR2;
             end
             F_ERR2: fs <= F_ERW;                      // the read lands
-            F_ERW: begin
-                if (!ch) es0 <= es0 + 64'(ext18(rd)) * 64'(er_w(t)); else es1 <= es1 + 64'(ext18(rd)) * 64'(er_w(t));
+            F_ERW: begin : erw
+                reg signed [33:0] pr;
+                pr = $signed(rd) * er_w(t);
+                if (!ch) es0 <= es0 + 40'(pr); else es1 <= es1 + 40'(pr);
                 if (t == 16) begin
                     t <= 0;
-                    if (ch) begin
-                        er0 <= mq15((es0 + 64'sd16384) >>> 15, 64'(P_ER));
-                        er1 <= mq15((es1 + 64'(ext18(rd)) * 64'(er_w(t)) + 64'sd16384) >>> 15, 64'(P_ER));
-                        erpos <= (erpos == 12'd2399) ? 12'd0 : erpos + 12'd1;
-                        ki <= 0; ch <= 0; acc <= 0; fs <= F_COMB;
-                    end else begin ch <= 1; fs <= F_ERR; end
+                    if (ch) fs <= F_ERF; else begin ch <= 1; fs <= F_ERR; end
                 end else begin t <= t + 5'd1; fs <= F_ERR; end
+            end
+            F_ERF: begin
+                er0 <= mq15(25'((es0 + 40'sd16384) >>> 15), P_ER);
+                er1 <= mq15(25'((es1 + 40'sd16384) >>> 15), P_ER);
+                erpos <= (erpos == 12'd2399) ? 12'd0 : erpos + 12'd1;
+                ki <= 0; ch <= 0; acc <= 0; fs <= F_COMB;
             end
             // ---- combs: read, then store and write back
             F_COMB: begin ra <= comb_base({ch, ki[2:0]}) + 15'(cpos[{ch, ki[2:0]}]); fs <= F_COMB2; t <= 0; end
-            F_COMB2: if (t == 0) t <= 1; else begin : cb
-                reg signed [31:0] o, s; reg [3:0] k;
+            F_COMB2: if (t == 0) t <= 1;
+            else if (t == 1) begin : cb                   // the damped store
+                reg signed [34:0] p0, p1; reg [3:0] k;
                 k = {ch, ki[2:0]};
-                o = ext18(rd);
-                s = 32'((64'(o) * 64'(32'sd32768 - 32'(P_DAMP)) + 64'(store[k]) * 64'(P_DAMP) + 64'sd16384) >>> 15);
-                store[k] <= s;
-                rwe <= 1'b1; rwd <= 18'(sat18(64'(scaled) + 64'(mq15(64'(s), 64'(P_FB)))));    // ra still holds the address
+                p0 = $signed(rd) * $signed({1'b0, 17'(18'sd32768 - 18'(P_DAMP))});
+                p1 = $signed(store[k][17:0]) * P_DAMP;
+                cs <= 32'((36'(p0) + 36'(p1) + 36'sd16384) >>> 15);
+                t <= 2;
+            end else begin : cw                          // the line write, ra still holds the address
+                reg [3:0] k;
+                k = {ch, ki[2:0]};
+                store[k] <= cs;
+                rwe <= 1'b1; rwd <= 18'(sat18(64'(scaled) + 64'(mq15(25'(cs), P_FB))));
                 cpos[k] <= (cpos[k] == comb_len(k) - 11'd1) ? 11'd0 : cpos[k] + 11'd1;
-                acc <= acc + o;
-                if (ki == 7) begin ki <= 0; fs <= F_AP; end else begin ki <= ki + 4'd1; fs <= F_COMB; end
+                acc <= acc + ext18(rd);
+                if (ki == 7) begin ki <= 0; t <= 0; fs <= F_AP; end else begin ki <= ki + 4'd1; fs <= F_COMB; end
             end
             F_AP: begin
                 if (ki == 0 && t != 2) begin acc <= tdiv(acc, 3); t <= 2; end     // the comb sum / 8, once
@@ -262,7 +277,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
             end
             F_OUTC: begin : oc
                 reg signed [31:0] r;
-                r = tdiv(mq15(64'(acc), 64'(P_OUT)) + (ch ? er1 : er0), 2);
+                r = tdiv(mq15(25'(acc), P_OUT) + (ch ? er1 : er0), 2);
                 if (!ch) o0 <= o0 + r; else o1 <= o1 + r;
                 if (ch) fs <= F_CHO; else begin ch <= 1; ki <= 0; acc <= 0; fs <= F_COMB; end
             end
@@ -271,7 +286,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
             F_ECHO2: begin xa <= ext18(rd); ra <= 15'h4000 | ((epos - e_per) & 14'h3FFF); fs <= F_ECHO3; t <= 0; end
             F_ECHO3: if (t == 0) t <= 1; else begin : e3
                 reg signed [31:0] z;
-                z = sat18(64'(mq15(64'(e_fb), 64'(xa) + 64'(ext18(rd)))));
+                z = sat18(64'(mq15(25'(xa + ext18(rd)), e_fb)));
                 rwe <= 1'b1; ra <= 15'h4000 | 15'(epos); rwd <= z[17:0];
                 t <= 0; ch <= 0; fs <= F_ECHO4;
             end
@@ -283,7 +298,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
                 4: t <= 5;
                 default: begin : e4
                     reg signed [31:0] r;
-                    r = tdiv(mq15(64'(xa) + 64'(ext18(rd)), 64'(ch ? e_g1 : e_g0)), 2);
+                    r = tdiv(mq15(25'(xa + ext18(rd)), ch ? e_g1 : e_g0), 2);
                     if (!ch) o0 <= o0 + r; else o1 <= o1 + r;
                     if (ch) begin epos <= epos + 14'd1; fs <= F_CHO; end else begin ch <= 1; t <= 1; end
                 end
@@ -308,35 +323,39 @@ module emu8k_fxu #(parameter string TDIR = "") (
                 1: begin ca <= R[27:16] + 12'd1; t[1:0] <= 2; end
                 2: begin tp[0] <= ext18(cd); t[1:0] <= 3; end
                 default: begin : tc
-                    reg signed [31:0] a, b, v;
+                    reg signed [31:0] a, b, v; reg signed [35:0] pd;
                     a = tp[0]; b = ext18(cd);
-                    v = a + 32'((64'(b - a) * $signed({48'd0, R[15:0]})) >>> 16);
+                    pd = $signed(19'(b - a)) * $signed({1'b0, R[15:0]});
+                    v = a + 32'(pd >>> 16);
                     if (!t[2]) begin tp[2] <= v; t <= 5'd4; end
                     else begin
                         tp[3] <= v;
                         cwe <= 1'b1; ca <= chw; cwd <= 18'(sat18(64'(in_cho) + ((64'(tp[2]) * $signed({56'd0, cho_fb}) + 64'sd128) >>> 8)));
                         chw <= chw + 12'd1; chph <= chph + (cho_lfo << 8);
                         o0 <= o0 + tp[2]; o1 <= o1 + v;
-                        eqc <= 0; t <= 0; ex_x <= 40'(64'(o0 + tp[2]) * 256); fs <= F_EQ;
+                        eqc <= 0; eqs <= 0; ex_x <= 40'(64'(o0 + tp[2]) * 256); fs <= F_EQ;
                     end
                 end
                 endcase
             end
             // ---- equaliser and level: per channel, per shelf, y then the two stores
-            F_EQ: begin : eq
-                reg [7:0] b0; reg signed [39:0] y; reg [2:0] zi;
-                b0 = 8'((t[1] ? 12 + 32'(eq_treble) : 32'(eq_bass)) * 8);
-                zi = {t[1], eqc[0], 1'b0};
-                case (t[0])
-                1'b0: begin
-                    ex_y <= 40'((64'(EQC[b0]) * 64'(ex_x) + eqz[zi] + 64'sd8388608) >>> 24);
-                    t[0] <= 1'b1;
+            F_EQ: begin : eq                          // eqs = {shelf, step}
+                reg [7:0] b0; reg [2:0] zi;
+                b0 = 8'((eqs[2] ? 12 + 32'(eq_treble) : 32'(eq_bass)) * 8);
+                zi = {eqs[2], eqc[0], 1'b0};
+                case (eqs[1:0])
+                2'd0: begin ep0 <= 64'(EQC[b0]) * 64'(ex_x); eqs[1:0] <= 2'd1; end
+                2'd1: begin ex_y <= 40'((ep0 + eqz[zi] + 64'sd8388608) >>> 24); eqs[1:0] <= 2'd2; end
+                2'd2: begin
+                    ep1 <= 64'(EQC[b0 + 1]) * 64'(ex_x); ep2 <= 64'(EQC[b0 + 2]) * 64'(ex_x);
+                    ep3 <= 64'(EQC[b0 + 3]) * 64'(ex_y); ep4 <= 64'(EQC[b0 + 4]) * 64'(ex_y);
+                    eqs[1:0] <= 2'd3;
                 end
                 default: begin
-                    eqz[zi]      <= 64'(EQC[b0 + 1]) * 64'(ex_x) - 64'(EQC[b0 + 3]) * 64'(ex_y) + eqz[zi | 3'd1];
-                    eqz[zi | 3'd1] <= 64'(EQC[b0 + 2]) * 64'(ex_x) - 64'(EQC[b0 + 4]) * 64'(ex_y);
+                    eqz[zi]        <= ep1 - ep3 + eqz[zi | 3'd1];
+                    eqz[zi | 3'd1] <= ep2 - ep4;
                     ex_x <= ex_y;
-                    if (!t[1]) t <= 5'd2; else begin t <= 0; fs <= F_EQ2; end
+                    if (!eqs[2]) eqs <= 3'd4; else begin eqs <= 0; fs <= F_EQ2; end
                 end
                 endcase
             end

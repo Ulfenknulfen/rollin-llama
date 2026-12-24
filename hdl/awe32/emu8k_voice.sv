@@ -153,7 +153,8 @@ module emu8k_voice #(parameter string TDIR = "") (
         logic [3:0]  ovi;
         logic [11:0] ovr;
     } vrec_t;
-    (* ram_style = "distributed" *) vrec_t VS [0:31];
+    localparam int VW = $bits(vrec_t);
+    (* ram_style = "distributed" *) reg [VW-1:0] VS [0:31];   // a plain vector array: Vivado maps it to LUT RAM
     initial for (int n = 0; n < 32; n++) VS[n] = '0;
     vrec_t v;                                       // the voice being worked on
     reg [15:0] hwcf3;
@@ -331,10 +332,14 @@ module emu8k_voice #(parameter string TDIR = "") (
     // one read port: the written voice while idle, else the frame's voice
     wire [4:0] vs_ra = (st == S_IDLE) ? wr_cmd[4:0] : c;
     vrec_t vs_q;
-    always @* vs_q = VS[vs_ra];
-    always @(posedge clk)
-        if (st == S_W2) VS[w_cmd[4:0]] <= apply_write(v, w_port, w_hi, w_cmd[7:5], w_data, frames, shq0, shq1);
-        else if (st == S_ADV) VS[c] <= adv_rec;
+    always @* vs_q = vrec_t'(VS[vs_ra]);
+    // one write port: the applied register write, or the voice after its frame
+    vrec_t wr_rec;
+    always @* wr_rec = apply_write(v, w_port, w_hi, w_cmd[7:5], w_data, frames, shq0, shq1);
+    wire          vs_we = (st == S_W2) || (st == S_ADV);
+    wire [4:0]    vs_wa = (st == S_W2) ? w_cmd[4:0] : c;
+    wire [VW-1:0] vs_wd = (st == S_W2) ? VW'(wr_rec) : VW'(adv_rec);
+    always @(posedge clk) if (vs_we) VS[vs_wa] <= vs_wd;
 
     function automatic [23:0] memaddr(input [31:0] a);   // byte address of word a, or all ones = reads 0
         if (a[23:0] < 24'h080000) memaddr = {a[22:0], 1'b0};
@@ -399,16 +404,18 @@ module emu8k_voice #(parameter string TDIR = "") (
             st <= (v.ccca[31:28] != 0 || cut != 8'hFF || v.octc < 0) ? S_F1W : S_MIX1;
         end
         S_F1W: begin                                // the coefficient tables read fidx
-            fin <= 32'((64'(dat) * 64'(fatt(v.ccca[31:28]))) >>> 16);
+            begin : fm reg signed [41:0] pr; pr = $signed(dat[23:0]) * $signed({1'b0, fatt(v.ccca[31:28])}); fin <= 32'(pr >>> 16); end
             st <= S_F2;
         end
         S_F2: begin
-            lpn <= lp + 32'((64'($signed({15'd0, cfq})) * 64'(bp)) >>> 16);
-            qb <= 32'((64'($signed({17'd0, qdq})) * 64'(bp)) >>> 14);
+            begin : f2m reg signed [49:0] p1; reg signed [47:0] p2;
+                p1 = $signed({1'b0, cfq}) * bp; p2 = $signed({1'b0, qdq}) * bp;
+                lpn <= lp + 32'(p1 >>> 16); qb <= 32'(p2 >>> 14);
+            end
             st <= S_F2B;
         end
         S_F2B: begin hp <= (fin <<< 8) - lpn - qb; lp <= lpn; st <= S_F2C; end
-        S_F2C: begin bp <= bp + 32'((64'($signed({15'd0, cfq})) * 64'(hp)) >>> 16); st <= S_F3; end
+        S_F2C: begin : f2c reg signed [49:0] p1; p1 = $signed({1'b0, cfq}) * hp; bp <= bp + 32'(p1 >>> 16); st <= S_F3; end
         S_F3: begin : f3
             reg signed [31:0] o;
             v.lp <= lp; v.bp <= bp;
@@ -418,14 +425,17 @@ module emu8k_voice #(parameter string TDIR = "") (
         end
         // ---- volume, overshoot, pan, sends
         S_MIX1: begin
-            if (hwcf3[2]) dat <= 32'((64'(dat) * 64'({16'd0, v.vol})) >>> 16);
-            ex <= $signed({15'd0, ovs_t(v.ovi)}) + 32'((64'(ovs_k(v.ovi)) * 64'(v.ovr)) >>> 26);
+            begin : m1 reg signed [40:0] p1; reg signed [42:0] p2;
+                p1 = $signed(dat[23:0]) * $signed({1'b0, v.vol}); p2 = $signed(ovs_k(v.ovi)[29:0]) * $signed({1'b0, v.ovr});
+                if (hwcf3[2]) dat <= 32'(p1 >>> 16);
+                ex <= $signed({15'd0, ovs_t(v.ovi)}) + 32'(p2 >>> 26);
+            end
             st <= hwcf3[2] ? S_MIX2 : S_MIX3;
         end
         S_MIX2: begin
             if (v.ovs >= 0) begin : ov
                 reg signed [15:0] ovs; reg [3:0] ovi; reg [11:0] ovr;
-                dat <= 32'((64'(dat) * 64'(32'sd4096 + (ex >>> 4))) >>> 12);
+                begin : m2 reg signed [24:0] g; reg signed [48:0] p1; g = 25'(32'sd4096 + (ex >>> 4)); p1 = $signed(dat[23:0]) * g; dat <= 32'(p1 >>> 12); end
                 ovs = v.ovs + 1; ovi = v.ovi; ovr = v.ovr + 1; if (ovr == 2205) begin ovr = 0; ovi = ovi + 1; end
                 if (ovs >= 17640) ovs = -1;
                 v.ovs <= ovs; v.ovi <= ovi; v.ovr <= ovr;
@@ -541,8 +551,10 @@ module emu8k_voice #(parameter string TDIR = "") (
             reg signed [31:0] p, a, t1, t2;
             p = $signed({16'd0, v.ip}) + pm1 + pm2 + pm3;
             a = att; if (tr < 0) a = a - tr;
-            t1 = 32'((64'(t1a) * 64'(KF)) >>> 32);
-            t2 = 32'((64'(t2a) * 64'(KL)) >>> 32);
+            begin : km reg signed [50:0] p1; reg signed [51:0] p2;
+                p1 = $signed(t1a[30:0]) * $signed(20'(KF)); p2 = $signed(t2a[26:0]) * $signed(25'(KL));
+                t1 = 32'(p1 >>> 32); t2 = 32'(p2 >>> 32);
+            end
             v.octt <= 18'(t1 + t2);
             if (p > 32'hFFFF) p = 32'hFFFF;
             if (p < 0) p = 0;
