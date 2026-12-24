@@ -7,3 +7,4 @@
 #include "../core/fw_check.h"
 
 const rl_fw_trailer_t rl_fw_trailer __attribute__((used)) = { RL_FW_MAGIC, 0, 0 };
+const rl_fw_ext_t     rl_fw_ext     __attribute__((used)) = { RL_FW_EXT_MAGIC, 0, 0, 0 };

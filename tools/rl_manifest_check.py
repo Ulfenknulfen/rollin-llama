@@ -40,7 +40,7 @@ MAX_PERSONAS, MAX_IMAGES = 9, 4
 CODEC_NAME = {0: 'stored', 1: 'deflate', 2: 'lz4'}
 
 # (name, offset, slot) of the v8 map; keep in step with tools/rl_mkflash.py
-SLOTS = [('mt32 bit',   0x030000, 0x1C0000), ('cm32l bit',  0x1F0000, 0x1C0000),
+SLOTS = [('mt32 ctl',   0x030000, 0x020000), ('cm32l bit',  0x1F0000, 0x1C0000),
          ('mu50 bit',   0x3B0000, 0x1C0000), ('mk2 bit',    0x570000, 0x1C0000),
          ('mt32 data',  0x730000, 0x090000), ('cm32l data', 0x7C0000, 0x090000),
          ('mu50 prog',  0x850000, 0x080000), ('awe32 bit',  0x8D0000, 0x1C0000),
@@ -114,12 +114,14 @@ def main():
 
     # firmware self-check trailer (fw_check.h): the same CRC the firmware
     # computes at boot and the flasher shows in its Firmware section
-    from rl_fwcrc import find_trailer_or_none, check_bin
+    from rl_fwcrc import find_trailer_or_none, check_bin, check_ext
     fw_slot = bytes(img[0:0x020000])
     if find_trailer_or_none(fw_slot) is None:
         print("firmware: no self-check trailer (pre-v1.1.3 firmware)")
     elif not check_bin(fw_slot, 'firmware'):
         bad("firmware self-check CRC mismatch")
+    elif not check_ext(bytes(img[0:0x090000]), 'firmware'):
+        bad("firmware part 2 missing, damaged or of another build")
 
     # release version block (RLVR @0x020300): fmt 2 adds the minimum board rev
     vb = img[0x020300:0x020300 + 0x58]

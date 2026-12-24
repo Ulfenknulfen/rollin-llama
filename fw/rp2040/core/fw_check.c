@@ -43,3 +43,9 @@ int rl_fw_verify(const uint8_t *base, uint32_t len, const rl_fw_trailer_t *tr,
     if (computed) *computed = c;
     return c == tr->crc ? RL_FW_OK : RL_FW_ERR_CRC;
 }
+
+int rl_fw_verify_ext(const uint8_t *base, const rl_fw_ext_t *x, uint32_t expect_off, uint32_t expect_len)
+{
+    if (x->len == 0 || x->off != expect_off || x->len != expect_len) return RL_FW_ERR_EXT;
+    return rl_crc32(0, base + x->off, x->len) == x->crc ? RL_FW_OK : RL_FW_ERR_EXT;
+}

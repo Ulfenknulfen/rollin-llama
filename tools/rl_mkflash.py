@@ -16,6 +16,7 @@ select bit (persona_select.h PSEL_SEL_BEEP).
     0x021000  settings record                      written by the firmware, never here
     0x030000  mt32 control ROM             128 KB  (MT-32 2.07; the mt32 bitstream slot, free
                                                    since the MT-32 runs on the cm32l bitstream)
+    0x050000  firmware, part 2             256 KB  the persona drivers (fw/rp2040/tierb/flash_ext.ld)
     0x1F0000  cm32l bitstream             1.75 MB
     0x3B0000  mu50 bitstream              1.75 MB  (was the sc55mk1's)
     0x570000  sc55mk2 bitstream           1.75 MB
@@ -85,6 +86,8 @@ LOWER_SIZE     = 0x1000000           # the lower 16 MB: all a UF2 can address
 FLASH_SIZE     = 0x2000000           # the whole 32 MB image
 FW_OFF         = 0x000000
 FW_SLOT        = 0x020000            # 128 KB
+FW_EXT_OFF     = 0x050000            # the firmware's second slot (tierb/flash_ext.ld)
+FW_EXT_SLOT    = 0x040000            # 256 KB
 MANIFEST_OFF   = 0x020000            # 4 KB manifest sector
 PUSH_TBL_OFF   = 0x020700            # "RLPH": expected push hash per persona (v6, v7; 0x020200 in v4/v5)
 PUSH_TBL_MAGIC = 0x48504C52
@@ -621,11 +624,15 @@ def place_firmware(a, place):
     fw = open(a.fw, 'rb').read()
     # The firmware verifies itself at boot (fw/rp2040/core/fw_check.h): without
     # the trailer the build patches in, the card would come up SOS-red.
-    from rl_fwcrc import check_bin
-    if not check_bin(fw, a.fw):
+    from rl_fwcrc import check_bin, check_ext, ext_info, find_trailer
+    if not (check_bin(fw, a.fw) and check_ext(fw, a.fw)):
         sys.exit("firmware self-check trailer missing or wrong: rebuild (the "
                  "POST_BUILD step in fw/rp2040/tierb/CMakeLists.txt patches it)")
-    place(FW_OFF, fw, 'firmware', FW_SLOT)
+    n, = struct.unpack_from('<I', fw, find_trailer(fw, a.fw) + 16)
+    place(FW_OFF, fw[:n], 'firmware', FW_SLOT)
+    x = ext_info(fw)                     # the second slot; the .bin's gap before it is no data
+    if x:
+        place(FW_EXT_OFF, fw[x[0]:x[0] + x[1]], 'firmware part 2', FW_EXT_SLOT)
 
 
 def place_opl3_dmx(a, place):
@@ -985,6 +992,10 @@ def emit_uf2s(a, img):
                       (CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF, AWE32_BIT_OFF)] \
                    + [(BB_BIT_OFF, BB_BIT_OFF + BB_BIT_SLOT, False),
                       (OPL3_DMX_OFF, OPL3_DMX_OFF + OPL3_DMX_SLOT, True)]
+    from rl_fwcrc import ext_info
+    x = ext_info(bytes(img[FW_OFF:FW_OFF + FW_SLOT]))
+    if x:                                # forced: every sector the firmware checks lands
+        release_ranges.append((FW_EXT_OFF, FW_EXT_OFF + (x[1] + 0xFFF & ~0xFFF), True))
     if a.uf2_release:
         # The update artifact: the card keeps its ROM data and settings. A
         # card without ROM data boots to the red "no ROM data" state until

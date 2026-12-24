@@ -100,6 +100,9 @@ endif()
 if(RL_UAC2_TEST_STATS)
     target_compile_definitions(rl_tierb PRIVATE RL_UAC2_TEST_STATS)
 endif()
+# The second firmware slot: the persona drivers, 0x050000 on (flash_ext.ld).
+target_link_options(rl_tierb PRIVATE "LINKER:-T,${CMAKE_CURRENT_LIST_DIR}/flash_ext.ld")
+set_target_properties(rl_tierb PROPERTIES LINK_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/flash_ext.ld)
 # Firmware self-check trailer (core/fw_check.h): patch length + CRC-32 into
 # the linked ELF. Must precede pico_add_extra_outputs so the .bin/.uf2 the
 # SDK derives from the ELF carry the patched trailer (POST_BUILD commands

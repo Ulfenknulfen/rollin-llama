@@ -64,7 +64,10 @@ void hal_link_rx_init(void);
 // unpatched build fails the check (len 0) rather than passing by accident.
 // The CRC runs over the whole flash image straight from XIP, boot2 included.
 extern uint8_t __flash_binary_start[], __flash_binary_end[];
+extern uint8_t __flash_ext_start[], __flash_ext_end[];     // the second slot (flash_ext.ld)
 extern const rl_fw_trailer_t rl_fw_trailer;
+extern const rl_fw_ext_t rl_fw_ext;
+static int fw_ok;                       // both slots good; without it nothing in the second may run
 volatile uint32_t fw_check_diag[3];    // SWD: [0] RL_FW_* result, [1] computed CRC, [2] us spent
 
 // Audio capture: every CRC-good link packet (0xA6 audio / 0xA7 checkpoint)
@@ -216,7 +219,7 @@ static int bank_ok(int b)
     if (!seen[b]) seen[b] = opl3_dmx_check(bank_blk(b), RL_FLASH_OPL3_DMX_SLOT) ? 1 : -1;
     return seen[b] > 0;
 }
-static int bank_info(int b, char name[17]) { return bank_ok(b) && (opl3_dmx_name(bank_blk(b), name), 1); }
+static int bank_info(int b, char name[17]) { return fw_ok && bank_ok(b) && (opl3_dmx_name(bank_blk(b), name), 1); }
 
 // the LED colour of a persona kind: the OPL3 with one of its other banks and the BeepBlaster
 // in Beep mode have their own
@@ -522,6 +525,10 @@ int main(void)
     uint32_t fw_len = (uint32_t)(__flash_binary_end - __flash_binary_start);
     uint32_t crc_got;
     int fw_rc = rl_fw_verify(__flash_binary_start, rl_fw_trailer.len, &rl_fw_trailer, fw_len, &crc_got);
+    if (fw_rc == RL_FW_OK)
+        fw_rc = rl_fw_verify_ext((const uint8_t *)XIP_BASE, &rl_fw_ext, (uint32_t)__flash_ext_start - XIP_BASE,
+                                 (uint32_t)(__flash_ext_end - __flash_ext_start));
+    fw_ok = fw_rc == RL_FW_OK;
     fw_check_diag[0] = (uint32_t)fw_rc;
     fw_check_diag[1] = crc_got;
     fw_check_diag[2] = (uint32_t)(hal_time_us() - t_crc);

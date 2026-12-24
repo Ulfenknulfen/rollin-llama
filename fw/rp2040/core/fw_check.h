@@ -28,9 +28,22 @@ typedef struct {
     uint32_t crc;       // CRC-32 over those bytes with this field read as 0
 } rl_fw_trailer_t;
 
+// The second slot (flash_ext.ld): where it is, how long, and its CRC-32. It lies
+// in the main image, so the trailer's CRC covers it and ties the two parts to
+// one build: a board with only one of them updated fails the check.
+#define RL_FW_EXT_MAGIC "RLFW-EXT-IMAGE0"   // 15 chars + NUL
+
+typedef struct {
+    char     magic[16];
+    uint32_t off;       // flash offset, patched by the build with the rest
+    uint32_t len;
+    uint32_t crc;       // CRC-32 over the len bytes at off
+} rl_fw_ext_t;
+
 #define RL_FW_OK           0
 #define RL_FW_ERR_LEN      1   // trailer length is 0 or disagrees with the linker extent
 #define RL_FW_ERR_CRC      2
+#define RL_FW_ERR_EXT      3   // the second slot is missing, damaged or another build's
 
 uint32_t rl_crc32(uint32_t crc, const uint8_t *p, uint32_t n);   // chainable, start at 0
 
@@ -39,4 +52,7 @@ uint32_t rl_crc32(uint32_t crc, const uint8_t *p, uint32_t n);   // chainable, s
 // Returns RL_FW_*; `computed` (optional) gets the CRC actually calculated.
 int rl_fw_verify(const uint8_t *base, uint32_t len, const rl_fw_trailer_t *tr,
                  uint32_t expect_len, uint32_t *computed);
+// The second slot, base = the flash base, against the linker's own offset and length.
+int rl_fw_verify_ext(const uint8_t *base, const rl_fw_ext_t *x, uint32_t expect_off,
+                     uint32_t expect_len);
 #endif

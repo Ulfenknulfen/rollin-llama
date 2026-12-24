@@ -17,7 +17,11 @@
 //                                                RLSH, RLFT (offsets below)
 //   0x021000  settings record              4 KB  own sector (settings.h),
 //                                                untouched by release UF2s
-//   0x030000  mt32    bitstream          1.75 MB
+//   0x030000  mt32    control ROM         128 KB  MT-32 2.07 (the mt32 bitstream was here;
+//                                                the mt32 runs on the cm32l's)
+//   0x050000  RP2040 firmware, part 2     256 KB  the persona drivers, run in place
+//                                                (tierb/flash_ext.ld, fw_check.h)
+//   0x090000  free                       1408 KB
 //   0x1F0000  cm32l   bitstream          1.75 MB
 //   0x3B0000  mu50    bitstream          1.75 MB  (was the sc55mk1's)
 //   0x570000  sc55mk2 bitstream          1.75 MB
@@ -68,6 +72,8 @@
 #include <stdint.h>
 
 #define RL_FLASH_MANIFEST_OFF   0x020000u
+#define RL_FLASH_FW_EXT_OFF     0x050000u   /* the firmware's second slot (tierb/flash_ext.ld) */
+#define RL_FLASH_FW_EXT_SLOT    0x040000u
 #define RL_FLASH_SETTINGS_OFF   0x021000u   /* settings.h record, own sector */
 #define RL_FLASH_OPL3_DMX_OFF   0xF30000u   /* the OPL3's DMXOPL bank (opl3_dmx.h) */
 #define RL_FLASH_OPL3_DMX_SLOT  0x002000u

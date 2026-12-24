@@ -35,6 +35,10 @@ const VER_BLK_LEN = 0x58;
 // here over the firmware slot, and over a UF2 before it is flashed.
 const FW_SLOT = 0x020000;          // firmware slot, 128 KB from flash offset 0
 const FW_MAGIC = 'RLFW-CRC32-TRLR\0';
+// The firmware's second slot (fw_check.h rl_fw_ext_t): the main image, under
+// its own CRC, names its offset, length and CRC-32.
+const FW_EXT_MAGIC = 'RLFW-EXT-IMAGE0\0';
+const FW_EXT_OFF = 0x050000, FW_EXT_SLOT = 0x040000;
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -53,14 +57,17 @@ const hex8 = v => v.toString(16).padStart(8, '0');
 // Check a firmware image (the bytes from flash offset 0). Returns
 //   { state: 'none' }                       no trailer: firmware predates the check
 //   { state: 'ok' | 'corrupt', len, crc, got }
-function fwCheck(bytes) {
-  const magic = new TextEncoder().encode(FW_MAGIC);
-  let off = -1;
-  outer: for (let i = 0; i + 24 <= bytes.length; i++) {
+function findMagic(bytes, text, len) {
+  const magic = new TextEncoder().encode(text);
+  outer: for (let i = 0; i + len <= bytes.length; i++) {
     if (bytes[i] !== magic[0]) continue;
     for (let k = 1; k < 16; k++) if (bytes[i + k] !== magic[k]) continue outer;
-    off = i; break;
+    return i;
   }
+  return -1;
+}
+function fwCheck(bytes) {
+  const off = findMagic(bytes, FW_MAGIC, 24);
   if (off < 0) return { state: 'none' };
   const dv = new DataView(bytes.buffer, bytes.byteOffset);
   const len = dv.getUint32(off + 16, true), crc = dv.getUint32(off + 20, true);
@@ -70,11 +77,31 @@ function fwCheck(bytes) {
   got = crc32(bytes.subarray(off + 24, len), got);
   return { state: got === crc ? 'ok' : 'corrupt', len, crc, got };
 }
+// The same with the second slot, if the image names one: getExt(off, len) gives
+// its bytes (or null). len is then that of both parts; a second part that is
+// missing, damaged or another build's makes the firmware corrupt, as at boot.
+async function fwCheckAll(bytes, getExt) {
+  const r = fwCheck(bytes);
+  if (r.state !== 'ok') return r;
+  const at = findMagic(bytes.subarray(0, r.len), FW_EXT_MAGIC, 28);
+  if (at < 0) return r;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset + at + 16, 12);
+  const off = dv.getUint32(0, true), len = dv.getUint32(4, true), crc = dv.getUint32(8, true);
+  if (off !== FW_EXT_OFF || !len || len > FW_EXT_SLOT) return { state: 'corrupt', len, crc, got: 0 };
+  const ext = await getExt(off, len);
+  const got = ext ? crc32(ext) : 0;
+  return got === crc && ext ? { ...r, len: r.len + len } : { state: 'corrupt', len, crc, got };
+}
 // The firmware image inside a parsed UF2 (the range that starts at the
 // flash base), or null when the file carries no firmware.
 function uf2Firmware(ranges) {
   const r = ranges.find(r => r.addr === FLASH_BASE);
   return r ? r.data.subarray(0, Math.min(r.data.length, FW_SLOT)) : null;
+}
+function uf2Bytes(ranges, off, len) {
+  const a = FLASH_BASE + off;
+  const r = ranges.find(r => r.addr <= a && a + len <= r.addr + r.data.length);
+  return r ? r.data.subarray(a - r.addr, a - r.addr + len) : null;
 }
 // Flash regions a release UF2 never touches: the ROM data and the settings
 // sector. A file that writes into either is the full recovery image, which
@@ -413,7 +440,7 @@ async function showVersion() {
     const fw = await readFlash(0, FW_SLOT);
     // the name of the first own OPL3 set: a firmware without it cannot play them
     fwHasSets = new TextDecoder('latin1').decode(fw).includes('OPL3_U1\0');
-    const r = fwCheck(fw);
+    const r = await fwCheckAll(fw, readFlash);
     if (r.state === 'ok') {
       setText(el, tr('verified ({n} bytes, CRC-32 {crc})', { n: num(r.len), crc: hex8(r.crc) }));
       el.classList.add('ok');
@@ -1642,7 +1669,7 @@ $('fw-file').addEventListener('change', async e => {
     // Integrity of the firmware in the file itself: a damaged download or a
     // mis-saved UF2 is refused here rather than flashed into an SOS.
     const fwImg = uf2Firmware(ranges);
-    const fileCheck = fwImg ? fwCheck(fwImg) : { state: 'none' };
+    const fileCheck = fwImg ? await fwCheckAll(fwImg, (o, n) => uf2Bytes(ranges, o, n)) : { state: 'none' };
     if (fileCheck.state === 'corrupt') {
       showError(tr('This file is damaged'),
         tr('<p>The firmware inside <b>{file}</b> fails its integrity check ' +

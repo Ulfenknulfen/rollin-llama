@@ -46,6 +46,16 @@ int main(void)
     check("linker-extent-mismatch", rl_fw_verify(img, tr->len, tr, len + 4, NULL) == RL_FW_ERR_LEN);
     check("restored-verifies", rl_fw_verify(img, tr->len, tr, len, NULL) == RL_FW_OK);
 
+    // the second slot, as the main image names it
+    rl_fw_ext_t x = { RL_FW_EXT_MAGIC, 65536, 3000, (uint32_t)crc32(0, img + 65536, 3000) };
+    check("ext-verifies", rl_fw_verify_ext(img, &x, 65536, 3000) == RL_FW_OK);
+    check("ext-other-place-fails", rl_fw_verify_ext(img, &x, 65540, 3000) == RL_FW_ERR_EXT);
+    check("ext-other-length-fails", rl_fw_verify_ext(img, &x, 65536, 3004) == RL_FW_ERR_EXT);
+    img[65536 + 2999] ^= 1;
+    check("ext-damaged-fails", rl_fw_verify_ext(img, &x, 65536, 3000) == RL_FW_ERR_EXT);
+    x.len = 0;
+    check("ext-unpatched-fails", rl_fw_verify_ext(img, &x, 65536, 0) == RL_FW_ERR_EXT);
+
     if (failures) { printf("*** FWCRC-UNIT FAIL (%d) ***\n", failures); return 1; }
     printf("*** FWCRC-UNIT PASS ***\n");
     return 0;

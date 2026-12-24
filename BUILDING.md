@@ -392,7 +392,9 @@ is `build/card/release-bits`.
     cmake .. -DCMAKE_BUILD_TYPE=Release
     make -j8
 
-This writes `rl_tierb.bin` and `rl_tierb.uf2`. The build patches a length
+This writes `rl_tierb.bin` and `rl_tierb.uf2`. The firmware has two slots: 128 KB at
+offset 0 and, for the persona drivers, 256 KB at 0x050000 (`flash_ext.ld` lists
+the files). Both files hold both parts. The build patches a length
 and a CRC-32 into the image, which the firmware checks at every power-up.
 `rl_bulk_test.uf2` is a test image for `sim/rp2040js`.
 

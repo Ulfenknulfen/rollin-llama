@@ -4,6 +4,26 @@ Changes kept in this fork (`main`; developed in `display` up to 2.5) that are **
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-24 — Firmware: a second slot for the persona drivers (`display` only)
+
+- The 128 KB slot was full (392 bytes free). The AWE32's, OPL3's and GS2K's
+  drivers with their tables now lie in a second slot, 256 KB at 0x050000 (part
+  of the old mt32 bitstream slot, empty since the MT-32 runs on the CM-32L's
+  bitstream), and run there in place, out of the same flash and cache.
+- Size (gcc 13.2.1): 130,680 -> 75,564 bytes in the first slot, 55,508 free;
+  55,488 bytes in the second, 206,656 free.
+- `fw/rp2040/tierb/flash_ext.ld`: which files go there. Only code that runs
+  while a persona does. Boot, USB, LED, settings and the way into BOOTSEL stay
+  in the first slot.
+- The first slot names the second's place, length and CRC-32 (`rl_fw_ext_t`,
+  fw_check.h) under its own CRC, so both must come from one build. If the second
+  is missing, damaged or old: red SOS, no persona, USB and BOOTSEL work.
+- `rl_tierb.bin` holds both (a gap between them), `rl_mkflash.py` puts both
+  into the UF2s, `rl_manifest_check.py` and Web Llamero check both. One file to
+  flash, as before. ROMs and settings stay.
+- Web Llamero before this flashes such a UF2 correctly, but checks only the
+  first slot.
+
 ## 2026-12-24 — 2.5: `display` becomes `main`
 
 - `main` is now what `display` was: the beta line 1.2.1B2 with the displays
