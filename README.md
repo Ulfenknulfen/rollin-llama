@@ -219,7 +219,8 @@ Everything runs in the browser; nothing is uploaded to the Internet.
 ## Using the board
 
 Switch persona with a short press on the button (cycles mt32 → cm32l →
-mu50 → sc55mk2 → gs2k → awe32 → BB_BTS → FB01 → OPL3), in Web Llamero,
+awe32 → mu50 → sc55mk2 → gs2k → BB_BTS → FB01 → OPL3; Web Llamero's persona
+buttons and synth-default tabs are in the same order), in Web Llamero,
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
@@ -361,8 +362,8 @@ persona in its start mode; if that is Beep or DMXOPL, send them once more.
 volume from the DOS machine the card sits in, over the MPU-401 port (default
 330, or give the base in hex as the last argument).
 
-    ROLLIN mt32           select a mode: mt32, cm32l, mu50, sc55mk2, gs2k,
-                          awe32, BB_BTS, FB01, OPL3
+    ROLLIN mt32           select a mode: mt32, cm32l, awe32, mu50, sc55mk2,
+                          gs2k, BB_BTS, FB01, OPL3
     ROLLIN mu50 300       same, on an MPU-401 at port 300
     ROLLIN /B1            BB_BTS with Beep mode on (/B0: off)
     ROLLIN /D1            OPL3 with the DMXOPL instruments (/D0: the

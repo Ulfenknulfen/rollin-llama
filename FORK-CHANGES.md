@@ -13,6 +13,9 @@ Newest first. Each entry names the commit, what changed and why.
   resampler, GS2K fixes, the fork log) were already in `display`; the merge
   changed no file.
 - `ROLLIN.COM` says 1.2.1.
+- Persona order (button, Web Llamero's persona buttons and synth-default
+  tabs, ROLLIN's help): mt32, cm32l, awe32, mu50, sc55mk2, gs2k, BB_BTS,
+  FB01, OPL3. The synth tabs carry the persona buttons' names (BB_BTS).
 
 ## 2026-12-24 — Creative AWE32 (EMU8000) as the ninth persona
 

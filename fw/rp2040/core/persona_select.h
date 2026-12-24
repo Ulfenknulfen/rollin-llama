@@ -23,8 +23,8 @@
 #define PSEL_LONG_MS      1000         // a press held this long is a long press
 
 // Build the cycle table from the loaded manifest (call after
-// rl_manifest_load). Cycle order: mt32, cm32l, sc55mk1, mu50, sc55mk2, gs2k,
-// awe32, BB_BTS, FB01, OPL3, then
+// rl_manifest_load). Cycle order: mt32, cm32l, awe32, sc55mk1, mu50, sc55mk2,
+// gs2k, BB_BTS, FB01, OPL3, then
 // any manifest personas with unrecognized names in manifest order, so
 // future additions stay reachable from the button. Returns the persona
 // count (0 = nothing to select). The current selection starts at the first

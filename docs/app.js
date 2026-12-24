@@ -501,10 +501,12 @@ let personaSupported = false;       // a report came from the board in MIDI mode
 let personaKnown = false;
 let persona = null;                 // { state: PSTATE_*, id: manifest name }
 let personaTimer = null;
-// the order of the board's button (persona_select.c cycle_pref): the FB-01 between the BeepBlaster and the OPL3
-const LAST_PERSONAS = ['BB_BTS', 'FB01', 'OPL3'];
+// the order of the board's button (persona_select.c cycle_pref), of the
+// persona buttons and of the synth defaults' tabs
+const PERSONA_ORDER = ['mt32', 'cm32l', 'awe32', 'mu50', 'sc55mk2', 'gs2k', 'BB_BTS', 'FB01', 'OPL3'];
+const orderOf = id => { const k = PERSONA_ORDER.indexOf(id); return k < 0 ? PERSONA_ORDER.length : k; };
 const SWITCH_PERSONAS = [...PERSONAS, ...ENGINE_PERSONAS]
-  .sort((a, b) => LAST_PERSONAS.indexOf(a.id) - LAST_PERSONAS.indexOf(b.id));
+  .sort((a, b) => orderOf(a.id) - orderOf(b.id));
 // BB_Beep is BB_BTS with Beep mode on; OPL3_DMX is the OPL3 with DMXOPL and
 // OPL3_U1..U4 the OPL3 with one of the user's own sets. The BB_BTS / OPL3
 // button stays lit, the control below the buttons shows the mode.
@@ -1055,6 +1057,10 @@ function showSynthSection() {
   $('synth').classList.toggle('hidden', !synthSupported || !personaSupported || !!picoboot);
 }
 
+// in the persona buttons' order, with their names, so both rows look alike
+SYNTHS.sort((a, b) => orderOf(a.id) - orderOf(b.id));
+for (const s of SYNTHS) s.label = SWITCH_PERSONAS.find(p => p.id === s.id)?.label ?? s.label;
+synthTab = SYNTHS[0];
 for (const s of SYNTHS) {
   const b = document.createElement('button');
   b.textContent = s.label;

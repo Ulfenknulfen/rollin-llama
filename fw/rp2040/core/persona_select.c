@@ -5,8 +5,8 @@
 // direct-select, both resolved against the flash manifest by NAME.
 //
 // The cycle is keyed on manifest names, not indices, so its order holds
-// whatever the manifest record order: mt32, cm32l, sc55mk1, mu50, sc55mk2, gs2k,
-// awe32, BB_BTS, FB01, OPL3, then any unrecognized names in manifest order. An image with
+// whatever the manifest record order: mt32, cm32l, awe32, sc55mk1, mu50, sc55mk2,
+// gs2k, BB_BTS, FB01, OPL3, then any unrecognized names in manifest order. An image with
 // fewer personas yields a shorter cycle.
 //
 // The BeepBlaster is ONE persona, BB_BTS, with its Beep mode (the real
@@ -35,8 +35,8 @@
 // these same numbers.
 static const char *const kind_names[] = { "sc55mk1", "mt32", "cm32l", "sc55mk2", "gs2k",
                                           "BB_BTS", 0 /* unused */, "OPL3", "FB01", "mu50", "awe32" };
-static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_SC55MK1, PSEL_KIND_MU50,
-                                  PSEL_KIND_MK2, PSEL_KIND_GS2K, PSEL_KIND_AWE32,
+static const int cycle_pref[] = { PSEL_KIND_MT32, PSEL_KIND_CM32L, PSEL_KIND_AWE32, PSEL_KIND_SC55MK1,
+                                  PSEL_KIND_MU50, PSEL_KIND_MK2, PSEL_KIND_GS2K,
                                   PSEL_KIND_BB_BTS, PSEL_KIND_FB01, PSEL_KIND_OPL3 };
 
 static int cycle[RL_MAX_PERSONAS];     // manifest indices in cycle order
