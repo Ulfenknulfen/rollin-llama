@@ -1,10 +1,10 @@
 # Fork-only changes
 
-Changes kept in this fork (`main`; developed in `display` up to 1.2.1) that are **not** meant for
+Changes kept in this fork (`main`; developed in `display` up to 2.5) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
-## 2026-12-24 — 1.2.1: `display` becomes `main`
+## 2026-12-24 — 2.5: `display` becomes `main`
 
 - `main` is now what `display` was: the beta line 1.2.1B2 with the displays
   in Web Llamero, the FB-01, MU50 (in place of the SC-55 mk1) and AWE32
@@ -12,7 +12,8 @@ Newest first. Each entry names the commit, what changed and why.
   main's own commits since the split (persona-switch state, the 48-tap
   resampler, GS2K fixes, the fork log) were already in `display`; the merge
   changed no file.
-- `ROLLIN.COM` says 1.2.1.
+- One version for everything: 2.5 (firmware release, Web Llamero and
+  WebLlamero.exe, ROLLIN.COM); before, the firmware was 1.2.x and Web Llamero 2.1.
 - Persona order (button, Web Llamero's persona buttons and synth-default
   tabs, ROLLIN's help): mt32, cm32l, awe32, mu50, sc55mk2, gs2k, BB_BTS,
   FB01, OPL3. The synth tabs carry the persona buttons' names (BB_BTS).

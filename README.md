@@ -25,7 +25,7 @@
 > **This is a fork** of [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 > It adds the BeepBlaster, OPL3, FB-01, MU50 and AWE32 personas, the synth defaults, an output
 > filter switch per synth that also works on USB audio, the MIDI mode files
-> and an offline flasher for Windows. The current version is **1.2.1**, in
+> and an offline flasher for Windows. The current version is **2.5**, in
 > `main`: the web flasher, now called [Web Llamero](#web-llamero), shows
 > the synths' [displays](#display) and the board's LED live and loads OPL3
 > instrument sets of your own. Use the flasher that
@@ -198,7 +198,7 @@ may warn the first time: *More info → Run anyway*. Its source is in
 <a href="docs/llamero-black.svg#gh-light-mode-only"><img src="docs/llamero-black.svg#gh-light-mode-only" alt="Web Llamero: the llamero behind the Rollin' Llama" width="460"></a>
 <a href="docs/llamero.svg#gh-dark-mode-only"><img src="docs/llamero.svg#gh-dark-mode-only" alt="Web Llamero: the llamero behind the Rollin' Llama" width="460"></a>
 
-A *llamero* herds llamas. This one is the web flasher, version 2.1, in English
+A *llamero* herds llamas. This one is the web flasher, version 2.5, in English
 and German, and it does more than flash. It shows the sections that fit the
 board's mode, numbered as shown.
 
