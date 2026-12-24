@@ -52,6 +52,8 @@ Newest first. Each entry names the commit, what changed and why.
 - README: screenshots of Web Llamero (`screenshots/`, taken with a simulated
   board) and why the MT-32 runs ROM 2.07 (no Exc. Buffer overflow, display
   texts kept).
+- README: the BeepBlaster is Ulfenknulfen's own board and firmware; parts of
+  the firmware are based on Daniel Lehenbauer's arduino-midi-sound-module.
 
 ## 2026-12-24 — Creative AWE32 (EMU8000) as the ninth persona
 

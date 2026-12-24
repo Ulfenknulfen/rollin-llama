@@ -45,7 +45,7 @@ firmware driving the synth, not a sample set.
 The fifth, GS2K, is this project's own GM/GS synth, playing the sample set
 of a Yamaha MU2000. The sixth is the
 [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0), a
-lo-fi wavetable board built from two ATmega328P, with its mode jumper as a
+lo-fi wavetable board of the fork's author (Ulfenknulfen) built from two ATmega328P, with its mode jumper as a
 switch: both MCUs run the BeepBlaster's own firmware on HDL models of the
 chips. The seventh, OPL3, is a Yamaha YMF262, the FM chip of the Sound Blaster 16
 era, playing General MIDI the way the Windows 9x Sound Blaster 16 FM driver
@@ -614,9 +614,12 @@ approximation of them.
 **What is the BeepBlaster persona?**
 
 The [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0)
-is a Wave Blaster board with two ATmega328P that play General MIDI with a
-small wavetable synth (based on Daniel Lehenbauer's arduino-midi-sound-module),
-each MCU driving one channel through PWM pins and a resistor network. Its
+is a Wave Blaster board by Ulfenknulfen, the author of this fork: board,
+firmware and modes are his. Two ATmega328P play General MIDI with a small
+wavetable synth, each MCU driving one channel through PWM pins and a
+resistor network. Parts of the firmware are based on Daniel Lehenbauer's
+[arduino-midi-sound-module](https://github.com/DLehenbauer/arduino-midi-sound-module)
+(MIT License), heavily changed and extended. Its
 jumper selects Beeptable mode or BeepBlaster mode; here that is `BB_BTS`
 and its Beep mode switch.
 The card runs the BeepBlaster's own firmware on two AVR models, cycle for
@@ -881,7 +884,8 @@ is a separate program that runs on the bitstream's AVR models; its license
 covers the firmware image only, not the HDL around it.
 
     Copyright (c) 2018 Daniel Lehenbauer (arduino-midi-sound-module)
-    BeepBlaster 2.0: https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0
+    BeepBlaster 2.0 (board, firmware changes and additions): Ulfenknulfen,
+    https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0
 
 The GS2K effects data and some of its voice-control rules derive from
 S-MU2000, which is under the BSD 3-Clause License.
