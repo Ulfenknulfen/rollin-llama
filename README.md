@@ -619,7 +619,7 @@ firmware and modes are his. Two ATmega328P play General MIDI with a small
 wavetable synth, each MCU driving one channel through PWM pins and a
 resistor network. Parts of the firmware are based on Daniel Lehenbauer's
 [arduino-midi-sound-module](https://github.com/DLehenbauer/arduino-midi-sound-module)
-(MIT License), heavily changed and extended. Its
+(MIT License), changed and extended. Its
 jumper selects Beeptable mode or BeepBlaster mode; here that is `BB_BTS`
 and its Beep mode switch.
 The card runs the BeepBlaster's own firmware on two AVR models, cycle for
