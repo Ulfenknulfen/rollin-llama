@@ -550,7 +550,7 @@ let lcdTimer = null, lcdDrawn = 0;
 function lcdWanted() {
   return personaKnown && personaSupported && !picoboot && !document.hidden &&
          (persona.state === PSTATE_RUNNING || persona.state === PSTATE_STARTING) &&
-         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01', 'mu50'].includes(buttonId(persona.id));
+         ['mt32', 'cm32l', 'sc55mk1', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01', 'mu50', 'awe32'].includes(buttonId(persona.id));
 }
 async function lcdAsk(n) {
   try { (await midiOut('persona-status'))?.send(DISPLAY_SYX(n)); } catch (e) { /* no MIDI */ }
@@ -1877,7 +1877,7 @@ function resetRomCards() {
 // On connect: read the manifest, verify.
 async function renderRomTable() {
   try {
-    const mdv = await picoboot.read(FLASH_BASE + MANIFEST_OFF, 1024);   // up to eight records: 652 bytes
+    const mdv = await picoboot.read(FLASH_BASE + MANIFEST_OFF, 1024);   // up to nine records: 732 bytes
     manifest = parseManifest(mdv);
     const pdv = await picoboot.read(FLASH_BASE + pushTableOff(manifest?.version ?? 0), 128);   // up to eight entries: 72 bytes
     pushTable = parsePushTable(pdv);

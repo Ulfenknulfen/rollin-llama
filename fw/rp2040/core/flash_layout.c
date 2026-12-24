@@ -6,7 +6,7 @@
 // The manifest (written by tools/rl_mkflash.py at RL_FLASH_MANIFEST_OFF)
 // carries the actual offsets and lengths so firmware and flash image can't
 // drift apart. Layout (little endian):
-//   0x00 magic "RLFL"    0x04 version 4..7    0x08 u32 n_personas (1..8)
+//   0x00 magic "RLFL"    0x04 version 4..8    0x08 u32 n_personas (1..9)
 //   0x0C persona[n] of 80 bytes:
 //        char name[8] (NUL-padded),
 //        u32 bit_off, u32 bit_bytes, u32 n_images,
@@ -14,8 +14,8 @@
 //        u32 sel_hw, u16 sel_val, u8 telem_fmt,
 //        u8 codec (0x4B), u32 raw_bytes (0x4C)
 //
-// Versions 4 to 7 share this record layout; tools/rl_mkflash.py writes 7.
-// Version 6 has room for seven records, version 7 for eight; both keep the
+// Versions 4 to 8 share this record layout; tools/rl_mkflash.py writes 8.
+// Version 6 has room for seven records, version 7 for eight, 8 for nine; all keep the
 // RLPH table at RL_PUSH_TBL_OFF_V6 (the records run past RL_PUSH_TBL_OFF). Any other
 // version is refused here, so a firmware and image mismatch fails at load
 // instead of pushing the wrong bytes at the FPGA. bit_bytes is the byte count
@@ -40,7 +40,7 @@ int rl_manifest_load(void)
     uint8_t buf[12 + RL_MAX_PERSONAS * PERSONA_BYTES];
     hal_flash_read(RL_FLASH_MANIFEST_OFF, buf, sizeof buf);
     uint32_t ver = rd32(buf + 4);
-    if (rd32(buf) != MANIFEST_MAGIC || (ver < 4 || ver > 7))
+    if (rd32(buf) != MANIFEST_MAGIC || (ver < 4 || ver > 8))
         return -1;
     n_personas = (int)rd32(buf + 8);
     if (n_personas < 1 || n_personas > RL_MAX_PERSONAS) {

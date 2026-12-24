@@ -32,6 +32,8 @@ export const OPL3_DMX_ID = 'OPL3_DMX';
 export const ENGINE_PERSONAS = [
   { id: 'BB_BTS',  label: 'BB_BTS',  version: 'BeepBlaster 2.0 (Beep mode: a switch)' },
   { id: 'OPL3',    label: 'OPL3',    version: 'Yamaha YMF262, GM as the Windows 9x SB16 FM driver (DMXOPL: a switch)' },
+  // the AWE32: its ROM and banks are not uploaded from this page yet (a test UF2 carries them)
+  { id: 'awe32',   label: 'AWE32',   version: 'Creative AWE32, EMU8000 with its GS bank' },
 ];
 
 export const REFERENCE_ROMS = [

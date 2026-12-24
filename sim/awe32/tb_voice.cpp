@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
     if (getenv("PSLAT")) ps_lat = atoi(getenv("PSLAT"));
     FILE *f = fopen(argv[1], "rb"); rom = (int16_t *)malloc(1 << 20); if (fread(rom, 1, 1 << 20, f) != (1 << 20)) {} fclose(f);
-    if (rom[3] == 0x314d && rom[4] == 0x474d) { memmove(rom, rom + 1, (1 << 20) - 2); rom[0x7ffff] = 0; }
+    if (rom[3] == 0x314d && rom[4] == 0x474d) { { int16_t last = rom[0x7ffff]; memmove(rom, rom + 1, (1 << 20) - 2); rom[0x7ffff] = last; }   /* as tools/awe/awe_images.py stores it */ }
     f = fopen(argv[2], "rb"); fseek(f, 0, SEEK_END); long bl = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *bank = (uint8_t *)malloc(bl); if (fread(bank, 1, bl, f) != (size_t)bl) {} fclose(f);
     const awe_bank_hdr *h = (const awe_bank_hdr *)bank;

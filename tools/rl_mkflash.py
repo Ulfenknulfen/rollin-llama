@@ -4,8 +4,8 @@
 """rl_mkflash.py: build the Rollin' Llama flash image and the release UF2s.
 
 The image is the 32 MB boot flash (W25Q256 class) of a rev 1.1 card in the v8
-map, with eight personas: mt32, cm32l, mu50 (in place of the sc55mk1), sc55mk2, gs2k, BB_BTS, OPL3
-and FB01. The last three are one bitstream (rl_top_bb: the BeepBlaster 2.0,
+map, with nine personas: mt32, cm32l, mu50 (in place of the sc55mk1), sc55mk2, gs2k, BB_BTS, OPL3,
+FB01 and awe32. The last three are one bitstream (rl_top_bb: the BeepBlaster 2.0,
 hdl/bb, an OPL3, hdl/opl3, and a Yamaha FB-01, hdl/fb01): their records point at the same slot and differ in the
 select value. The BeepBlaster's Beep mode has no record: the firmware sets its
 select bit (persona_select.h PSEL_SEL_BEEP).
@@ -21,7 +21,9 @@ select bit (persona_select.h PSEL_SEL_BEEP).
     0x570000  sc55mk2 bitstream           1.75 MB
     0x730000  mt32 data                    576 KB  PCM lower half (the 1.07 control ROM was here)
     0x7C0000  cm32l data                   576 KB  PCM upper half + control ROM
-    0x850000  mu50 program ROM             512 KB  (the rest of the old sc55mk1 data slot is free)
+    0x850000  mu50 program ROM             512 KB
+    0x8D0000  awe32 bitstream             1.75 MB  (the rest of the old sc55mk1 data slot)
+    0xA90000  awe32 sound ROM                1 MB  (awe32.raw, the header word off)
     0xB98000  fb01 program ROM              32 KB
     0xBA0000  gs2k bitstream              1.75 MB
     0xD60000  gs2k control tables          224 KB  read by the firmware in place
@@ -29,12 +31,15 @@ select bit (persona_select.h PSEL_SEL_BEEP).
     0xF20000  sc55mk2 rom1 (32 KB) and rom_sm (4 KB at 0xF28000)
     0xF30000  OPL3 DMXOPL bank               8 KB  read by the firmware in place
     0xF32000  OPL3 user banks            4 x 8 KB  written by the web flasher, never here
+    0xF40000  FB-01 / MU50 battery RAM             written by the board, never here
+    0xF60000  awe32 GS RAM samples         484 KB  (SYNTHGS.SBK's samples)
+    0xFD9000  awe32 bank tables            156 KB  GM + GS, read by the firmware in place
   upper 16 MB: read once per power-up with 4-byte-address commands
     0x1000000 sc55mk2 wave ROMs + rom2     3.5 MB
     0x1380000 gs2k samples                   8 MB
     0x1B80000 mu50 waves                     4 MB
 
-The manifest ("RLFL", version 7, eight 80-byte records) holds the absolute
+The manifest ("RLFL", version 8, nine 80-byte records) holds the absolute
 offset and length of every bitstream and data image, so the firmware knows
 only the manifest address. Bitstreams are stored as raw configuration bytes
 (the .bit header stripped). The firmware refuses any other codec
@@ -135,23 +140,38 @@ MK2_UPPER_OFF    = 0x1000000         # sc55mk2 wave ROMs + rom2
 MK2_UPPER_SLOT   = 0x380000
 GS2K_SAMPLES_OFF = 0x1380000
 GS2K_SAMPLES_SLOT = 0x800000
+# awe32 (the ninth record): bitstream and sound ROM in the old sc55mk1 data
+# slot behind the MU50's program ROM, the GS bank's RAM samples and the bank
+# tables in the lower gap behind the MU50's battery (all lower 16 MB).
+# tools/awe/awe_images.py makes the three images.
+AWE32_BIT_OFF    = 0x8D0000          # 1.75 MB
+AWE32_ROM_OFF    = 0xA90000          # 1 MB, PSRAM hw 0
+AWE32_ROM_SLOT   = 0x100000
+AWE32_RAM_OFF    = 0xF60000          # GS RAM samples, PSRAM hw 0x080000
+AWE32_RAM_SLOT   = 0x079000
+AWE32_RAM_HW     = 0x080000
+AWE32_TAB_OFF    = 0xFD9000          # GM + GS bank tables, read in place
+AWE32_TAB_SLOT   = 0x027000          # up to the 16 MB line
+AWE32_PSRAM_BASE = 0x100000          # volatile: between cm32l and sc55mk2, over only the (volatile) mu50
+AWE32_EXTENT_HW  = 0x0C0000          # ROM + RAM (hdl/awe32/awe32_card.sv)
+FMT_AWE32        = 0x41
 
 MAGIC          = 0x4C464C52          # "RLFL"
-MANIFEST_VER   = 7                   # up to eight records, RLPH at 0x020700 (6: up to seven; 5: five, RLPH at 0x020200)
+MANIFEST_VER   = 8                   # up to nine records (7: eight, 6: seven), RLPH at 0x020700 (5: five, at 0x020200)
 CODEC_STORED   = 0                   # RL_CODEC_STORED, the only codec the firmware takes
 REC_OFF, REC_LEN = 12, 80            # manifest header, record stride
-PERSONAS       = ('mt32', 'cm32l', 'mu50', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01')   # manifest order
+PERSONAS       = ('mt32', 'cm32l', 'mu50', 'sc55mk2', 'gs2k', 'BB_BTS', 'OPL3', 'FB01', 'awe32')   # manifest order
 # The MT-32 (2.07) runs on the CM-32L's bitstream: rl_top_cm32l takes a 128 KB
 # control ROM as the MT-32 (banking, MT-32 reverb, the knob turned up).
-BITSTREAMS     = ('cm32l', 'mu50', 'sc55mk2', 'gs2k', 'bb')   # the --<name>-bit files
+BITSTREAMS     = ('cm32l', 'mu50', 'sc55mk2', 'gs2k', 'bb', 'awe32')   # the --<name>-bit files
 BIT_OF         = dict(mt32='cm32l', cm32l='cm32l', mu50='mu50', sc55mk2='sc55mk2', gs2k='gs2k',
-                      BB_BTS='bb', OPL3='bb', FB01='bb')            # persona -> its bitstream
+                      BB_BTS='bb', OPL3='bb', FB01='bb', awe32='awe32')   # persona -> its bitstream
 # Volatile personas (RLRM fmt 3, bit 31 of the extent): their PSRAM data does
 # not fit next to the others' and overlaps another persona's. The firmware
 # never cold-fills while one exists (every persona fills solo, once per
 # power-up), and a fill of either drops the other from the resident set.
-VOLATILE       = {'mu50': MU50_PSRAM_BASE}
-EXTENT_MIN     = {'mu50': MU50_EXTENT_HW}   # PSRAM a persona uses past its images
+VOLATILE       = {'mu50': MU50_PSRAM_BASE, 'awe32': AWE32_PSRAM_BASE}
+EXTENT_MIN     = {'mu50': MU50_EXTENT_HW, 'awe32': AWE32_EXTENT_HW}   # PSRAM a persona uses past its images
 SEL_BB_BTS     = 0x0000              # rl_top_bb: sel[0] = the BeepBlaster's mode jumper, set by the firmware
 SEL_OPL3       = 0x0002              # rl_top_bb: sel[1] = the OPL3
 SEL_FB01       = 0x0004              # rl_top_bb: sel[2] = the FB-01
@@ -594,7 +614,7 @@ def read_data_sector(path):
 
 BIT_SLOTS = dict(mt32=CM32L_BIT_OFF, cm32l=CM32L_BIT_OFF, mu50=SC55MK1_BIT_OFF,
                  sc55mk2=MK2_BIT_OFF, gs2k=GS2K_BIT_OFF, BB_BTS=BB_BIT_OFF,
-                 OPL3=BB_BIT_OFF, FB01=BB_BIT_OFF)
+                 OPL3=BB_BIT_OFF, FB01=BB_BIT_OFF, awe32=AWE32_BIT_OFF)
 
 
 def place_firmware(a, place):
@@ -616,12 +636,72 @@ def place_opl3_dmx(a, place):
     place(OPL3_DMX_OFF, blk, 'OPL3 DMXOPL', OPL3_DMX_SLOT)
 
 
+def awe32_place(a, place):
+    """The awe32 data (tools/awe/awe_images.py) into the image -> its image list."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'awe'))
+    from awe_images import images as awe_images
+    from rl_roms import verify as verify_rom
+    raw = bytes(verify_rom(a.awe32_rom))
+    rom, tab, ram = awe_images(raw, open(a.awe32_gm, 'rb').read(), open(a.awe32_gs, 'rb').read())
+    place(AWE32_ROM_OFF, rom, 'awe32 sound ROM', AWE32_ROM_SLOT)
+    place(AWE32_RAM_OFF, ram, 'awe32 GS RAM', AWE32_RAM_SLOT)
+    place(AWE32_TAB_OFF, tab, 'awe32 tables', AWE32_TAB_SLOT)
+    return [(AWE32_ROM_OFF, len(rom), 0), (AWE32_RAM_OFF, len(ram), AWE32_RAM_HW), (AWE32_TAB_OFF, len(tab), FW_TABLE_HW)]
+
+
+def awe32_add(sec, img, imgs, bit_len):
+    """A v7 data sector (eight records) -> v8 with the awe32 record and its
+    hash-table entries appended. Every other entry stays as it is: awe32 is
+    volatile (RLRM fmt 3) at a base above all the others' data, so no other
+    persona's fill or hash changes."""
+    magic, ver, n = struct.unpack_from('<III', sec, 0)
+    assert n == 8 and ver == 7
+    r = REC_OFF + n * REC_LEN
+    b = b'awe32'.ljust(8, b'\0') + struct.pack('<III', AWE32_BIT_OFF, bit_len, len(imgs))
+    for i in range(4):
+        b += struct.pack('<III', *(imgs[i] if i < len(imgs) else (0, 0, 0)))
+    b += struct.pack('<IHBBI', SEL_REG_HW, SEL_LIVE, FMT_AWE32, CODEC_STORED, 0)
+    assert len(b) == REC_LEN and r + REC_LEN <= VER_BLK_OFF - MANIFEST_OFF
+    sec[r:r + REC_LEN] = b
+    struct.pack_into('<II', sec, 4, MANIFEST_VER, n + 1)
+    pushed = [(hw, bytes(img[o:o + ln])) for o, ln, hw in imgs if hw != FW_TABLE_HW]
+    reg = (BASE_REG_HW, bytes([(AWE32_PSRAM_BASE // BASE_UNIT_HW) & 0xFF, 0]))
+    def grow(off, ent, magic_want, hdr):     # append one entry to a table, bump its count
+        o = off - MANIFEST_OFF
+        cnt_at = o + (4 if hdr == 8 else 8)
+        if struct.unpack_from('<I', sec, o)[0] != magic_want or struct.unpack_from('<I', sec, cnt_at)[0] != n:
+            sys.exit(f"data sector: table at {off:#x} is not the eight-persona one")
+        sec[o + hdr + n * len(ent):o + hdr + (n + 1) * len(ent)] = ent
+        struct.pack_into('<I', sec, cnt_at, n + 1)
+    grow(PUSH_TBL_OFF, struct.pack('<Q', push_hash(pushed)), PUSH_TBL_MAGIC, 8)
+    # the others' placed ranges (non-volatile) must stay clear of awe32's
+    o = RES_TBL_OFF - MANIFEST_OFF
+    for k in range(n):
+        base, ext = struct.unpack_from('<II', sec, o + 16 + 24 * k)
+        if not ext & 0x80000000 and base < AWE32_PSRAM_BASE + AWE32_EXTENT_HW and AWE32_PSRAM_BASE < base + ext:
+            sys.exit(f"resident map: record {k} [{base:#x},{base + ext:#x}) overlaps awe32's PSRAM")
+    grow(RES_TBL_OFF, struct.pack('<IIQQ', AWE32_PSRAM_BASE, AWE32_EXTENT_HW | 0x80000000, 0, push_hash([reg])),
+         RES_TBL_MAGIC, 16)
+    grow(SOLO_TBL_OFF, struct.pack('<Q', push_hash([reg] + pushed + [reg])), SOLO_TBL_MAGIC, 16)
+    t = [(o_, ln) for o_, ln, hw in imgs if hw == FW_TABLE_HW][0]
+    grow(FWTAB_TBL_OFF, struct.pack('<II', zlib.crc32(bytes(img[t[0]:t[0] + t[1]])) & 0xFFFFFFFF, t[1]), FWTAB_TBL_MAGIC, 16)
+    print(f"  {'awe32 record':14s} added: push {push_hash(pushed):016x}, PSRAM base {AWE32_PSRAM_BASE:#x} (volatile)")
+
+
 def build_romfree(a, img, place):
     """--data-sector: the release UF2s from firmware + bitstreams alone."""
-    if a.emit_data_sector:
-        sys.exit('--data-sector: --emit-data-sector needs a build with ROMs')
     sec = read_data_sector(a.data_sector)
     magic, ver, n = struct.unpack_from('<III', sec, 0)
+    awe = None
+    if a.awe32_rom:                      # the awe32 data: placed (for --uf2-test), and the
+        awe = awe32_place(a, place)      # record made from it if the sector predates awe32
+    if magic == MAGIC and ver == 7 and n == 8:
+        if not awe:
+            sys.exit(f"{a.data_sector}: an eight-persona (v7) sector: --awe32-rom/-gm/-gs add the awe32 record")
+        awe32_add(sec, img, awe, 0)
+        magic, ver, n = struct.unpack_from('<III', sec, 0)
+    elif a.emit_data_sector:
+        sys.exit('--data-sector: --emit-data-sector needs a build with ROMs (or the v7 -> v8 step)')
     if magic != MAGIC or ver != MANIFEST_VER or n != len(PERSONAS):
         sys.exit(f"{a.data_sector}: not a v8 {len(PERSONAS)}-persona (manifest v{MANIFEST_VER}) sector")
     place_firmware(a, place)
@@ -638,6 +718,8 @@ def build_romfree(a, img, place):
         struct.pack_into('<I', sec, r + 12, len(bit))
     img[MANIFEST_OFF:MANIFEST_OFF + 0x1000] = sec
     print(f"  {f'manifest v{MANIFEST_VER}':14s} @0x{MANIFEST_OFF:06X}  data records from {a.data_sector}")
+    if a.emit_data_sector:
+        write_data_sector(a.emit_data_sector, img)
     write_version_block(a, img)
     open(a.out, 'wb').write(img)
     print(f"wrote {a.out} ({len(img):,} bytes, no ROM data)")
@@ -662,6 +744,11 @@ def main():
                                            'sc55mk2_rom1.bin and sc55mk2_rom_sm.bin')
     ap.add_argument('--gs2k-pack', help='GS2K pack dir: samples.bin + ctl.bin (make gs2k-pack)')
     ap.add_argument('--fb01-rom', help='the 32 KB FB-01 program ROM (optional: without it the slot stays blank)')
+    ap.add_argument('--awe32-rom', help='awe32.raw, the AWE32 sound ROM (AWE-DUMP, 1 MB)')
+    ap.add_argument('--awe32-gm', help='the GM bank table: tools/awe/awe_mkbank SYNTHGM.SBK gm.aweb')
+    ap.add_argument('--awe32-gs', help='the GS bank table: tools/awe/awe_mkbank SYNTHGS.SBK gs.aweb')
+    ap.add_argument('--uf2-test', help='a test UF2: the --uf2-release payload plus the awe32 data slots '
+                                       '(ROM-derived: for the owner\'s own card, never a release)')
     fmt = lambda s: int(s, 0)
     ap.add_argument('--mt32-fmt', type=fmt, default=FMT_CM32L,
                     help='mt32 telemetry format id (default 0x34: the cm32l bitstream; 0x36 for a build with -tclargs instr)')
@@ -702,7 +789,7 @@ def main():
     if a.data_sector:
         return build_romfree(a, img, place)
     for need in ('mt32_sdram', 'mt32_ctl', 'cm32l_sdram', 'cm32l_ctl', 'mu50_roms',
-                 'sc55mk2_roms', 'gs2k_pack'):
+                 'sc55mk2_roms', 'gs2k_pack', 'awe32_rom', 'awe32_gm', 'awe32_gs'):
         if getattr(a, need) is None:
             sys.exit(f"--{need.replace('_', '-')} is required (or --data-sector for a build without ROMs)")
 
@@ -809,6 +896,10 @@ def main():
         place(FB01_ROM_OFF, bytes(verify_rom(a.fb01_rom)), 'fb01 rom', FB01_ROM_SLOT)
     fb01_imgs = [(FB01_ROM_OFF, FB01_ROM_SLOT, ROM1_WINDOW_HW)]
 
+    # awe32: bitstream, sound ROM and the GS RAM samples pushed, the bank tables read in place
+    place(AWE32_BIT_OFF, bits['awe32'], 'awe32 bitstream', BIT_SLOT)
+    awe32_imgs = awe32_place(a, place)
+
     def persona(name, imgs, sel_hw, sel_val, fmt):
         if len(imgs) > 4:
             sys.exit(f"{name}: {len(imgs)} images (> 4)")
@@ -836,6 +927,7 @@ def main():
     man += persona('BB_BTS', [], SEL_REG_HW, SEL_BB_BTS, FMT_BB)
     man += persona('OPL3', [], SEL_REG_HW, SEL_OPL3, FMT_BB)
     man += persona('FB01', fb01_imgs, SEL_REG_HW, SEL_FB01, FMT_BB)
+    man += persona('awe32', awe32_imgs, SEL_REG_HW, SEL_LIVE, FMT_AWE32)
     img[MANIFEST_OFF:MANIFEST_OFF+len(man)] = man
 
     # Expected bulk-push hashes, one per persona, in manifest order. Hashed
@@ -844,7 +936,8 @@ def main():
     # manifest sector, so one sector write updates both.
     gs2k_pushed = [im for im in gs2k_imgs if im[2] != FW_TABLE_HW]
     # FB01's entry is empty here, so all its hashes come out as "none"
-    all_imgs = [mt32_imgs, cm32l_imgs, mu50_imgs, mk2_imgs, gs2k_pushed, [], [], []]
+    awe32_pushed = [im for im in awe32_imgs if im[2] != FW_TABLE_HW]
+    all_imgs = [mt32_imgs, cm32l_imgs, mu50_imgs, mk2_imgs, gs2k_pushed, [], [], [], awe32_pushed]
     tbl = struct.pack('<II', PUSH_TBL_MAGIC, len(all_imgs))
     for imgs in all_imgs:
         tbl += struct.pack('<Q', push_hash([(hw, bytes(img[o:o+ln])) for o, ln, hw in imgs]))
@@ -854,7 +947,7 @@ def main():
     # Resident map (RLRM): u32 magic, u32 fmt 2, u32 n, u32 0, then per
     # persona in manifest order u32 base_hw, u32 extent_hw, u64 hash_cold,
     # u64 hash_warm (24 bytes).
-    sel_hws = [SEL_REG_HW] * 4 + [SEL_HW_GS2K] + [SEL_REG_HW] * 3
+    sel_hws = [SEL_REG_HW] * 4 + [SEL_HW_GS2K] + [SEL_REG_HW] * 4
     res_in = list(zip(PERSONAS, all_imgs, sel_hws))
     res = resident_map(res_in, img)
     rtbl = struct.pack('<IIII', RES_TBL_MAGIC, RES_TBL_FMT, len(res), 0)
@@ -862,7 +955,7 @@ def main():
         rtbl += struct.pack('<IIQQ', b, e, hc, hw_)
     img[RES_TBL_OFF:RES_TBL_OFF + len(rtbl)] = rtbl
     write_solo(img, solo_hashes(res_in, res, img))
-    write_fwtab(img, [mt32_imgs, cm32l_imgs, mu50_imgs, mk2_imgs, gs2k_imgs, [], [], []])
+    write_fwtab(img, [mt32_imgs, cm32l_imgs, mu50_imgs, mk2_imgs, gs2k_imgs, [], [], [], awe32_imgs])
     print(f"  {'resident map':14s} @0x{RES_TBL_OFF:06X}  {len(rtbl):>9,} bytes: " +
           ', '.join(f"{n} @{b:#x}" for n, (b, e, _, _) in zip(PERSONAS, res)) +
           f"  (top {max(b + (e & 0x7FFFFFFF) for b, e, _, _ in res):#x} of {PSRAM_HW:#x} halfwords)")
@@ -891,7 +984,7 @@ def emit_uf2s(a, img):
     release_ranges = [(FW_OFF, FW_SLOT, False),
                       (MANIFEST_OFF, MANIFEST_OFF + 0x1000, True)] \
                    + [(off, off + BIT_SLOT, False) for off in
-                      (CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF)] \
+                      (CM32L_BIT_OFF, SC55MK1_BIT_OFF, MK2_BIT_OFF, GS2K_BIT_OFF, AWE32_BIT_OFF)] \
                    + [(BB_BIT_OFF, BB_BIT_OFF + BB_BIT_SLOT, False),
                       (OPL3_DMX_OFF, OPL3_DMX_OFF + OPL3_DMX_SLOT, True)]
     if a.uf2_release:
@@ -899,6 +992,13 @@ def emit_uf2s(a, img):
         # card without ROM data boots to the red "no ROM data" state until
         # the web flasher writes the ROMs.
         write_uf2_file(a.uf2_release, release_ranges, img)
+    if a.uf2_test:
+        # ROM-derived bytes: only with the awe32 data placed, only for the owner's card
+        if not a.awe32_rom:
+            sys.exit('--uf2-test: needs --awe32-rom/-gm/-gs')
+        write_uf2_file(a.uf2_test, release_ranges + [(AWE32_ROM_OFF, AWE32_ROM_OFF + AWE32_ROM_SLOT, True),
+                                                     (AWE32_RAM_OFF, AWE32_RAM_OFF + AWE32_RAM_SLOT, True),
+                                                     (AWE32_TAB_OFF, AWE32_TAB_OFF + AWE32_TAB_SLOT, True)], img)
     if a.uf2_full:
         # The recovery artifact: the same payload, covering all of the lower
         # 16 MB, so every sector the release does not fill is written blank.

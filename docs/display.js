@@ -11,7 +11,7 @@ export const TEXT_MS = 5000;             // how long a text message stays at lea
 const CG = 80, ON = 144;
 // persona kinds (persona_select.h PSEL_KIND_*)
 import { MU50_CELLS, MU50_ICONS, MU50_W, MU50_H } from './mu50lcd.js';
-export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi', 8: 'fb01', 9: 'mu50' })[kind] ?? null;
+export const displayType = kind => ({ 0: 'sc55', 3: 'sc55', 1: 'mt32', 2: 'mt32', 4: 'midi', 5: 'midi', 7: 'midi', 8: 'fb01', 9: 'mu50', 10: 'midi' })[kind] ?? null;
 
 export class DisplayState {
   constructor() { this.kind = -1; this.mem = new Uint8Array(DISPLAY_BYTES); this.meter = Array(16).fill(0); this.peak = Array(16).fill(0);

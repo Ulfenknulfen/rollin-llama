@@ -27,6 +27,7 @@
 #include "../core/synth_ctl.h"
 #include "../core/opl3_ctl.h"
 #include "../core/opl3_dmx.h"
+#include "../core/awe_ctl.h"
 #include "../core/synthdef.h"
 #include "../core/display.h"
 #include "../core/midi_state.h"
@@ -404,6 +405,24 @@ static void boot_current(void)
             opl3_start();
             status_persona_running(led_kind(idx));   // the default colour if the bank is missing
         }
+        if (psel_kind(idx) == PSEL_KIND_AWE32) {
+            // AWE32: the EMU8000 driver runs HERE as the OPL3's does
+            // (core/awe_ctl.c); its two banks (GM, GS) are the persona's
+            // table image, read in place. GS unless the user's start value
+            // says GM.
+            synth_ok = 0;
+            const rl_persona_t *p = rl_manifest_persona(idx);
+            for (int i = 0; i < p->n_images; i++) {
+                if (p->images[i].hw_addr != RL_FW_TABLE_HW) continue;
+                if (!fwtab_ok(idx, p, &p->images[i])) { status_error(); continue; }
+                if (awe_ctl_init((const uint8_t *)(XIP_BASE + p->images[i].flash_off), p->images[i].bytes,
+                                 synthdef_get(PSEL_KIND_AWE32, 0) != 1) == 0) {
+                    midi_merge_set_pace_us(0);     // the driver takes messages as fast as they come
+                    midi_merge_set_sink(awe_ctl_byte);
+                    synth_ok = 1;
+                }
+            }
+        }
         if (psel_kind(idx) == PSEL_KIND_GS2K) {
             synth_ok = 0;
             const rl_persona_t *p = rl_manifest_persona(idx);
@@ -418,7 +437,7 @@ static void boot_current(void)
         }
         {
             uint8_t fmt = rl_manifest_persona(idx)->telem_fmt;
-            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : fmt == 0x57 ? 44100 : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 48000 : 32000);
+            usb_audio_set_rate((fmt == 0x52 || fmt == 0x54) ? 33103 : (fmt == 0x57 || fmt == 0x41) ? 44100 : (fmt == 0x60 || fmt == 0x61 || fmt == 0x70) ? 48000 : 32000);
             usb_audio_pause(0);            // new ratio in place, ring flushed
         }
         // the user's synth defaults (synthdef.h), behind the boot's own setup
@@ -554,6 +573,10 @@ int main(void)
         if (running >= 0 && psel_kind(running) == PSEL_KIND_OPL3) {
             for (int n = 0; n < 32 && midi_merge_poll(); n++) { }
             if (psel_bank()) opl3_dmx_tick(); else opl3_ctl_tick();
+        }
+        if (running >= 0 && psel_kind(running) == PSEL_KIND_AWE32) {
+            for (int n = 0; n < 32 && midi_merge_poll(); n++) { }
+            awe_ctl_tick();
         }
         uint64_t t2 = hal_time_us();
 

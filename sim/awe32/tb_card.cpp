@@ -13,6 +13,7 @@
 #include "awe_drv.h"
 #include "awe_bank.h"
 #include "emu8k_fx.h"
+#include "awe_fxdec.h"
 extern void emufx_fxstate(uint32_t *o);
 static Vawe32_card *d; static uint64_t cyc;
 static std::vector<uint16_t> mem(0x0C0000);          // halfwords
@@ -53,18 +54,19 @@ static void push(uint32_t a, uint16_t v) {                 // one halfword over 
     d->bl_hi_req = 0; tick();
 }
 static void w16(void *, int port, int cmd, uint16_t v) {
-    emufx_write(port, cmd, 0, v);
+    emufx_write(port, cmd, 0, v); awe_fxdec_write(port, cmd, 0, v);
     push(0x700000, (port << 9) | cmd); push(0x700001, v);
 }
 static void w32(void *, int port, int cmd, uint32_t v) {
     emufx_write(port, cmd, 0, v & 0xffff); emufx_write(port, cmd, 1, v >> 16);
+    awe_fxdec_write(port, cmd, 0, v & 0xffff); awe_fxdec_write(port, cmd, 1, v >> 16);
     push(0x700000, (port << 9) | cmd); push(0x700001, v & 0xffff);
     push(0x700000, (port << 9) | 0x100 | cmd); push(0x700001, v >> 16);
 }
 static long frames; static uint32_t lastfx[8] = { 99, 99, 99, 99, 99, 99, 99, 99 };
 static uint64_t maxf;
 static void frame() {
-    uint32_t st[8]; emufx_fxstate(st);
+    uint32_t st[8]; awe_fxdec_state(st);   // what the firmware sends (fw core/awe_fxdec.c)
     for (int k = 0; k < 8; k++) if (st[k] != lastfx[k]) { push(0x710000 + 2 * k, st[k] & 0xffff); push(0x710001 + 2 * k, st[k] >> 16); lastfx[k] = st[k]; }
     int16_t l, r; emufx_frame(&l, &r); exp_l.push_back(l); exp_r.push_back(r);
     d->aud_hold = 0;
@@ -78,7 +80,7 @@ int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
     if (getenv("PSLAT")) ps_lat = atoi(getenv("PSLAT"));
     FILE *f = fopen(argv[1], "rb"); rom = (int16_t *)malloc(1 << 20); if (fread(rom, 1, 1 << 20, f) != (1 << 20)) {} fclose(f);
-    if (rom[3] == 0x314d && rom[4] == 0x474d) { memmove(rom, rom + 1, (1 << 20) - 2); rom[0x7ffff] = 0; }
+    if (rom[3] == 0x314d && rom[4] == 0x474d) { { int16_t last = rom[0x7ffff]; memmove(rom, rom + 1, (1 << 20) - 2); rom[0x7ffff] = last; }   /* as tools/awe/awe_images.py stores it */ }
     f = fopen(argv[2], "rb"); fseek(f, 0, SEEK_END); long bl = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *bank = (uint8_t *)malloc(bl); if (fread(bank, 1, bl, f) != (size_t)bl) {} fclose(f);
     const awe_bank_hdr *h = (const awe_bank_hdr *)bank;
@@ -88,6 +90,7 @@ int main(int argc, char **argv) {
     d = new Vawe32_card; d->aud_hold = 1; d->rst = 1; for (int i = 0; i < 4; i++) tick(); d->rst = 0; tick();
     for (uint32_t i = 0; i < h->ram_words; i++) push(0x080000 + i, ram[i]);   // the bank's samples over the link
     d->boot_done = 1; tick(); tick();
+    awe_fxdec_init();
     awe_hw hw = { w16, w32, 0 };
     awe_init(&hw, bank);
     long total = (long)(atof(argv[4]) * 44100);

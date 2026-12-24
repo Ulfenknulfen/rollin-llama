@@ -41,7 +41,7 @@ tb_voice: tb_voice_top.sv $(HDL)/emu8k_voice.sv ../../hdl/mu50/swp00_wcache.sv t
 	$(VL) --top-module tb_voice_top -Mdir obj_voice $^ -o Vtb_voice_top
 tb_fxu: $(HDL)/emu8k_fxu.sv tb_fxu.cpp emu8k_fx.c $(CORE)/awe_drv.c
 	$(VL) --top-module emu8k_fxu -Mdir obj_fxu $^ -o Vemu8k_fxu
-tb_card: $(HDL)/awe32_card.sv $(HDL)/emu8k_voice.sv $(HDL)/emu8k_fxu.sv ../../hdl/mu50/swp00_wcache.sv tb_card.cpp emu8k_fx.c $(CORE)/awe_drv.c
+tb_card: $(HDL)/awe32_card.sv $(HDL)/emu8k_voice.sv $(HDL)/emu8k_fxu.sv ../../hdl/mu50/swp00_wcache.sv tb_card.cpp emu8k_fx.c $(CORE)/awe_drv.c $(CORE)/awe_fxdec.c
 	$(VL) --top-module awe32_card -Mdir obj_card $^ -o Vawe32_card
 .PHONY: tb_voice tb_fxu tb_card
 

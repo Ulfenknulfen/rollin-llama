@@ -28,6 +28,8 @@
 //   0x850000  mu50    program ROM         512 KB  (the rest of the old sc55mk1
 //                                                data slot is free; it held 3 wave ROMs + rom2, rom1 at
 //                                                +0x340000
+//   0x8D0000  awe32   bitstream          1.75 MB  (in the rest of that slot)
+//   0xA90000  awe32   sound ROM             1 MB  PSRAM hw 0
 //   0xB98000  fb01    program ROM          32 KB  pushed into block RAM
 //   0xBA0000  gs2k    bitstream          1.75 MB
 //   0xD60000  gs2k    control tables      224 KB  read in place (RL_FW_TABLE_HW)
@@ -45,6 +47,8 @@
 //   0xF40000  FB-01 battery RAM     16 + 4 KB  its RAM and a header (fb01_bat.h), written
 //                                                by the board itself, no release does
 //   0xF48000  MU50 battery RAM      64 + 4 KB  the same for the MU50
+//   0xF60000  awe32   GS RAM samples      484 KB  PSRAM hw 0x080000
+//   0xFD9000  awe32   bank tables         156 KB  GM + GS, read in place (awe_ctl.c)
 //   upper 16 MB (4-byte-address commands only, hal_pico.c)
 //   0x1000000 sc55mk2 wave ROMs + rom2    3.5 MB
 //   0x1380000 gs2k    samples               8 MB
@@ -124,12 +128,12 @@
 #define RL_HW_REV_1_0           0x0100u
 #define RL_HW_REV_1_1           0x0101u
 
-/* Up to eight personas (manifest v7; the image has seven): the records (12 + 8 x 80 = 652 B from
- * 0x020000, below RLVR at 0x020300), the RLRM table (16 + 8 x 24 = 208 B at
- * 0x020400), RLSH and RLFT (16 + 8 x 8 = 80 B each at 0x020500 / 0x020600)
- * and the RLPH table (8 + 8 x 8 = 72 B, at 0x020700 from v6 on) all fit
+/* Up to nine personas (manifest v8; v7 had eight): the records (12 + 9 x 80 = 732 B from
+ * 0x020000, below RLVR at 0x020300), the RLRM table (16 + 9 x 24 = 232 B at
+ * 0x020400), RLSH and RLFT (16 + 9 x 8 = 88 B each at 0x020500 / 0x020600)
+ * and the RLPH table (8 + 9 x 8 = 80 B, at 0x020700 from v6 on) all fit
  * their spans. */
-#define RL_MAX_PERSONAS 8
+#define RL_MAX_PERSONAS 9
 #define RL_MAX_IMAGES   4
 /* An image record whose hw_addr is this is NOT pushed over the link: it
  * names flash bytes the FIRMWARE reads itself (the gs2k control tables:

@@ -4,6 +4,34 @@ Changes kept in this fork (`display` and `main`) that are **not** meant for
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+## 2026-12-24 — Creative AWE32 (EMU8000) as the ninth persona
+
+- Commits: `AWE32: ...` (driver, bank converter, fixed-point model, HDL,
+  card core and top, firmware, tools).
+- FPGA (new bitstream `awe32_card.bit`, build/awe32): `hdl/awe32`.
+  `emu8k_voice` (32 voices: B-spline interpolation, Chamberlin filter,
+  envelopes, LFOs, the ISA volume slot), `emu8k_fxu` (reverb rooms and echo,
+  chorus, bass/treble shelves, level), both bit-exact against
+  `sim/awe32/emu8k_fx.c`; the MU50's wave cache. `awe32_card`: PSRAM ROM at
+  hw 0, RAM at 0x080000, a 2048-deep register-write queue at boot-link window
+  0x700000 (halfword pairs {port, hi, cmd}, data), the effect set-up at
+  0x710000. `rl_top_awe32`: the MU50's clocks (44.1 kHz), telemetry fmt 0x41.
+- The MIDI side runs on the RP2040: `fw/rp2040/core/awe_drv.c` (after the
+  Linux emux / emu8000 driver), `awe_ctl.c` (MIDI in, link frames out),
+  `awe_fxdec.c` (which reverb/chorus/EQ preset the driver loaded, as 86Box).
+  Persona kind 10, LED orange (provisional), the MIDI display.
+- Firmware slot: the GS2K's synth control and main.c at -Os (were -O3 / -O2)
+  so the driver fits the 128 KB slot (130,220 bytes).
+- Flash/manifest v8, nine records: `awe32` bitstream 0x8D0000, sound ROM
+  0xA90000 (awe32.raw without its header word), GS RAM samples 0xF60000
+  (PSRAM hw 0x080000), the GM + GS bank tables 0xFD9000 (read in place,
+  RLFT). PSRAM base 0x100000, volatile (over the MU50's only).
+  `tools/awe/awe_images.py` makes the images from awe32.raw and the AWEB tables
+  (`tools/awe/awe_mkbank`, awesfx's AWElib); `rl_mkflash.py --awe32-*` adds the
+  record to a v7 data sector, `--uf2-test` writes a UF2 with the AWE32 data
+  for the owner's own card. Web Llamero: manifest v8 / nine records, an AWE32
+  switch button; its ROM upload is still to come.
+
 ## 2026-12-22 — Yamaha MU50 in place of the SC-55 mk1
 
 - Commits: `MU50: ...` (reference, HDL, simulation), `MU50: card core, top,

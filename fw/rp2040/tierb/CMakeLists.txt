@@ -30,6 +30,9 @@ add_executable(rl_tierb
     ../core/synth_ctl.c
     ../core/opl3_ctl.c
     ../core/opl3_dmx.c
+    ../core/awe_drv.c
+    ../core/awe_ctl.c
+    ../core/awe_fxdec.c
     ../core/synthdef.c
     ../core/display.c
     ../core/midi_state.c
@@ -49,11 +52,15 @@ pico_generate_pio_header(rl_tierb ${CMAKE_CURRENT_LIST_DIR}/uart_rx.pio)
 # and the image CRCs in fw_check.c: those stay at -O3, as do the audio, USB,
 # link, MIDI and GS2K paths.
 set_source_files_properties(
-    ../core/opl3_ctl.c ../core/opl3_dmx.c ../core/synthdef.c ../core/display.c ../core/midi_state.c
+    ../core/opl3_ctl.c ../core/opl3_dmx.c ../core/awe_drv.c ../core/awe_ctl.c ../core/awe_fxdec.c ../core/synthdef.c ../core/display.c ../core/midi_state.c
     ../core/flash_layout.c ../core/persona.c ../core/persona_select.c
     ../core/settings.c ../core/volume.c ../core/status.c ../core/telemetry.c
     ../core/board_rev.c usb_descriptors.c
     PROPERTIES COMPILE_OPTIONS "-Os")
+# The GS2K's synth control and main.c's loop run per MIDI event and per pass,
+# not per sample: -Os, so the AWE32's driver (awe_drv, awe_ctl, awe_fxdec,
+# ~10 KB) fits the 128 KB slot.
+set_source_files_properties(../core/synth_ctl.c main.c PROPERTIES COMPILE_OPTIONS "-Os")
 target_include_directories(rl_tierb PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(rl_tierb pico_stdlib pico_multicore pico_flash hardware_uart hardware_pio hardware_pwm hardware_dma hardware_flash hardware_vreg tinyusb_device tinyusb_board)
 # No printf and no stdio in the firmware: no port ever carried their output

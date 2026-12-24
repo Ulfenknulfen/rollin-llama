@@ -53,7 +53,7 @@ typedef struct {
     int16_t  scale_tuning;
     uint16_t sample_mode;            /* AWE_SMODE_* */
     awe_parm parm;
-} awe_zone;                          /* 76 bytes */
+} awe_zone;                          /* 72 bytes */
 
 #define AWE_MODE_ROMSOUND   0x8000
 #define AWE_MODE_LOOPING    0x0002

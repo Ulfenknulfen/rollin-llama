@@ -42,6 +42,10 @@ REFERENCE = {
     "mu2000/xv365a0.ic50":            (8388608, "d45a2e85859e05046f3ede8317a9bb0b88898116"),
     "mu2000/xw848a0.ic53":            (8388608, "9e8b55c2cbac3f69cc0b17aeaf02053145bfaeda"),
     "mu2000/xw849a0.ic54":            (8388608, "7670d672e24d6388fa92799175f35869a140c451"),
+    # awe32: the Creative AWE32's EMU8000 sound ROM (AWE-DUMP) and the two SoundFont 1 banks of its driver
+    "awe32/awe32.raw":                (1048576, "6ac3c1317c1acb83902397d7767763cca4de357a"),
+    "awe32/SYNTHGM.SBK":              (34832,   "41d5d208afdd39c0b2b2041d7835f254e7b44761"),
+    "awe32/SYNTHGS.SBK":              (577322,  "a4c2b6b31395f141baa0170b84ab0d5efc535914"),
 }
 
 

@@ -125,7 +125,9 @@ int main(void)
 
     status_persona_running(STATUS_PERSONA_MU50);
     steady("MU50-green", 0, 16, 0, STATUS_RUNNING);
-    status_persona_running(10);                        // unrecognized manifest name (PSEL_KIND_UNKNOWN)
+    status_persona_running(10);                        // the AWE32
+    steady("awe32-orange", 60, 28, 0, STATUS_RUNNING);
+    status_persona_running(11);                        // unrecognized manifest name (PSEL_KIND_UNKNOWN)
     steady("unknown-white", 36, 16, 8, STATUS_RUNNING);
     status_persona_running(STATUS_PERSONA_FB01);
     expect("FB01-wine-double-midi", 12, 1, 1, 3, 0, STATUS_RUNNING);

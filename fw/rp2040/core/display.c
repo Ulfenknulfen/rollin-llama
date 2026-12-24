@@ -74,7 +74,7 @@ void display_reset(int k)
     kind = k;
     lcd = (k == PSEL_KIND_SC55MK1 || k == PSEL_KIND_MK2 || k == PSEL_KIND_FB01 || k == PSEL_KIND_MU50) ? LCD_HD44780
         : (k == PSEL_KIND_MT32 || k == PSEL_KIND_CM32L)  ? LCD_SED1200
-        : (k == PSEL_KIND_GS2K || k == PSEL_KIND_BB_BTS || k == PSEL_KIND_OPL3) ? LCD_MIDI : LCD_NONE;
+        : (k == PSEL_KIND_GS2K || k == PSEL_KIND_BB_BTS || k == PSEL_KIND_OPL3 || k == PSEL_KIND_AWE32) ? LCD_MIDI : LCD_NONE;
     memset(st, 0, sizeof st);
     memset(pt, 0, sizeof pt); pt_dirty = pt_all();
     memset(voice_of, 0xFF, sizeof voice_of);
