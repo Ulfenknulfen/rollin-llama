@@ -35,6 +35,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
     input  wire        go,
     input  wire signed [31:0] in_l, in_r, in_rev, in_cho,
     output reg         done,
+    output wire        busy,
     output reg signed [15:0] out_l, out_r
 );
     `include "awe_fx_consts.svh"
@@ -159,7 +160,8 @@ module emu8k_fxu #(parameter string TDIR = "") (
     typedef enum logic [4:0] { F_IDLE, F_CLR, F_IN, F_ERW, F_ERF, F_ERR, F_ERR2, F_COMB, F_COMB2, F_AP, F_AP2, F_OUTC,
                                F_ECHO, F_ECHO2, F_ECHO3, F_ECHO4, F_CHO, F_CHO1, F_CHO2, F_EQ, F_EQ2, F_DONE } fst_t;
     fst_t fs;
-    reg signed [31:0] in, scaled, acc, er0, er1, o0, o1;
+    assign busy = (fs != F_IDLE);
+    reg signed [31:0] in, scaled, acc, er0, er1, o0, o1, cho_in;
     reg signed [39:0] es0, es1;
     reg signed [31:0] cs;
     reg signed [63:0] ep0, ep1, ep2, ep3, ep4;
@@ -199,7 +201,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
             endcase
             case (fs)
             F_IDLE: if (go) begin
-                o0 <= in_l; o1 <= in_r;
+                o0 <= in_l; o1 <= in_r; cho_in <= in_cho;      // all inputs latched: the voices may run on
                 in <= sat18(64'(in_rev) * 4);
                 if (mute != 0) begin fs <= F_CLR; t <= 0; end
                 else fs <= F_IN;
@@ -330,7 +332,7 @@ module emu8k_fxu #(parameter string TDIR = "") (
                     if (!t[2]) begin tp[2] <= v; t <= 5'd4; end
                     else begin
                         tp[3] <= v;
-                        cwe <= 1'b1; ca <= chw; cwd <= 18'(sat18(64'(in_cho) + ((64'(tp[2]) * $signed({56'd0, cho_fb}) + 64'sd128) >>> 8)));
+                        cwe <= 1'b1; ca <= chw; cwd <= 18'(sat18(64'(cho_in) + ((64'(tp[2]) * $signed({56'd0, cho_fb}) + 64'sd128) >>> 8)));
                         chw <= chw + 12'd1; chph <= chph + (cho_lfo << 8);
                         o0 <= o0 + tp[2]; o1 <= o1 + v;
                         eqc <= 0; eqs <= 0; ex_x <= 40'(64'(o0 + tp[2]) * 256); fs <= F_EQ;
