@@ -8,7 +8,7 @@
 ;   ROLLIN /B1 | /B0 [port]
 ;   ROLLIN /D1 | /D0 [port]
 ;   ROLLIN /F1 | /F0 <synth> [port]
-;     mode: mt32 | cm32l | sc55mk1 | sc55mk2 | gs2k | BB_BTS | FB01 | OPL3
+;     mode: mt32 | cm32l | mu50 | sc55mk2 | gs2k | awe32 | BB_BTS | FB01 | OPL3
 ;           (as named in the manifest, any case: the name is sent
 ;           lowercased, the card matches it either way)
 ;     /V<n>: DAC (headphone/line) volume 0..127, 127 = full, 0 = mute
@@ -18,7 +18,7 @@
 ;           9x SB16 FM driver's): selects the OPL3 with that bank; a
 ;           running OPL3 switches live
 ;     /F1, /F0: the output filter of one synth on / off: mt32, cm32l,
-;           sc55mk1, sc55mk2 (the vintage output stage, off by default) or
+;           sc55mk2 (the vintage output stage, off by default) or
 ;           opl3 (the SB16's filter, on by default). Live if that synth
 ;           runs, else from its next start; no mode change. Kept until
 ;           power-off: the web flasher's Save stores it
@@ -474,7 +474,7 @@ namebuf:    times 9 db 0        ; 8 name chars + room for the '$' terminator
 ; two switches' names
 names:      db 4, 'mt32'
             db 5, 'cm32l'
-            db 7, 'sc55mk1'
+            db 4, 'mu50'
             db 7, 'sc55mk2'
             db 4, 'gs2k'
             db 6, 'bb_bts'          ; lowercase: the typed name is lowercased
@@ -482,12 +482,12 @@ names:      db 4, 'mt32'
             db 7, 'bb_beep'         ; BB_BTS with Beep mode on
             db 8, 'opl3_dmx'        ; OPL3 with the DMXOPL bank
             db 4, 'fb01'
+            db 5, 'awe32'
             db 0
 ; /F: name, persona kind (persona_select.h PSEL_KIND_*), the filter's parameter
 ; (synthdef.h), its default
 fnames:     db 4, 'mt32',    1, 5, 0
             db 5, 'cm32l',   2, 5, 0
-            db 7, 'sc55mk1', 0, 20, 0
             db 7, 'sc55mk2', 3, 20, 0
             db 4, 'opl3',    7, 1, 1
             db 0
@@ -503,22 +503,22 @@ msg_usage:  db "ROLLIN 1.2.1B2 - Rollin' Llama mode select", 0x0D, 0x0A
             db '       ROLLIN /B1|/B0 [port]', 0x0D, 0x0A
             db '       ROLLIN /D1|/D0 [port]', 0x0D, 0x0A
             db '       ROLLIN /F1|/F0 <synth> [port]', 0x0D, 0x0A
-            db '       mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
+            db '       mode: mt32, cm32l, mu50, sc55mk2, gs2k, awe32,', 0x0D, 0x0A
             db '             BB_BTS, FB01, OPL3', 0x0D, 0x0A
             db '       /V<n>: volume 0..127 (127 = full, 0 = mute)', 0x0D, 0x0A
             db '       /B1, /B0: BB_BTS with Beep mode on / off', 0x0D, 0x0A
             db '       /D1, /D0: OPL3 with DMXOPL instruments on / off', 0x0D, 0x0A
-            db '       /F1, /F0: output filter of mt32, cm32l, sc55mk1, sc55mk2', 0x0D, 0x0A
+            db '       /F1, /F0: output filter of mt32, cm32l, sc55mk2', 0x0D, 0x0A
             db '                 or opl3 on / off (until power-off)', 0x0D, 0x0A
             db '       port: MPU-401 base in hex (default 330)', 0x0D, 0x0A
             db 0x0D, 0x0A
             db 'Example: ROLLIN cm32l', 0x0D, 0x0A
-            db '         ROLLIN sc55mk1 300', 0x0D, 0x0A
+            db '         ROLLIN mu50 300', 0x0D, 0x0A
             db '         ROLLIN /F1 mt32', 0x0D, 0x0A
             db '         ROLLIN /V100', 0x0D, 0x0A, '$'
-msg_badname: db 'Unknown mode (valid: mt32, cm32l, sc55mk1, sc55mk2, gs2k,', 0x0D, 0x0A
-            db '              BB_BTS, FB01, OPL3)', 0x0D, 0x0A, '$'
-msg_badfilt: db '/F1 and /F0 need a synth: mt32, cm32l, sc55mk1, sc55mk2 or', 0x0D, 0x0A
+msg_badname: db 'Unknown mode (valid: mt32, cm32l, mu50, sc55mk2, gs2k,', 0x0D, 0x0A
+            db '              awe32, BB_BTS, FB01, OPL3)', 0x0D, 0x0A, '$'
+msg_badfilt: db '/F1 and /F0 need a synth: mt32, cm32l, sc55mk2 or', 0x0D, 0x0A
             db 'opl3, e.g. ROLLIN /F1 mt32', 0x0D, 0x0A, '$'
 msg_badport: db 'Bad port (hex, e.g. 330 or 300)', 0x0D, 0x0A, '$'
 msg_badvol: db 'Bad volume (0..127)', 0x0D, 0x0A, '$'

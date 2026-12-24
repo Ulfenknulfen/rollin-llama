@@ -40,6 +40,10 @@ Newest first. Each entry names the commit, what changed and why.
   tagged "AW" block at 195 behind the MU50's (record 214 bytes, still v7).
   Upload rows named after the files. fb01_bat.c and fpga_config.c at -Os
   (firmware 130,788 bytes).
+- README: nine personas (MU50 in the mk1's place, AWE32, MT-32 v2.07), LED,
+  button cycle, synth defaults, ROM table. `ROLLIN.COM` knows mu50 and awe32
+  (sc55mk1 gone); `Midi-Modes/`: RollinLlama_mu50.mid and RollinLlama_awe32.mid
+  in place of RollinLlama_sc55mk1.mid.
 
 ## 2026-12-22 — Yamaha MU50 in place of the SC-55 mk1
 

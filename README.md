@@ -23,7 +23,7 @@
 
 > [!IMPORTANT]
 > **This is a fork** of [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
-> It adds the BeepBlaster and OPL3 personas, the synth defaults, an output
+> It adds the BeepBlaster, OPL3, FB-01, MU50 and AWE32 personas, the synth defaults, an output
 > filter switch per synth that also works on USB audio, the MIDI mode files
 > and an offline flasher for Windows. This branch, `display`, holds the beta
 > **1.2.1B2**: the web flasher, now called [Web Llamero](#web-llamero), shows
@@ -37,10 +37,11 @@
 Rollin' Llama is a wavetable daughterboard for the 2×13 wavetable header
 on a 1990s sound card. It also takes MIDI over USB and through a 3.5 mm
 MIDI jack, so it works with anything that speaks MIDI, sound card or not.
-On board are eight selectable *personas*. Four are Roland's MT-32, CM-32L,
-SC-55 mk1 and SC-55 mk2. Each of them runs the original machine's control
-firmware on an HDL model of its hardware inside the FPGA, so what you hear is
-the original firmware driving the synth, not a sample set.
+On board are nine selectable *personas*. Three are Roland's MT-32, CM-32L
+and SC-55 mk2, a fourth is Yamaha's MU50 (in this fork in place of the
+SC-55 mk1). Each of them runs the original machine's control firmware on an
+HDL model of its hardware inside the FPGA, so what you hear is the original
+firmware driving the synth, not a sample set.
 The fifth, GS2K, is this project's own GM/GS synth, playing the sample set
 of a Yamaha MU2000. The sixth is the
 [BeepBlaster 2.0](https://github.com/Ulfenknulfen/Beepblaster-1.0-2.0), a
@@ -51,9 +52,11 @@ era, playing General MIDI the way the Windows 9x Sound Blaster 16 FM driver
 did, with the DMXOPL instruments at the flip of a switch, or with instrument
 sets of your own. The eighth is a Yamaha FB-01, the FM module some DOS games of
 the late 1980s support, running its original firmware on HDL models of its Z80
-and its YM2164.
+and its YM2164. The ninth is a Creative AWE32: its EMU8000 in the FPGA, bit
+for bit as a fixed-point model of it, driven by a port of the Linux
+emu8000 driver on the RP2040, with the GM and GS banks of Creative's driver.
 
-The Roland, MU2000 and FB-01 ROMs are not included. You supply ROM dumps from your
+The Roland, MU50, MU2000, FB-01 and AWE32 ROMs are not included. You supply ROM dumps from your
 own units through [Web Llamero](#web-llamero), the web flasher; they never leave your browser. The
 BeepBlaster and the OPL3 need nothing: their firmware and instruments are
 part of the release.
@@ -86,17 +89,18 @@ part of the release.
 
 | Persona | Synth | Core |
 |---|---|---|
-| `mt32` | Roland MT-32 (v1.07 firmware) | Intel 8095 (MCS-96) control CPU, LA32 synth, reverb chip |
+| `mt32` | Roland MT-32 (v2.07 firmware) | Intel 8095 (MCS-96) control CPU, LA32 synth, reverb chip |
 | `cm32l` | Roland CM-32L (v1.02 firmware) | as the MT-32, with the CM-32L's PCM set |
-| `sc55mk1` | Roland SC-55 mk1 (v1.21 firmware) | H8/532 CPU + PCM engine |
+| `mu50` | Yamaha MU50 (v1.05 firmware), in place of the SC-55 mk1 | H8/3003 CPU + SWP00 (AWM2, 32 voices) + MEG effects, 44.1 kHz |
 | `sc55mk2` | Roland SC-55 mk2 (v1.01 firmware) | H8/532 CPU + PCM engine + sub-MCU |
 | `gs2k` | GS2K: own GM/GS synth on the Yamaha MU2000 (v2.01) sample set | sample engine + reverb/chorus DSP, voice control on the RP2040, 48 kHz |
 | `BB_BTS` | BeepBlaster 2.0, Beeptable mode (jumper 2-3); Beep mode switch for BeepBlaster mode (jumper 1-2) | two ATmega328P (AVR cores) with the BeepBlaster firmware, its PWM-to-line-out network, 48 kHz |
 | `OPL3` | Yamaha YMF262 (OPL3), General MIDI as the Windows 9x Sound Blaster 16 FM driver plays it | OPL3 core from [OPL3 FPGA](https://github.com/gtaylormb/opl3_fpga), GM driver on the RP2040, 18 voices, 48 kHz |
 | `FB01` | Yamaha FB-01 (firmware v2.09 or v2.06) | Z80 CPU + YM2164 (4-operator FM, 8 voices), 48 kHz |
+| `awe32` | Creative AWE32 (EMU8000), GM and GS banks of Creative's driver (SYNTHGM.SBK, SYNTHGS.SBK) | EMU8000 (32 voices, reverb, chorus, EQ), driver on the RP2040, 44.1 kHz |
 
-The LED shows the active persona: blue MT-32, cyan CM-32L, green SC-55
-mk1, purple SC-55 mk2 and amber GS2K breathe slowly when idle. Yellow BB_BTS
+The LED shows the active persona: blue MT-32, cyan CM-32L, green MU50,
+purple SC-55 mk2, amber GS2K and orange AWE32 breathe slowly when idle. Yellow BB_BTS
 (light pink in Beep mode) double-blinks instead and sky blue OPL3 (violet with
 its other sets) blinks the number of its instrument set and dark wine red FB01
 double-blinks, all at 65 % brightness. All of them light at full brightness with each
@@ -215,7 +219,7 @@ Everything runs in the browser; nothing is uploaded to the Internet.
 ## Using the board
 
 Switch persona with a short press on the button (cycles mt32 → cm32l →
-sc55mk1 → sc55mk2 → gs2k → BB_BTS → FB01 → OPL3), in Web Llamero,
+mu50 → sc55mk2 → gs2k → awe32 → BB_BTS → FB01 → OPL3), in Web Llamero,
 from DOS with ROLLIN.COM, or from any MIDI player with the
 [MIDI mode files](#midi-mode-files). The board remembers the last persona and the
 volume and starts there on the next power-up.
@@ -252,7 +256,7 @@ them, `rollin-llama-full.uf2` erases them.
 Web Llamero shows the display of the running synth, live over USB-MIDI. The
 board sends it only while the page is open and visible.
 
-- **MT-32, CM-32L, SC-55 mk1 and mk2**: what the synth's own firmware writes to
+- **MT-32, CM-32L, SC-55 mk2 and MU50**: what the synth's own firmware writes to
   its front panel. The CM-32L has no display, but its firmware writes to one all
   the same.
 - **Text messages** that games and MIDI files send to the MT-32 and CM-32L: with
@@ -270,7 +274,7 @@ board sends it only while the page is open and visible.
   your MU2000 ROMs, and the bank is the one that plays: 0 when there is no such
   variation. The GS2K knows GS banks only (CC 0), not XG's (CC 32).
 - **FB-01**: what its firmware writes to its LCD, 16 characters.
-- **BeepBlaster and OPL3**: a dot-matrix display of our own, made from the MIDI
+- **BeepBlaster, OPL3 and AWE32**: a dot-matrix display of our own, made from the MIDI
   messages too.
 
 For the GS2K, BeepBlaster and OPL3 a click on a channel, or the arrow keys, picks
@@ -301,10 +305,12 @@ synth, for the parameters the originals take over MIDI:
 | Persona | Parameters |
 |---|---|
 | MT-32, CM-32L | master tune, master volume, reverb mode (room, hall, plate, tap delay), reverb time and level; vintage output stage on or off (live) |
-| SC-55 mk1, SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts; vintage output stage on or off (live) |
-| GS2K | as the SC-55s, without master tune, transpose, master pan and output stage |
+| SC-55 mk2 | master tune, master volume, transpose, master pan; reverb type, character, pre-LPF, level, time, delay feedback; chorus type, pre-LPF, level, feedback, delay, rate, depth, send to reverb; the reverb and chorus send of all parts; vintage output stage on or off (live) |
+| GS2K | as the SC-55 mk2, without master tune, transpose, master pan and output stage |
+| MU50 | mode (XG, TG300B, C/M, DOC, PERFORM), master tune, master volume, transpose; reverb and chorus type, return and the send of all parts |
 | BeepBlaster | start mode: BTS or Beep |
 | FB-01 | setup (single, mono 8, dual, split: its configurations 17 to 20), master tune, master volume; of instruments 1 and 2 the MIDI channel, voice bank, voice, octave, detune, level and pan; of instrument 1 also portamento, pitch bend range and poly or mono |
+| AWE32 | bank: GS (SYNTHGS.SBK) or GM (SYNTHGM.SBK), master volume; reverb type and chorus type (the driver's eight each), bass and treble (0 to 11), the reverb and chorus send of all parts |
 | OPL3 | start bank: SB16 Windows Instruments, DMXOPL or one of your own sets; SB16 output filter on or off (live) |
 
 The FB-01 has no reset message, so it gets them once, after it starts. What a
@@ -355,14 +361,14 @@ persona in its start mode; if that is Beep or DMXOPL, send them once more.
 volume from the DOS machine the card sits in, over the MPU-401 port (default
 330, or give the base in hex as the last argument).
 
-    ROLLIN mt32           select a mode: mt32, cm32l, sc55mk1, sc55mk2, gs2k,
-                          BB_BTS, FB01, OPL3
-    ROLLIN sc55mk1 300    same, on an MPU-401 at port 300
+    ROLLIN mt32           select a mode: mt32, cm32l, mu50, sc55mk2, gs2k,
+                          awe32, BB_BTS, FB01, OPL3
+    ROLLIN mu50 300       same, on an MPU-401 at port 300
     ROLLIN /B1            BB_BTS with Beep mode on (/B0: off)
     ROLLIN /D1            OPL3 with the DMXOPL instruments (/D0: the
                           SB16 Windows Instruments)
     ROLLIN /F1 mt32       output filter of one synth on (/F0: off): mt32,
-                          cm32l, sc55mk1, sc55mk2 (the vintage output stage)
+                          cm32l, sc55mk2 (the vintage output stage)
                           or opl3 (the SB16 output filter)
     ROLLIN /F1 mt32 300   same, on an MPU-401 at port 300
     ROLLIN /V100          set the headphone/line-out volume, 0..127
@@ -390,9 +396,10 @@ where neither the web flasher nor ROLLIN.COM is an option.
 |---|---|---|
 | `RollinLlama_mt32.mid` | `mt32` (MT-32) | blue |
 | `RollinLlama_cm32l.mid` | `cm32l` (CM-32L) | cyan |
-| `RollinLlama_sc55mk1.mid` | `sc55mk1` (SC-55 mk1) | green |
+| `RollinLlama_mu50.mid` | `mu50` (Yamaha MU50) | green |
 | `RollinLlama_sc55mk2.mid` | `sc55mk2` (SC-55 mk2) | purple |
 | `RollinLlama_mu2000.mid` | `gs2k` (GS2K, MU2000 sample set) | amber |
+| `RollinLlama_awe32.mid` | `awe32` (Creative AWE32) | orange |
 | `RollinLlama_BB_BTS.mid` | `BB_BTS` (Beeptable mode) | yellow, double blink |
 | `RollinLlama_BB_Beep_on.mid` | `BB_BTS`, Beep mode on (BeepBlaster mode) | light pink, double blink |
 | `RollinLlama_BB_Beep_off.mid` | `BB_BTS`, Beep mode off (Beeptable mode) | yellow, double blink |
@@ -413,7 +420,7 @@ and the OPL3's DMXOPL bank, and neither holds ROM data.
 
 - `rollin-llama.uf2` is the update file. It replaces the firmware and the
   bitstreams and leaves the ROMs, the settings and your own OPL3 instrument
-  sets alone. It is 19 MB. Use
+  sets alone. It is 20 MB. Use
   this one.
 - `rollin-llama-full.uf2` is the recovery file. It rewrites the lower 16 MB
   of the flash, so the ROMs and your own OPL3 instrument sets have to be
@@ -448,14 +455,14 @@ checks the same thing at boot (LED pulses red if it finds a mismatch).
 
 ## What's in this repository
 
-This repository holds the FPGA design for all seven personas, the RP2040
+This repository holds the FPGA design for all nine personas, the RP2040
 firmware, the simulations, the build scripts, the web flasher and the DOS
 utility. [BUILDING.md](BUILDING.md) explains how to build and test each part.
 The board design is not in this repository.
 
 | Path | Content |
 |---|---|
-| `hdl/` | The FPGA design in SystemVerilog: the card tops, the 8095 CPU, the board logic of each Roland persona, the GS2K engine, the BeepBlaster (`hdl/bb`: the AVR MCU, the board, its firmware) and the OPL3 (`hdl/opl3`). |
+| `hdl/` | The FPGA design in SystemVerilog: the card tops, the 8095 CPU, the board logic of each Roland persona, the GS2K engine, the BeepBlaster (`hdl/bb`: the AVR MCU, the board, its firmware), the OPL3 (`hdl/opl3`), the FB-01 (`hdl/fb01`), the MU50 (`hdl/mu50`) and the AWE32's EMU8000 (`hdl/awe32`). |
 | `fw/rp2040/` | The RP2040 firmware. |
 | `sim/` | The Verilator test benches. |
 | `build/`, `board/` | The Vivado build scripts and the pin and timing constraints. |
@@ -510,15 +517,10 @@ and hash.
 
 | Persona | ROM | Size | SHA-1 |
 |---|---|---|---|
-| MT-32 v1.07 | Control ROM | 64 KiB | `b083518fffb7f66b03c23b7eb4f868e62dc5a987` |
+| MT-32 v2.07 | Control ROM | 128 KiB | `47b52adefedaec475c925e54340e37673c11707c` |
 | | PCM ROM | 512 KiB | `f6b1eebc4b2d200ec6d3d21d51325d5b48c60252` |
 | CM-32L v1.02 | Control ROM | 64 KiB | `a439fbb390da38cada95a7cbb1d6ca199cd66ef8` |
 | | PCM ROM | 1 MiB | `289cc298ad532b702461bfc738009d9ebe8025ea` |
-| SC-55 mk1 v1.21 | ROM 1 (CPU) | 32 KiB | `dd01ec54027751c2f2f2e47bbb7a0bf3d1ca8ae2` |
-| | ROM 2 | 256 KiB | `9c17f85e784dc1549ac1f98d457b353393331f6b` |
-| | Wave ROM 1 | 1 MiB | `8cc3c0d7ec0993df81d4ca1970e01a4b0d8d3775` |
-| | Wave ROM 2 | 1 MiB | `80e6eb130c18c09955551563f78906163c55cc11` |
-| | Wave ROM 3 | 1 MiB | `7454b817778179806f3f9d1985b3a2ef67ace76f` |
 | SC-55 mk2 v1.01 | ROM 1 (CPU) | 32 KiB | `b91bb1d9dccffe831b7cfde7800a3fe32b2fbda6` |
 | | Sub-MCU ROM | 4 KiB | `4d48578d811a762a8e7bfaf18989bcac70ae1ba4` |
 | | ROM 2 | 512 KiB | `078cb5feea05e80bb9a1bb857a2163ee434fd053` |
@@ -530,8 +532,14 @@ and hash.
 | | Wave ROM 2 (IC50) | 8 MiB | `d45a2e85859e05046f3ede8317a9bb0b88898116` |
 | | Wave ROM 3 (IC53) | 8 MiB | `9e8b55c2cbac3f69cc0b17aeaf02053145bfaeda` |
 | | Wave ROM 4 (IC54) | 8 MiB | `7670d672e24d6388fa92799175f35869a140c451` |
+| MU50 v1.05 | Program ROM (xr174c0.ic7) | 512 KiB | `9ca892920598f9fdf08544dac4c0e54e7d46ee3c` |
+| | Wave ROM 1 (xq057c0.ic18) | 2 MiB | `32f653c7644d060f5a6d63a435ae3a7412386d92` |
+| | Wave ROM 2 (xq058c0.ic19) | 2 MiB | `adf68689b4842ec5bc9b0ea1bb99cf66d2dec4de` |
 | FB-01 v2.09 | Program ROM (IC11) | 32 KiB | `049c482d6c91b7e2846757dd0f5138e0d8b687f0` |
 | FB-01 v2.06 (either one) | Program ROM (IC11) | 32 KiB | `4916469e1d40692c0a1de09fed0b95e2ceccc01e` |
+| AWE32 | `awe32.raw` (sound ROM dump with its header word, as AWE-DUMP writes it) | 1 MiB | `6ac3c1317c1acb83902397d7767763cca4de357a` |
+| | `SYNTHGM.SBK` (GM bank of Creative's driver) | 34,832 B | `41d5d208afdd39c0b2b2041d7835f254e7b44761` |
+| | `SYNTHGS.SBK` (GS bank of Creative's driver) | 577,322 B | `a4c2b6b31395f141baa0170b84ab0d5efc535914` |
 
 **Does it work without a wavetable header, or outside a PC?**
 
@@ -541,7 +549,7 @@ wavetable header is just one of the three MIDI inputs.
 **My MT-32 or CM-32L persona stays silent.**
 
 Like the originals, they ignore MIDI channel 1. Play on channels 2 to 10.
-The SC-55 personas respond on all 16.
+The SC-55 mk2, the MU50 and the AWE32 respond on all 16.
 
 **The LED is red.**
 
@@ -635,6 +643,26 @@ modelled on the MU2000's. No Yamaha firmware runs on the board, so it is
 not an MU2000 emulation: it covers the GS sound set only (no XG), and it is
 not meant to match an MU2000 bit for bit.
 
+**What is the AWE32 persona?**
+
+A Creative Sound Blaster AWE32 as a GM/GS synth. Its EMU8000 runs in the
+FPGA: 32 voices with interpolation, filter, envelopes and LFOs, and its
+reverb, chorus and bass/treble, bit-exact against a fixed-point model of
+the chip. What Creative's DOS and Windows drivers did on the PC, turning
+MIDI into register writes, runs on the RP2040: a port of the Linux emu8000
+driver. It plays the 1 MB sound ROM of your own card (`awe32.raw`, dumped
+for example with AWE-DUMP) and the GM or GS bank of Creative's driver
+(`SYNTHGM.SBK`, `SYNTHGS.SBK`). Web Llamero converts the three files in the
+browser and writes them to the board; nothing of them is in the release.
+The bank is a switch under [Synth defaults](#synth-defaults), GS by default.
+
+**What is the MU50 persona?**
+
+A Yamaha MU50 (XG, with its TG300B GS mode), running its own firmware v1.05
+on an HDL model of its H8/3003, its SWP00 tone generator and its MEG effects,
+at 44.1 kHz. In this fork it takes the SC-55 mk1's place (its flash slot,
+bitstream and button position). Web Llamero shows its LCD live.
+
 **Is this based on an existing emulator, or on Roland's designs?**
 
 The Roland chip models are based on emulators. Roland's custom chips have no
@@ -698,10 +726,10 @@ in the web flasher, under [Synth defaults](#synth-defaults), or with
 response of the original unit's output circuit, taken from the component
 values in Roland's service manuals. It works on the analog output and on USB
 audio alike.
-The MT-32, CM-32L, SC-55 mk1 and SC-55 mk2 each have their own switch. For the MT-32 and CM-32L it adds
+The MT-32, CM-32L and SC-55 mk2 each have their own switch. For the MT-32 and CM-32L it adds
 the lift around 12 kHz that their output filter gave every sound, followed
 by a steep roll-off above that; the difference is easy to hear. For the
-SC-55s it adds the gentle loss of treble from their DAC, about 2 dB at
+SC-55 mk2 it adds the gentle loss of treble from its DAC, about 2 dB at
 12 kHz; the difference is subtle. Off, the output is the flat, bit-exact
 signal described above.
 
