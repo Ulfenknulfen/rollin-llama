@@ -177,7 +177,7 @@ static int fwtab_ok(int idx, const rl_persona_t *p, const rl_image_t *im)
     return fwtab_state[idx] == 1;
 }
 
-static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
+static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_REPLAY, b, n); }
 
 // bring up the cycle's current persona; on failure the LED goes red and the
 // next button press / SysEx select retries from there

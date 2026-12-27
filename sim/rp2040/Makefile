@@ -35,8 +35,8 @@ C_SRCS := $(abspath hal_sim.c fw_tests.c \
 
 SC55MK1_DATA := rom1.hex sdram_init.mem midi_chord.mem midi_bytes.txt
 
-.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitmidistate boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
-run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitmidistate boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
+.PHONY: run unit unitstatus unitpsel unitlink unitsettings unitsettingsjs unitresample unitvol unitfwcrc unitmidistate unitmidistatemerge boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo data clean
+run: unit unitstatus unitpsel unitlink unitsettings unitresample unitvol unitfwcrc unitmidistate unitmidistatemerge boot midi rompush persona manifest cycle codecrefuse pushhash resident residentshared upperflash solo
 
 unitvol:
 	cc -Wall -o obj_unit_vol unit_vol.c $(FW)/volume.c && ./obj_unit_vol
@@ -58,6 +58,10 @@ unitresample:
 
 unitmidistate:
 	cc -Wall -o obj_unit_ms unit_midistate.c $(FW)/midi_state.c && ./obj_unit_ms
+
+# midi_state.c with the real midi_merge.c, as main.c connects them
+unitmidistatemerge:
+	cc -Wall -o obj_unit_msm unit_midistate_merge.c $(FW)/midi_state.c $(FW)/midi_merge.c && ./obj_unit_msm
 
 unitfwcrc:
 	cc -Wall -o obj_unit_fw unit_fw_check.c $(FW)/fw_check.c -lz && ./obj_unit_fw

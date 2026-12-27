@@ -59,6 +59,12 @@ static midi_src_t srcs[MIDI_MERGE_SOURCES];
 static int rr;
 static midi_syx_filter_t syx_filter;
 static midi_tap_t tap;
+// The replay's own queue (midi_merge_inject): drained before any live source,
+// so live music cannot overtake it, and outside the USB queue, where it
+// would take room from the messages behind it. Not tapped: it is the state
+// coming back, not music.
+static uint8_t  rq[MIDI_REPLAY_QUEUE];
+static uint16_t rq_head, rq_tail, rq_used;
 static int discarding;          // persona booting: parse (framing + SysEx
                                 // filter stay live) but deliver NOTHING
 static uint32_t bytes_in;       // activity counter (midi_merge_bytes_in)
@@ -96,6 +102,7 @@ void midi_merge_init(void)
     rr = 0;
     syx_filter = 0;
     tap = 0;
+    rq_head = rq_tail = rq_used = 0;
 }
 
 void midi_merge_set_sysex_filter(midi_syx_filter_t fn)
@@ -107,6 +114,10 @@ void midi_merge_set_tap(midi_tap_t fn) { tap = fn; }
 
 static void q_push_unit(midi_src_t *s, const uint8_t *b, uint16_t n)
 {
+    // The tap sees every message, also those of a persona boot: they are
+    // dropped, but what the music set up in them (a new song's reset and
+    // setup) is still what the replay must carry.
+    if (tap) tap(b, n);
     if (discarding)                 // boot discard: parsed, then dropped
         return;                     // without ceremony (plan pt. 4)
     if ((uint32_t)s->used + 2 + n > MIDI_MERGE_QUEUE) {
@@ -122,7 +133,6 @@ static void q_push_unit(midi_src_t *s, const uint8_t *b, uint16_t n)
     // Hooked at the push, not the paced drain, so the pulse timing is the
     // wire's, and one hook covers all three sources and both drain modes.
     hal_midi_activity();
-    if (tap) tap(b, n);
     uint8_t hdr[2] = { (uint8_t)(n & 0xFF), (uint8_t)(n >> 8) };
     for (int i = 0; i < 2; i++) {
         s->q[s->tail] = hdr[i];
@@ -256,13 +266,29 @@ void midi_merge_flush(void)
         s->in_syx = s->syx_drop = 0; s->syx_len = 0;
         s->head = s->tail = s->used = 0;
     }
+    rq_head = rq_tail = rq_used = 0;
     dr.active = 0;
+}
+
+static uint8_t rq_pop(void)
+{
+    uint8_t b = rq[rq_head];
+    rq_head = (uint16_t)((rq_head + 1) % MIDI_REPLAY_QUEUE);
+    rq_used--;
+    return b;
 }
 
 // emit at most one complete unit (round-robin across sources)
 int midi_merge_poll(void)
 {
     if (pace_us == 0) {
+        if (rq_used) {                 // the replay first
+            uint16_t n = rq_pop();
+            n |= (uint16_t)(rq_pop() << 8);
+            for (uint16_t i = 0; i < n; i++)
+                out_byte(rq_pop());
+            return 1;
+        }
         for (int k = 0; k < MIDI_MERGE_SOURCES; k++) {
             midi_src_t *s = &srcs[(rr + k) % MIDI_MERGE_SOURCES];
             if (s->used == 0)
@@ -284,6 +310,13 @@ int midi_merge_poll(void)
 
     // paced: at most one BYTE per pace_us, non-blocking; returns 1 only when
     // a unit completes so callers keep the "unit emitted" convention.
+    if (!dr.active && rq_used) {       // the replay first
+        uint16_t n = rq_pop();
+        n |= (uint16_t)(rq_pop() << 8);
+        dr.active = 1;
+        dr.src = -1;
+        dr.left = n;
+    }
     if (!dr.active) {
         for (int k = 0; k < MIDI_MERGE_SOURCES; k++) {
             int i = (rr + k) % MIDI_MERGE_SOURCES;
@@ -309,10 +342,14 @@ int midi_merge_poll(void)
         return 0;
     if (now > next_send_us + 10000)      // idle resync: bursts start "now",
         next_send_us = now;              // not against an ancient deadline
-    midi_src_t *s = &srcs[dr.src];
-    out_byte(s->q[s->head]);
-    s->head = (uint16_t)((s->head + 1) % MIDI_MERGE_QUEUE);
-    s->used--;
+    if (dr.src < 0)
+        out_byte(rq_pop());
+    else {
+        midi_src_t *s = &srcs[dr.src];
+        out_byte(s->q[s->head]);
+        s->head = (uint16_t)((s->head + 1) % MIDI_MERGE_QUEUE);
+        s->used--;
+    }
     next_send_us += pace_us;
     if (--dr.left == 0) {
         dr.active = 0;
@@ -323,8 +360,22 @@ int midi_merge_poll(void)
 
 void midi_merge_inject(int src, const uint8_t *b, uint16_t n)
 {
-    if (src >= 0 && src < MIDI_MERGE_SOURCES && n)
+    if (!n) return;
+    if (src >= 0 && src < MIDI_MERGE_SOURCES) {     // behind what is queued there, not tapped
+        midi_tap_t t = tap;
+        tap = 0;
         q_push_unit(&srcs[src], b, n);
+        tap = t;
+        return;
+    }
+    if (src != MIDI_SRC_REPLAY || (uint32_t)rq_used + 2 + n > MIDI_REPLAY_QUEUE)
+        return;
+    uint8_t hdr[2] = { (uint8_t)(n & 0xFF), (uint8_t)(n >> 8) };
+    for (int i = 0; i < 2 + n; i++) {
+        rq[rq_tail] = i < 2 ? hdr[i] : b[i - 2];
+        rq_tail = (uint16_t)((rq_tail + 1) % MIDI_REPLAY_QUEUE);
+    }
+    rq_used = (uint16_t)(rq_used + 2 + n);
 }
 
 uint32_t midi_merge_dropped(int src)
