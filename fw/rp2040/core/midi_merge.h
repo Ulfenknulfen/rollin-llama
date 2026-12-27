@@ -8,9 +8,11 @@
 #define MIDI_SRC_USB  0
 #define MIDI_SRC_JACK 1     // DIN/TRS jack, uart0
 #define MIDI_SRC_WT   2     // wavetable header, PIO UART on GP23
+#define MIDI_SRC_REPLAY 3   // midi_merge_inject only: the replay's own queue
 
 #define MIDI_SYX_MAX     512
 #define MIDI_MERGE_QUEUE 1024
+#define MIDI_REPLAY_QUEUE 2048  // the synth defaults, then midi_state_replay (832 bytes with everything set)
 
 void     midi_merge_init(void);
 void     midi_merge_byte(int src, uint8_t b);
@@ -33,13 +35,23 @@ void     midi_merge_set_sysex_filter(midi_syx_filter_t fn);
 typedef void (*midi_syx_post_t)(int src, const uint8_t *syx, uint16_t len);
 void     midi_merge_set_sysex_post(midi_syx_post_t fn);
 
-// Optional observer: every complete message as it is queued for the persona
-// (the display copy of the personas without a panel, display.h). Not called
-// for real-time bytes and card-manager SysEx, nor while a persona boots.
+// Optional observer: every complete message as it is queued for the persona,
+// also while a persona boots (dropped then) and the board's own
+// (midi_merge_inject). Not called for real-time bytes and card-manager SysEx.
+// midi_merge_tap_origin(), inside it, says which: midi_state keeps only the
+// music's (live and during a boot), the display and the FB-01's battery
+// what reaches the persona (live and the board's).
 typedef void (*midi_tap_t)(const uint8_t *b, uint16_t n);
 void midi_merge_set_tap(midi_tap_t fn);
-// Queue one complete unit (status + data, or F0..F7) on a source's queue,
-// as if it had come in there: paced, sunk and dropped like the rest.
+#define MIDI_TAP_LIVE  0
+#define MIDI_TAP_BOARD 1    // midi_merge_inject
+#define MIDI_TAP_BOOT  2    // during a persona boot: dropped
+int  midi_merge_tap_origin(void);
+// Queue one complete unit (status + data, or F0..F7), the board's own.
+// MIDI_SRC_REPLAY: the replay's own queue, sent before anything of the live
+// sources (paced and sunk like them) and emptied by midi_merge_flush(). A
+// source: behind what is queued there, as if it had come in there (paced,
+// sunk and dropped like the rest). Dropped whole if it does not fit.
 void     midi_merge_inject(int src, const uint8_t *b, uint16_t n);
 // >0: drain at most one byte per this many us toward the FPGA (matches the
 // FPGA pacing FIFO's own 322 us drain so long SysEx cannot overflow it);

@@ -255,7 +255,12 @@ static void opl3_start(void)
 // takes the chip from a clean init. Reported either way, so the host sees
 // the bank it got (the default one if the block is missing).
 // every message the persona gets: the display copy and the music's state
-static void midi_tap(const uint8_t *b, uint16_t n) { midi_state_tap(b, n); display_midi(b, n); fb01_bat_tap(b, n); }
+static void midi_tap(const uint8_t *b, uint16_t n)
+{
+    int o = midi_merge_tap_origin();
+    if (o != MIDI_TAP_BOARD) midi_state_tap(b, n);                    // the music's, also during a boot
+    if (o != MIDI_TAP_BOOT) { display_midi(b, n); fb01_bat_tap(b, n); }   // what reaches the persona
+}
 
 // the batteries (fb01_bat.h): the FB-01's RAM behind its ROM, the MU50's
 // RAM behind its ROMs at the start (an empty one sets itself up), SysEx 13 from the host, run from the
@@ -347,7 +352,7 @@ static void link_drain(void)
 // what an FB-01 battery save runs while it waits: without the telemetry the
 // failsafe went red and muted the DAC after a save (> 500 ms without a frame)
 static void bat_service(void) { link_drain(); hal_midi_pump(); }
-static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_USB, b, n); }
+static void replay_out(const uint8_t *b, uint16_t n) { midi_merge_inject(MIDI_SRC_REPLAY, b, n); }
 
 static void opl3_switch(int b)
 {
@@ -446,7 +451,7 @@ static void boot_current(void)
         // the user's synth defaults (synthdef.h), behind the boot's own setup
         if (synth_ok) {
             synthdef_running(psel_kind(idx));
-            synthdef_apply(MIDI_SRC_USB);
+            synthdef_apply(MIDI_SRC_REPLAY);   // ahead of live music, the replay behind it
             midi_state_replay(replay_out);   // the music's instruments and effects, behind them
         }
         fb01_bat_running(bat_of(psel_kind(idx)));   // after the board's own SysEx: that changes nothing to keep

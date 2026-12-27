@@ -4,6 +4,20 @@ Changes kept in this fork (`main`; developed in `display` up to 2.5) that are **
 a pull request to [eivindbohler/rollin-llama](https://github.com/eivindbohler/rollin-llama).
 Newest first. Each entry names the commit, what changed and why.
 
+
+## 2026-12-27 — persona switch: the review of PR #20
+
+- The replay goes to its own queue (MIDI_SRC_REPLAY, here 2048 bytes:
+  the synth defaults first, then the music's state), which the merge empties
+  before any live source; live music can no longer overtake it.
+- The tap also runs during a persona boot: those messages are dropped, but
+  midi_state keeps them (a new song's reset and setup).
+- midi_merge_tap_origin(): midi_state keeps only the music's messages, not
+  the board's own (the replay itself, the synth defaults); the display and
+  the FB-01's battery see what reaches the persona, as before. Upstream (#20)
+  the injected messages are simply not tapped; the fork needs them on the
+  display.
+- unit_midistate_merge.c: midi_state.c with the real midi_merge.c.
 ## 2026-12-24 — 2.5.1
 
 - The firmware's second slot (below) in `main`, after a test on the board.
